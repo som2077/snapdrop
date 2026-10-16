@@ -38,32 +38,64 @@ export interface ExtractedMedia {
   }>;
 }
 
+let cachedActiveBackend: string | null = null;
+let lastHealthCheck = 0;
+
 export const ApiService = {
   async getBackendUrl(): Promise<string> {
-    const settings = await StorageService.getSettings();
-    let url = settings.backendUrl;
-
-    // If url points to 127.0.0.1 or localhost on a physical mobile device:
-    if (url.includes("127.0.0.1") || url.includes("localhost")) {
-      const debuggerHost =
-        Constants.expoConfig?.hostUri ||
-        (Constants as any).manifest?.debuggerHost ||
-        (Constants as any).manifest2?.extra?.expoClient?.hostUri;
-      if (debuggerHost) {
-        const hostIp = debuggerHost.split(":")[0];
-        if (hostIp && hostIp !== "localhost" && hostIp !== "127.0.0.1") {
-          return `http://${hostIp}:8000`;
-        }
-      }
-      // On real device where 127.0.0.1 is unreachable, fall back to live Render backend
-      return "https://snapdrop-yu8c.onrender.com";
+    const now = Date.now();
+    if (cachedActiveBackend && now - lastHealthCheck < 30000) {
+      return cachedActiveBackend;
     }
 
-    return url.replace(/\/+$/, "");
+    // 1. Check local reverse-port / ADB reverse / emulator endpoints first (high speed, no cloud rate limits)
+    const localCandidates: string[] = [
+      "http://127.0.0.1:8000",
+      "http://localhost:8000",
+    ];
+
+    const debuggerHost =
+      Constants.expoConfig?.hostUri ||
+      (Constants as any).manifest?.debuggerHost ||
+      (Constants as any).manifest2?.extra?.expoClient?.hostUri;
+    if (debuggerHost) {
+      const hostIp = debuggerHost.split(":")[0];
+      if (hostIp && hostIp !== "localhost" && hostIp !== "127.0.0.1") {
+        localCandidates.unshift(`http://${hostIp}:8000`);
+      }
+    }
+
+    for (const candidate of localCandidates) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 700);
+        const res = await fetch(`${candidate}/api/health`, {
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
+        if (res.ok) {
+          cachedActiveBackend = candidate;
+          lastHealthCheck = now;
+          return candidate;
+        }
+      } catch {
+        // Probe next candidate
+      }
+    }
+
+    // 2. Fall back to settings or cloud Render backend
+    const settings = await StorageService.getSettings();
+    let fallback = settings.backendUrl || "https://snapdrop-yu8c.onrender.com";
+    if (fallback.includes("127.0.0.1") || fallback.includes("localhost")) {
+      fallback = "https://snapdrop-yu8c.onrender.com";
+    }
+    cachedActiveBackend = fallback.replace(/\/+$/, "");
+    lastHealthCheck = now;
+    return cachedActiveBackend;
   },
 
   /**
-   * Fire-and-forget proactive heartbeat to wake up Render backend from idle before user clicks search.
+   * Fire-and-forget proactive heartbeat to wake up backend before user clicks search.
    */
   async pingBackend(): Promise<boolean> {
     try {
@@ -91,36 +123,60 @@ export const ApiService = {
     }
 
     const verifiedUrl = validation.cleanUrl;
-    const baseUrl = await this.getBackendUrl();
+    const primaryUrl = await this.getBackendUrl();
+
+    // Prepare failover endpoints in case primary is rate-limited or sleeping
+    const candidateEndpoints = [primaryUrl];
+    if (primaryUrl.includes("render.com")) {
+      candidateEndpoints.push("http://127.0.0.1:8000");
+    } else {
+      candidateEndpoints.push("https://snapdrop-yu8c.onrender.com");
+    }
+
     let lastError: any = null;
 
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      try {
-        const controller = new AbortController();
-        // Generous 65s timeout to survive Render cold-start wakeups
-        const timeoutId = setTimeout(() => controller.abort(), 65000);
+    for (const baseUrl of candidateEndpoints) {
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const controller = new AbortController();
+          // Generous 65s timeout to survive Render cold-start wakeups
+          const timeoutId = setTimeout(() => controller.abort(), 65000);
 
-        const response = await fetch(`${baseUrl}/api/extract`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ url: verifiedUrl }),
-          signal: controller.signal,
-        });
-        clearTimeout(timeoutId);
+          const response = await fetch(`${baseUrl}/api/extract`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ url: verifiedUrl }),
+            signal: controller.signal,
+          });
+          clearTimeout(timeoutId);
 
-        const data = await response.json();
-        if (!response.ok) {
-          throw new Error(
-            data.detail || "Failed to extract media information.",
-          );
-        }
-        return data as ExtractedMedia;
-      } catch (err: any) {
-        lastError = err;
-        if (attempt < maxRetries) {
-          await new Promise((resolve) => setTimeout(resolve, 2000));
+          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(
+              data.detail || "Failed to extract media information.",
+            );
+          }
+
+          cachedActiveBackend = baseUrl;
+          lastHealthCheck = Date.now();
+          return data as ExtractedMedia;
+        } catch (err: any) {
+          lastError = err;
+          const msg = (err?.message || "").toLowerCase();
+          // If rate-limited or login page blocked on this endpoint, immediately try next endpoint
+          if (
+            msg.includes("rate-limit") ||
+            msg.includes("login") ||
+            msg.includes("bot") ||
+            msg.includes("redirected to the login page")
+          ) {
+            break;
+          }
+          if (attempt < maxRetries) {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+          }
         }
       }
     }

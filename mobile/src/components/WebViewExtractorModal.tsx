@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef, useState, useEffect, useMemo } from "react";
 import {
   Modal,
   View,
@@ -6,7 +6,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
-  Animated,
 } from "react-native";
 import { WebView } from "react-native-webview";
 import { Ionicons } from "@expo/vector-icons";
@@ -21,9 +20,11 @@ interface WebViewExtractorModalProps {
   onError: (errorMessage: string) => void;
 }
 
-const INJECTED_SCRAPER_JS = `
+const buildInjectedScraperJs = (isKnownVideo: boolean) => `
 (function() {
   var sent = false;
+  var scanCount = 0;
+  var isKnownVideo = ${isKnownVideo ? "true" : "false"};
 
   function reportMedia(payload) {
     if (sent) return;
@@ -35,8 +36,33 @@ const INJECTED_SCRAPER_JS = `
 
   function scanMedia() {
     if (sent) return;
+    scanCount++;
 
-    // 1. Check OpenGraph / Twitter meta tags
+    // 1. Check ld+json schema (Instagram VideoObject, TikTok, etc.)
+    try {
+      var ldScripts = document.querySelectorAll('script[type="application/ld+json"]');
+      for (var j = 0; j < ldScripts.length; j++) {
+        var content = ldScripts[j].innerText || ldScripts[j].textContent;
+        if (content) {
+          var parsed = JSON.parse(content);
+          var videoObj = Array.isArray(parsed)
+            ? parsed.find(function(x) { return x && (x['@type'] === 'VideoObject' || x.contentUrl); })
+            : (parsed && parsed['@type'] === 'VideoObject' ? parsed : null);
+          if (videoObj && videoObj.contentUrl && videoObj.contentUrl.startsWith('http')) {
+            reportMedia({
+              success: true,
+              type: 'video',
+              title: videoObj.name || videoObj.description || document.title,
+              url: videoObj.contentUrl,
+              thumbnail: videoObj.thumbnailUrl
+            });
+            return;
+          }
+        }
+      }
+    } catch(e) {}
+
+    // 2. Check OpenGraph / Twitter meta tags
     var ogVideo = document.querySelector('meta[property="og:video"]') ||
                   document.querySelector('meta[property="og:video:secure_url"]') ||
                   document.querySelector('meta[name="twitter:player:stream"]');
@@ -59,7 +85,7 @@ const INJECTED_SCRAPER_JS = `
       return;
     }
 
-    // 2. Check HTML5 Video elements
+    // 3. Check HTML5 Video elements
     var videos = document.querySelectorAll('video');
     for (var i = 0; i < videos.length; i++) {
       var v = videos[i];
@@ -80,40 +106,73 @@ const INJECTED_SCRAPER_JS = `
       }
     }
 
-    // 3. Fallback to high-res photo if no video
-    if (ogImage && ogImage.content && ogImage.content.startsWith('http')) {
-      reportMedia({
-        success: true,
-        type: 'image',
-        title: title,
-        url: ogImage.content,
-        thumbnail: thumbnail
-      });
-      return;
+    // 4. Fallback to high-res photo ONLY if URL is NOT a known video and we've waited multiple scans
+    if (!isKnownVideo && scanCount >= 4) {
+      if (ogImage && ogImage.content && ogImage.content.startsWith('http')) {
+        reportMedia({
+          success: true,
+          type: 'image',
+          title: title,
+          url: ogImage.content,
+          thumbnail: thumbnail
+        });
+        return;
+      }
     }
   }
 
-  // Hook XHR to capture dynamic JSON/media responses
+  // Hook XHR to capture dynamic JSON/media streaming responses
   var origOpen = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function(method, url) {
-    this.addEventListener('load', function() {
-      try {
-        if (typeof url === 'string' && (url.includes('.mp4') || url.includes('/video/'))) {
-          scanMedia();
+    try {
+      if (typeof url === 'string') {
+        if (url.includes('.mp4') || (url.includes('cdninstagram.com') && url.includes('video'))) {
+          reportMedia({
+            success: true,
+            type: 'video',
+            title: document.title,
+            url: url,
+            thumbnail: null
+          });
         }
-      } catch(e) {}
+      }
+    } catch(e) {}
+    this.addEventListener('load', function() {
+      scanMedia();
     });
     origOpen.apply(this, arguments);
   };
 
-  // Run scanner periodically as page renders
+  // Hook window.fetch for modern web apps
+  if (window.fetch) {
+    var origFetch = window.fetch;
+    window.fetch = function() {
+      var args = arguments;
+      var fetchUrl = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url ? args[0].url : '');
+      if (fetchUrl && (fetchUrl.includes('.mp4') || (fetchUrl.includes('cdninstagram.com') && fetchUrl.includes('video')))) {
+        reportMedia({
+          success: true,
+          type: 'video',
+          title: document.title,
+          url: fetchUrl,
+          thumbnail: null
+        });
+      }
+      return origFetch.apply(this, args).then(function(res) {
+        scanMedia();
+        return res;
+      });
+    };
+  }
+
+  // Periodic scanner
   var interval = setInterval(function() {
     scanMedia();
   }, 1000);
 
   setTimeout(function() {
     clearInterval(interval);
-  }, 15000);
+  }, 16000);
 
   if (document.readyState === 'complete' || document.readyState === 'interactive') {
     scanMedia();
@@ -131,14 +190,32 @@ export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
   onExtracted,
   onError,
 }) => {
-  const [statusMessage, setStatusMessage] = useState("Connecting fallback engine...");
+  const [statusMessage, setStatusMessage] = useState(
+    "Connecting fallback engine...",
+  );
   const timerRef = useRef<any>(null);
+
+  const isKnownVideo = useMemo(() => {
+    return /(?:\/reel\/|\/reels\/|\/tv\/|\/shorts\/|\/video\/|watch|\bv\.redd\.it\b|\bvt\.tiktok\.com\b)/i.test(
+      targetUrl,
+    );
+  }, [targetUrl]);
+
+  const scraperJs = useMemo(() => {
+    return buildInjectedScraperJs(isKnownVideo);
+  }, [isKnownVideo]);
 
   useEffect(() => {
     if (visible) {
-      setStatusMessage("Extracting media stream...");
+      setStatusMessage(
+        isKnownVideo
+          ? "Extracting video stream..."
+          : "Extracting media stream...",
+      );
       timerRef.current = setTimeout(() => {
-        onError("Fallback extractor timed out. The post may be strictly private or require login.");
+        onError(
+          "Fallback extractor timed out. The post may be strictly private or require login.",
+        );
         onClose();
       }, 18000);
     } else {
@@ -147,7 +224,7 @@ export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [visible]);
+  }, [visible, isKnownVideo]);
 
   const handleMessage = (event: any) => {
     try {
@@ -159,14 +236,17 @@ export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
         const platform = targetUrl.includes("instagram")
           ? "instagram"
           : targetUrl.includes("facebook")
-          ? "facebook"
-          : targetUrl.includes("tiktok")
-          ? "tiktok"
-          : "generic";
+            ? "facebook"
+            : targetUrl.includes("tiktok")
+              ? "tiktok"
+              : "generic";
 
         const format: ExtractedFormat = {
           format_id: "direct_stream",
-          label: data.type === "image" ? "High Quality Photo" : "HD Video (Original)",
+          label:
+            data.type === "image"
+              ? "High Quality Photo"
+              : "HD Video (Original)",
           quality: data.type === "image" ? "HD Photo" : "720p",
           ext: data.type === "image" ? "jpg" : "mp4",
           filesize: data.type === "image" ? "HD Image" : "HD Video",
@@ -200,22 +280,35 @@ export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
   if (!visible) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
       <View style={styles.overlay}>
         <View style={styles.card}>
           <View style={styles.header}>
             <View style={styles.titleRow}>
-              <ActivityIndicator size="small" color={Colors.primary} style={styles.spinner} />
+              <ActivityIndicator
+                size="small"
+                color={Colors.primary}
+                style={styles.spinner}
+              />
               <Text style={styles.title}>SnapTube Fallback Engine</Text>
             </View>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <TouchableOpacity
+              onPress={onClose}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
               <Ionicons name="close" size={20} color={Colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
           <Text style={styles.statusText}>{statusMessage}</Text>
           <Text style={styles.subText}>
-            Server encountered an anti-bot challenge. Extracting directly through local client engine...
+            Server encountered an anti-bot challenge. Extracting directly
+            through local client engine...
           </Text>
 
           <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
@@ -228,7 +321,7 @@ export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
           <WebView
             source={{ uri: targetUrl }}
             userAgent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
-            injectedJavaScript={INJECTED_SCRAPER_JS}
+            injectedJavaScript={scraperJs}
             onMessage={handleMessage}
             javaScriptEnabled={true}
             domStorageEnabled={true}
@@ -252,12 +345,17 @@ const styles = StyleSheet.create({
   },
   card: {
     width: "100%",
-    backgroundColor: Colors.backgroundCard,
-    borderRadius: 20,
+    maxWidth: 340,
+    backgroundColor: Colors.backgroundElevated,
+    borderRadius: 16,
     padding: 20,
     borderWidth: 1,
     borderColor: Colors.border,
-    zIndex: 10,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
   },
   header: {
     flexDirection: "row",
@@ -270,7 +368,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   spinner: {
-    marginRight: 10,
+    marginRight: 8,
   },
   title: {
     fontSize: 16,
@@ -291,25 +389,24 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     alignSelf: "flex-end",
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    backgroundColor: Colors.backgroundElevated,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
   },
   cancelBtnText: {
-    color: Colors.textSecondary,
     fontSize: 13,
     fontWeight: "600",
+    color: Colors.textMuted,
   },
   hiddenWebViewContainer: {
     width: 1,
     height: 1,
-    opacity: 0,
+    opacity: 0.01,
+    overflow: "hidden",
     position: "absolute",
     bottom: -100,
   },
   hiddenWebView: {
-    width: 1,
-    height: 1,
+    width: 320,
+    height: 320,
   },
 });
