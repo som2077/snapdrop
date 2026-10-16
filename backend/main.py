@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from extractor import extract_media_info
+from extractor import extract_media_info, METADATA_CACHE
 from streamer import proxy_stream, mux_and_stream, transcode_audio_to_mp3, stream_hls_to_mp4, is_ffmpeg_available
 from security import is_safe_url, sanitize_filename, InMemoryRateLimiter
 
@@ -18,7 +18,7 @@ logger = logging.getLogger("snapdrop-api")
 
 app = FastAPI(
     title="SnapDrop Social Media Downloader API",
-    version="1.1.0",
+    version="1.2.0",
     description="High-performance backend extractor and streaming engine for SnapDrop."
 )
 
@@ -51,7 +51,8 @@ async def health_check():
     return {
         "status": "ok",
         "service": "snapdrop-api",
-        "ffmpeg": is_ffmpeg_available()
+        "ffmpeg": is_ffmpeg_available(),
+        "cached_queries": METADATA_CACHE.size()
     }
 
 @app.post("/api/extract")
@@ -93,21 +94,40 @@ async def stream_media(
     audio_url: str = Query(None, description="Direct audio stream URL for muxing"),
     url: str = Query(None, description="Single direct media URL"),
     filename: str = Query("download.mp4", description="Output filename"),
-    type: str = Query("video", description="Media type (video or audio)")
+    type: str = Query("video", description="Media type (video, audio, or image)")
 ):
     """
     Streams media content to client.
     - If video_url and audio_url are provided: Muxes video + audio via FFmpeg on-the-fly.
     - If type == 'audio': Converts any input audio to genuine standard MP3 via FFmpeg on-the-fly.
+    - If type == 'image': Streams image with proper platform CDN headers.
     - Otherwise: Streams progressive video.
     """
     client_ip = get_client_ip(request)
     if not rate_limiter.is_allowed(client_ip):
         raise HTTPException(status_code=429, detail="Too many concurrent stream requests.")
 
-    safe_name = sanitize_filename(filename, default="download.mp4" if type != "audio" else "audio.mp3")
+    default_name = "download.mp4"
+    if type == "audio":
+        default_name = "audio.mp3"
+    elif type == "image":
+        default_name = "photo.jpg"
+
+    safe_name = sanitize_filename(filename, default=default_name)
     encoded_filename = urllib.parse.quote(safe_name)
-    content_type = "audio/mpeg" if type == "audio" else "video/mp4"
+
+    lower_name = safe_name.lower()
+    if type == "audio" or lower_name.endswith(".mp3"):
+        content_type = "audio/mpeg"
+    elif type == "image" or lower_name.endswith((".jpg", ".jpeg", ".png", ".webp")):
+        if lower_name.endswith(".png"):
+            content_type = "image/png"
+        elif lower_name.endswith(".webp"):
+            content_type = "image/webp"
+        else:
+            content_type = "image/jpeg"
+    else:
+        content_type = "video/mp4"
 
     headers = {
         "Content-Disposition": f'attachment; filename="{safe_name}"; filename*=UTF-8\'\'{encoded_filename}',

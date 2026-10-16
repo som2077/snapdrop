@@ -54,7 +54,17 @@ export const StorageService = {
     try {
       const data = await AsyncStorage.getItem(SETTINGS_KEY);
       if (data) {
-        return { ...defaultSettings, ...JSON.parse(data) };
+        const parsed = JSON.parse(data);
+        // Auto-migrate legacy 127.0.0.1/localhost to live cloud Render backend
+        if (
+          parsed.backendUrl &&
+          (parsed.backendUrl.includes("127.0.0.1") ||
+            parsed.backendUrl.includes("localhost"))
+        ) {
+          parsed.backendUrl = defaultSettings.backendUrl;
+          await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(parsed));
+        }
+        return { ...defaultSettings, ...parsed };
       }
     } catch (e) {
       console.warn('Error reading settings', e);

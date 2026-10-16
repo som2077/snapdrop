@@ -26,7 +26,9 @@ const STATUS_STEPS = [
   "Connecting to server...",
   "Analyzing media URL...",
   "Extracting available qualities...",
-  "Preparing formats & streams...",
+  "Waking up secure cloud engine...",
+  "Optimizing stream & audio tracks...",
+  "Almost ready...",
 ];
 
 export const ProcessingModal: React.FC<ProcessingModalProps> = ({
@@ -59,7 +61,7 @@ export const ProcessingModal: React.FC<ProcessingModalProps> = ({
           duration: 1600,
           easing: Easing.linear,
           useNativeDriver: true,
-        })
+        }),
       );
       spinLoop.start();
 
@@ -78,7 +80,7 @@ export const ProcessingModal: React.FC<ProcessingModalProps> = ({
             easing: Easing.inOut(Easing.ease),
             useNativeDriver: true,
           }),
-        ])
+        ]),
       );
       pulseLoop.start();
 
@@ -137,10 +139,7 @@ export const ProcessingModal: React.FC<ProcessingModalProps> = ({
           <View style={styles.spinnerContainer}>
             {/* Outer spinning dash ring */}
             <Animated.View
-              style={[
-                styles.spinnerRing,
-                { transform: [{ rotate: spin }] },
-              ]}
+              style={[styles.spinnerRing, { transform: [{ rotate: spin }] }]}
             >
               <View style={styles.spinnerOrb} />
             </Animated.View>
@@ -152,7 +151,11 @@ export const ProcessingModal: React.FC<ProcessingModalProps> = ({
                 { transform: [{ scale: pulseAnim }] },
               ]}
             >
-              <Ionicons name="cloud-download" size={28} color={Colors.primary} />
+              <Ionicons
+                name="cloud-download"
+                size={28}
+                color={Colors.primary}
+              />
             </Animated.View>
           </View>
 

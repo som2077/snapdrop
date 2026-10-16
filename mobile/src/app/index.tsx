@@ -101,10 +101,17 @@ export default function DownloaderScreen() {
   const [newSiteTitle, setNewSiteTitle] = useState("");
   const [newSiteUrl, setNewSiteUrl] = useState("");
 
+  // Carousel & Image download states
+  const [downloadingItemIndex, setDownloadingItemIndex] = useState<number | null>(null);
+  const [isDownloadingAll, setIsDownloadingAll] = useState(false);
+  const [downloadAllProgress, setDownloadAllProgress] = useState({ current: 0, total: 0 });
+
   const appStateRef = useRef(AppState.currentState);
 
   useEffect(() => {
     loadSites();
+    // Proactive background keep-alive to wake up Render server early
+    ApiService.pingBackend().catch(() => {});
     checkInitialIntent();
 
     const subscription = Linking.addEventListener("url", handleIncomingUrl);
@@ -116,6 +123,7 @@ export default function DownloaderScreen() {
         nextAppState === "active" &&
         (prev === "background" || prev === "inactive")
       ) {
+        ApiService.pingBackend().catch(() => {});
         checkInitialIntent();
         checkClipboard();
       }
@@ -180,9 +188,11 @@ export default function DownloaderScreen() {
       candidate = match ? match[0] : null;
     }
 
-    // 3. Fallback: scan for domain-like text (e.g. instagram.com/reel/...)
+    // 3. Fallback: scan for domain-like text (e.g. instagram.com/reel/..., pin.it/...)
     if (!candidate) {
-      const match = text.match(/(?:(?:www\.)?(?:instagram\.com|youtube\.com|youtu\.be|tiktok\.com|facebook\.com|fb\.watch|twitter\.com|x\.com)\/[^\s"'>]+)/i);
+      const match = text.match(
+        /(?:(?:www\.)?(?:instagram\.com|youtube\.com|youtu\.be|tiktok\.com|facebook\.com|fb\.watch|twitter\.com|x\.com|pinterest\.com|pin\.it|reddit\.com|redd\.it|threads\.net|linkedin\.com)\/[^\s"'>]+)/i
+      );
       if (match) {
         candidate = `https://${match[0]}`;
       }
@@ -192,7 +202,7 @@ export default function DownloaderScreen() {
 
     // 4. Strip tracking parameters and trailing punctuation
     let cleanUrl = candidate
-      .replace(/[?&](igsh|si|ref|fbclid)=[^&]*/gi, "")
+      .replace(/[?&](igsh|si|ref|fbclid|share_id)=[^&]*/gi, "")
       .replace(/[?&]utm_[^&]*/gi, "")
       .replace(/[?&]+$/, "")
       .replace(/\)+$/, "")
@@ -274,7 +284,7 @@ export default function DownloaderScreen() {
     try {
       const data = await ApiService.extractInfo(toFetch);
       setMediaData(data);
-      if (data.type !== "carousel") {
+      if (data.type === "video") {
         setFormatModalVisible(true);
       }
     } catch (error: any) {
@@ -323,6 +333,123 @@ export default function DownloaderScreen() {
       setIsDownloading(false);
       setDownloadProgress(0);
     }
+  };
+
+  const startDownloadSingleImage = async () => {
+    if (!mediaData) return;
+    const imgFormat = mediaData.formats?.find((f) => f.type === "image");
+    const imgUrl = imgFormat?.url || mediaData.thumbnail;
+    if (!imgUrl) {
+      Alert.alert("Error", "No image URL available to download.");
+      return;
+    }
+
+    setIsDownloading(true);
+    setDownloadProgress(0);
+    setCurrentDownloadTitle(mediaData.title);
+
+    try {
+      await DownloadManager.downloadImage(
+        imgUrl,
+        mediaData.title,
+        mediaData.platform,
+        (prog) => setDownloadProgress(Math.round(prog * 100))
+      );
+      Alert.alert("Download Complete! 🎉", "Photo saved to Gallery & Downloads.");
+    } catch (err: any) {
+      Alert.alert("Download Error", err.message || "Failed to download image.");
+    } finally {
+      setIsDownloading(false);
+      setDownloadProgress(0);
+    }
+  };
+
+  const handleDownloadCarouselItem = async (item: any, index: number) => {
+    if (!item?.url) return;
+    setDownloadingItemIndex(index);
+    try {
+      if (item.type === "video") {
+        const dummyFormat: ExtractedFormat = {
+          format_id: "carousel_video",
+          label: "HD Video",
+          quality: "HD",
+          ext: "mp4",
+          filesize: "HD Video",
+          type: "video",
+          url: item.url,
+          direct: true,
+        };
+        const streamUrl = await ApiService.getDownloadUrl(dummyFormat, item.title || `Item ${index + 1}`);
+        await DownloadManager.downloadMedia(
+          streamUrl,
+          item.title || `Item ${index + 1}`,
+          dummyFormat,
+          item.thumbnail || item.url,
+          mediaData?.platform || "instagram"
+        );
+      } else {
+        await DownloadManager.downloadImage(
+          item.url,
+          item.title || `Photo ${index + 1}`,
+          mediaData?.platform || "instagram"
+        );
+      }
+      Alert.alert("Item Downloaded! 🎉", `Saved item ${index + 1} to your Gallery.`);
+    } catch (e: any) {
+      Alert.alert("Download Error", e.message || `Failed to download item ${index + 1}.`);
+    } finally {
+      setDownloadingItemIndex(null);
+    }
+  };
+
+  const handleDownloadAllCarousel = async () => {
+    if (!mediaData?.items || mediaData.items.length === 0) return;
+    const items = mediaData.items;
+    setIsDownloadingAll(true);
+    setDownloadAllProgress({ current: 0, total: items.length });
+
+    let successCount = 0;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      setDownloadAllProgress({ current: i + 1, total: items.length });
+      try {
+        if (item.type === "video") {
+          const dummyFormat: ExtractedFormat = {
+            format_id: `carousel_video_${i}`,
+            label: "HD Video",
+            quality: "HD",
+            ext: "mp4",
+            filesize: "HD Video",
+            type: "video",
+            url: item.url,
+            direct: true,
+          };
+          const streamUrl = await ApiService.getDownloadUrl(dummyFormat, item.title || `Item ${i + 1}`);
+          await DownloadManager.downloadMedia(
+            streamUrl,
+            item.title || `Item ${i + 1}`,
+            dummyFormat,
+            item.thumbnail || item.url,
+            mediaData.platform || "instagram"
+          );
+        } else {
+          await DownloadManager.downloadImage(
+            item.url,
+            item.title || `Photo ${i + 1}`,
+            mediaData.platform || "instagram"
+          );
+        }
+        successCount++;
+      } catch (err) {
+        console.warn(`Error downloading item ${i + 1}:`, err);
+      }
+    }
+
+    setIsDownloadingAll(false);
+    Alert.alert(
+      "Album Download Finished! 🎉",
+      `Successfully saved ${successCount} of ${items.length} items to Gallery.`
+    );
   };
 
   // Sites Add / Delete / Reset
@@ -873,7 +1000,7 @@ export default function DownloaderScreen() {
                 </Text>
               )}
 
-              {mediaData.type !== "carousel" && (
+              {mediaData.type === "video" && (
                 <TouchableOpacity
                   style={styles.chooseFormatBtn}
                   onPress={() => setFormatModalVisible(true)}
@@ -889,6 +1016,91 @@ export default function DownloaderScreen() {
                     Select Formats & Download
                   </Text>
                 </TouchableOpacity>
+              )}
+
+              {mediaData.type === "image" && (
+                <TouchableOpacity
+                  style={styles.chooseFormatBtn}
+                  onPress={startDownloadSingleImage}
+                  activeOpacity={0.85}
+                  disabled={isDownloading}
+                >
+                  <Ionicons
+                    name="image-outline"
+                    size={18}
+                    color={Colors.primaryText}
+                    style={{ marginRight: 8 }}
+                  />
+                  <Text style={styles.chooseFormatBtnText}>
+                    {isDownloading
+                      ? `Downloading... ${downloadProgress}%`
+                      : "Download HD Photo"}
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              {mediaData.type === "carousel" && (
+                <View style={styles.carouselContainer}>
+                  <View style={styles.carouselHeaderRow}>
+                    <Text style={styles.carouselHeaderText}>
+                      📸 Album ({mediaData.items?.length || 0} items)
+                    </Text>
+                    <TouchableOpacity
+                      style={styles.downloadAllBtn}
+                      onPress={handleDownloadAllCarousel}
+                      disabled={isDownloadingAll}
+                    >
+                      <Ionicons
+                        name="cloud-download-outline"
+                        size={16}
+                        color="#FFF"
+                        style={{ marginRight: 6 }}
+                      />
+                      <Text style={styles.downloadAllBtnText}>
+                        {isDownloadingAll
+                          ? `Saving ${downloadAllProgress.current}/${downloadAllProgress.total}`
+                          : "Download All"}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.carouselList}
+                  >
+                    {mediaData.items?.map((item, idx) => (
+                      <View key={item.id || idx} style={styles.carouselItemCard}>
+                        <Image
+                          source={{ uri: item.thumbnail || item.url }}
+                          style={styles.carouselItemThumb}
+                        />
+                        <View style={styles.carouselItemBadge}>
+                          <Text style={styles.carouselItemBadgeText}>
+                            {item.type.toUpperCase()}
+                          </Text>
+                        </View>
+                        <TouchableOpacity
+                          style={styles.carouselItemDownloadBtn}
+                          onPress={() => handleDownloadCarouselItem(item, idx)}
+                          disabled={
+                            downloadingItemIndex === idx || isDownloadingAll
+                          }
+                        >
+                          <Ionicons
+                            name="arrow-down-circle"
+                            size={16}
+                            color="#FFF"
+                            style={{ marginRight: 4 }}
+                          />
+                          <Text style={styles.carouselItemDownloadText}>
+                            {downloadingItemIndex === idx ? "Saving..." : "Save"}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </ScrollView>
+                </View>
               )}
             </View>
           </View>
@@ -1373,5 +1585,75 @@ const styles = StyleSheet.create({
     color: "#0B0D13",
     fontSize: 14,
     fontWeight: "800",
+  },
+  carouselContainer: {
+    marginTop: 14,
+  },
+  carouselHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  carouselHeaderText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  downloadAllBtn: {
+    backgroundColor: "#2563EB",
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  downloadAllBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  carouselList: {
+    paddingRight: 10,
+    gap: 12,
+  },
+  carouselItemCard: {
+    width: 130,
+    backgroundColor: "#161822",
+    borderRadius: 12,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#262A38",
+  },
+  carouselItemThumb: {
+    width: 130,
+    height: 130,
+    backgroundColor: "#0D0E12",
+  },
+  carouselItemBadge: {
+    position: "absolute",
+    top: 6,
+    left: 6,
+    backgroundColor: "rgba(0,0,0,0.75)",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  carouselItemBadgeText: {
+    color: "#FFC000",
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  carouselItemDownloadBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#1E293B",
+    paddingVertical: 8,
+  },
+  carouselItemDownloadText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "700",
   },
 });

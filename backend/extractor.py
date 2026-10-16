@@ -5,6 +5,46 @@ from typing import Dict, Any, List, Optional
 import yt_dlp
 from security import is_safe_url
 
+import time
+import threading
+from collections import OrderedDict
+
+class MetadataTTLCache:
+    """
+    High-performance thread-safe LRU TTL cache.
+    Eliminates repeated yt-dlp latency for recent queries (15m TTL).
+    """
+    def __init__(self, maxsize: int = 500, ttl_seconds: int = 900):
+        self.maxsize = maxsize
+        self.ttl = ttl_seconds
+        self.cache: OrderedDict[str, tuple[float, Any]] = OrderedDict()
+        self.lock = threading.Lock()
+
+    def get(self, key: str) -> Optional[Any]:
+        with self.lock:
+            if key not in self.cache:
+                return None
+            ts, val = self.cache[key]
+            if time.time() - ts > self.ttl:
+                del self.cache[key]
+                return None
+            self.cache.move_to_end(key)
+            return val
+
+    def set(self, key: str, val: Any) -> None:
+        with self.lock:
+            if key in self.cache:
+                del self.cache[key]
+            elif len(self.cache) >= self.maxsize:
+                self.cache.popitem(last=False)
+            self.cache[key] = (time.time(), val)
+
+    def size(self) -> int:
+        with self.lock:
+            return len(self.cache)
+
+METADATA_CACHE = MetadataTTLCache(maxsize=500, ttl_seconds=900)
+
 def find_node_path() -> Optional[str]:
     which_node = shutil.which("node")
     if which_node:
@@ -22,9 +62,15 @@ def get_ydl_opts(url: str = "") -> Dict[str, Any]:
         'no_warnings': True,
         'skip_download': True,
         'nocheckcertificate': True,
-        'socket_timeout': 30,
-        'retries': 3,
-        'fragment_retries': 3,
+        'socket_timeout': 15,       # Fast socket timeout for rapid failover
+        'retries': 2,
+        'fragment_retries': 2,
+        'noplaylist': True,         # Single item extraction only
+        'extractor_args': {
+            'youtube': {
+                'player_client': ['android', 'web'],
+            }
+        }
     }
 
     # Load cookies file if present (place cookies.txt in backend/ dir for extra auth)
@@ -51,8 +97,12 @@ def detect_platform(url: str) -> str:
         return 'twitter'
     elif 'pinterest.com' in url_lower or 'pin.it' in url_lower:
         return 'pinterest'
-    elif 'reddit.com' in url_lower:
+    elif 'reddit.com' in url_lower or 'redd.it' in url_lower:
         return 'reddit'
+    elif 'threads.net' in url_lower:
+        return 'threads'
+    elif 'linkedin.com' in url_lower:
+        return 'linkedin'
     return 'generic'
 
 def format_duration(seconds: Optional[int]) -> str:
@@ -154,6 +204,11 @@ def get_quality_label(width: int, height: int) -> tuple[str, str, int]:
 def extract_media_info(url: str) -> Dict[str, Any]:
     """
     Extracts structured media information and download options from any supported social platform.
+    Features:
+    - Zero-latency LRU TTL cache lookup (<5ms for repeated queries).
+    - Multi-platform format extraction (4K, 1080p, 720p, MP3).
+    - Multi-item carousel album detection (Instagram, Reddit, TikTok).
+    - Single photo & Pinterest image pin detection.
     """
     # Extract clean HTTP(S) URL if user shared text with a URL embedded
     match = re.search(r'https?://[^\s"\'<>]+', url.strip())
@@ -162,13 +217,21 @@ def extract_media_info(url: str) -> Dict[str, Any]:
 
     # If user provided domain/path without protocol (e.g. instagram.com/reel/...), auto-prefix https://
     if not clean_url.startswith(('http://', 'https://')):
-        # Check if it looks like a valid web address (has domain.tld)
         if '.' in clean_url.split('/')[0]:
             clean_url = 'https://' + clean_url
 
     # Security: Validate URL to prevent SSRF and internal network scanning
     if not is_safe_url(clean_url):
         raise ValueError("Invalid or restricted URL. Only public HTTP/HTTPS links are supported.")
+
+    # Cache key normalization: strip transient tracking query params
+    normalized_url = re.sub(r'([?&])(igsh|si|ref|fbclid|utm_[^&=]+)=[^&#]*', '', clean_url)
+    normalized_url = re.sub(r'[?&]+$', '', normalized_url)
+
+    # 1. Fast Cache Hit (<5ms)
+    cached_data = METADATA_CACHE.get(normalized_url)
+    if cached_data:
+        return cached_data
 
     platform = detect_platform(clean_url)
     opts = get_ydl_opts(clean_url)
@@ -207,7 +270,7 @@ def extract_media_info(url: str) -> Dict[str, Any]:
                 "width": entry.get('width'),
                 "height": entry.get('height'),
             })
-        return {
+        carousel_result = {
             "type": "carousel",
             "platform": platform,
             "title": info.get('title') or "Photo / Video Album",
@@ -215,6 +278,8 @@ def extract_media_info(url: str) -> Dict[str, Any]:
             "items": items,
             "total_items": len(items)
         }
+        METADATA_CACHE.set(normalized_url, carousel_result)
+        return carousel_result
 
     # Single Media extraction (Video / Audio)
     title = info.get('title') or "Downloaded Media"
@@ -320,6 +385,39 @@ def extract_media_info(url: str) -> Dict[str, Any]:
                 "direct": True
             })
 
+    # Check if content is a single image / photo (Pinterest image pin, Instagram photo, etc.)
+    is_image = False
+    info_ext = (info.get('ext') or '').lower()
+    if info_ext in ('jpg', 'jpeg', 'png', 'webp', 'gif'):
+        is_image = True
+    elif not video_formats and not best_audio:
+        is_image = True
+
+    if is_image:
+        img_url = info.get('url') or thumbnail
+        formats = [{
+            "format_id": "image_hd",
+            "label": "High Definition Photo (HD)",
+            "quality": "HD Photo",
+            "ext": info_ext if info_ext in ('png', 'webp') else "jpg",
+            "filesize": "HD Image",
+            "type": "image",
+            "url": img_url,
+            "direct": True
+        }]
+        image_result = {
+            "type": "image",
+            "platform": platform,
+            "title": title,
+            "uploader": uploader,
+            "thumbnail": thumbnail or img_url,
+            "duration": "Photo",
+            "duration_seconds": 0,
+            "formats": formats
+        }
+        METADATA_CACHE.set(normalized_url, image_result)
+        return image_result
+
     # Universal fallback if no formats extracted from raw_formats
     if not any(f['type'].startswith('video') for f in formats) and info.get('url'):
         formats.append({
@@ -333,7 +431,7 @@ def extract_media_info(url: str) -> Dict[str, Any]:
             "direct": True
         })
 
-    return {
+    video_result = {
         "type": "video",
         "platform": platform,
         "title": title,
@@ -343,3 +441,5 @@ def extract_media_info(url: str) -> Dict[str, Any]:
         "duration_seconds": duration,
         "formats": formats
     }
+    METADATA_CACHE.set(normalized_url, video_result)
+    return video_result

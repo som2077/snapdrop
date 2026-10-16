@@ -1,11 +1,17 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Tabs } from "expo-router";
 import { StatusBar } from "react-native";
 import { CustomTabBar } from "../components/CustomTabBar";
 import { InitialPermissionModal } from "../components/InitialPermissionModal";
 import { Colors } from "../theme/colors";
+import { ApiService } from "../services/api";
 
 export default function RootLayout() {
+  useEffect(() => {
+    // Proactive background keep-alive / warmup
+    ApiService.pingBackend().catch(() => {});
+  }, []);
+
   return (
     <>
       <StatusBar barStyle="light-content" backgroundColor={Colors.tabBarBg} />
