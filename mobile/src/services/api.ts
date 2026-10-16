@@ -36,8 +36,8 @@ export const ApiService = {
     const settings = await StorageService.getSettings();
     let url = settings.backendUrl;
 
-    // If using the default 127.0.0.1 on a physical mobile device, auto-resolve dev host IP
-    if (url === defaultSettings.backendUrl) {
+    // If url points to 127.0.0.1 or localhost on a physical mobile device:
+    if (url.includes('127.0.0.1') || url.includes('localhost')) {
       const debuggerHost =
         Constants.expoConfig?.hostUri ||
         (Constants as any).manifest?.debuggerHost ||
@@ -48,6 +48,8 @@ export const ApiService = {
           return `http://${hostIp}:8000`;
         }
       }
+      // On real device where 127.0.0.1 is unreachable, fall back to live Render backend
+      return 'https://snapdrop-yu8c.onrender.com';
     }
 
     return url.replace(/\/+$/, '');

@@ -41,8 +41,7 @@ export interface AppSettings {
 }
 
 export const defaultSettings: AppSettings = {
-  // Use localhost (working via adb reverse tcp:8000 tcp:8000) or LAN IP
-  backendUrl: 'http://127.0.0.1:8000',
+  backendUrl: 'https://snapdrop-yu8c.onrender.com',
   autoDetectClipboard: true,
   saveToGallery: true,
 };

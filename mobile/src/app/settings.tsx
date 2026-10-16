@@ -136,7 +136,7 @@ export default function SettingsScreen() {
             style={styles.input}
             value={backendUrl}
             onChangeText={setBackendUrl}
-            placeholder="http://127.0.0.1:8000"
+            placeholder="https://snapdrop-yu8c.onrender.com"
             placeholderTextColor={Colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
