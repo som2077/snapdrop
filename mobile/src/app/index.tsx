@@ -22,7 +22,6 @@ import { ApiService, ExtractedMedia, ExtractedFormat } from "../services/api";
 import { DownloadManager } from "../services/downloadManager";
 import { StorageService, SiteItem } from "../services/storage";
 import { FormatPickerModal } from "../components/FormatPickerModal";
-import { ProcessingModal } from "../components/ProcessingModal";
 import { Colors } from "../theme/colors";
 import { LinearGradient } from "expo-linear-gradient";
 
@@ -164,6 +163,20 @@ export default function DownloaderScreen() {
   const processSharedText = (text: string) => {
     if (!text) return;
 
+    // Filter out internal Expo / Metro development launcher URLs
+    if (
+      text.includes("expo-development-client") ||
+      text.includes("expo-auth-session") ||
+      text.includes(":8081") ||
+      text.includes("localhost") ||
+      text.includes("127.0.0.1") ||
+      text.includes("exp+") ||
+      text.includes("10.211.") ||
+      text.includes("192.168.")
+    ) {
+      return;
+    }
+
     // 1. Try deep-link query params (?url=... or ?text=...)
     let candidate: string | null = null;
     try {
@@ -200,6 +213,18 @@ export default function DownloaderScreen() {
 
     if (!candidate) return;
 
+    // Reject internal / dev candidate URLs
+    if (
+      candidate.includes(":8081") ||
+      candidate.includes("localhost") ||
+      candidate.includes("127.0.0.1") ||
+      candidate.includes("10.211.") ||
+      candidate.includes("192.168.") ||
+      candidate.includes("expo-development-client")
+    ) {
+      return;
+    }
+
     // 4. Strip tracking parameters and trailing punctuation
     let cleanUrl = candidate
       .replace(/[?&](igsh|si|ref|fbclid|share_id)=[^&]*/gi, "")
@@ -210,6 +235,27 @@ export default function DownloaderScreen() {
 
     if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
       cleanUrl = `https://${cleanUrl}`;
+    }
+
+    // Ensure it is a genuine supported media URL before auto-fetching
+    const isSupportedMediaUrl =
+      cleanUrl.includes("instagram.com") ||
+      cleanUrl.includes("youtube.com") ||
+      cleanUrl.includes("youtu.be") ||
+      cleanUrl.includes("tiktok.com") ||
+      cleanUrl.includes("facebook.com") ||
+      cleanUrl.includes("fb.watch") ||
+      cleanUrl.includes("twitter.com") ||
+      cleanUrl.includes("x.com") ||
+      cleanUrl.includes("pinterest.com") ||
+      cleanUrl.includes("pin.it") ||
+      cleanUrl.includes("reddit.com") ||
+      cleanUrl.includes("redd.it") ||
+      cleanUrl.includes("threads.net") ||
+      cleanUrl.includes("linkedin.com");
+
+    if (!isSupportedMediaUrl) {
+      return;
     }
 
     if (cleanUrl === lastProcessedUrl.current) return;
@@ -743,6 +789,17 @@ export default function DownloaderScreen() {
           </View>
         </View>
 
+        {/* Sleek inline loading strip for Search View */}
+        {loading && (
+          <View style={styles.inlineLoadingStrip}>
+            <ActivityIndicator size="small" color="#FFC000" style={{ marginRight: 8 }} />
+            <Text style={styles.inlineLoadingText}>Analyzing media in background...</Text>
+            <TouchableOpacity onPress={() => setLoading(false)} style={styles.inlineCancelBtn}>
+              <Text style={styles.inlineCancelText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         <ScrollView
           contentContainerStyle={styles.searchViewContent}
           showsVerticalScrollIndicator={false}
@@ -836,13 +893,6 @@ export default function DownloaderScreen() {
           onClose={() => setFormatModalVisible(false)}
           onSelectFormat={startDownload}
           isDownloading={isDownloading}
-        />
-
-        {/* Loading / Processing Modal */}
-        <ProcessingModal
-          visible={loading}
-          url={url}
-          onCancel={() => setLoading(false)}
         />
       </View>
     );
@@ -968,6 +1018,23 @@ export default function DownloaderScreen() {
             <Text style={styles.progressFooterText}>
               Saving to DCIM / SocialDownloader Gallery...
             </Text>
+          </View>
+        )}
+
+        {/* Non-blocking background processing banner */}
+        {loading && (
+          <View style={styles.backgroundLoadingCard}>
+            <ActivityIndicator size="small" color="#FFC000" style={{ marginRight: 10 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.backgroundLoadingTitle}>Processing link in background...</Text>
+              <Text style={styles.backgroundLoadingUrl} numberOfLines={1}>{url}</Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => setLoading(false)}
+              style={styles.backgroundCancelBtn}
+            >
+              <Ionicons name="close" size={18} color="#94A3B8" />
+            </TouchableOpacity>
           </View>
         )}
 
@@ -1114,13 +1181,6 @@ export default function DownloaderScreen() {
         onClose={() => setFormatModalVisible(false)}
         onSelectFormat={startDownload}
         isDownloading={isDownloading}
-      />
-
-      {/* Loading / Processing Modal */}
-      <ProcessingModal
-        visible={loading}
-        url={url}
-        onCancel={() => setLoading(false)}
       />
     </View>
   );
@@ -1655,5 +1715,61 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "700",
+  },
+
+  // ------------------------------------
+  // Non-blocking Background Loading UI
+  // ------------------------------------
+  inlineLoadingStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255, 192, 0, 0.12)",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(255, 192, 0, 0.25)",
+  },
+  inlineLoadingText: {
+    flex: 1,
+    color: "#FFC000",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  inlineCancelBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+  },
+  inlineCancelText: {
+    color: "#CBD5E1",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  backgroundLoadingCard: {
+    backgroundColor: "#161B26",
+    borderRadius: 14,
+    padding: 14,
+    marginHorizontal: 16,
+    marginTop: 10,
+    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: "rgba(255, 192, 0, 0.3)",
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  backgroundLoadingTitle: {
+    color: "#FFC000",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  backgroundLoadingUrl: {
+    color: "#94A3B8",
+    fontSize: 11,
+    marginTop: 2,
+  },
+  backgroundCancelBtn: {
+    padding: 6,
+    marginLeft: 8,
   },
 });
