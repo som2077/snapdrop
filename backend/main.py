@@ -1,0 +1,161 @@
+import os
+import logging
+import urllib.parse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+
+from extractor import extract_media_info
+from streamer import proxy_stream, mux_and_stream, transcode_audio_to_mp3, is_ffmpeg_available
+from security import is_safe_url, sanitize_filename, InMemoryRateLimiter
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+)
+logger = logging.getLogger("snapdrop-api")
+
+app = FastAPI(
+    title="SnapDrop Social Media Downloader API",
+    version="1.1.0",
+    description="High-performance backend extractor and streaming engine for SnapDrop."
+)
+
+# Enable CORS for mobile apps, web preview, and cloud frontends
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
+
+# Protect against DoS on Render free tier (60 requests per minute per IP)
+rate_limiter = InMemoryRateLimiter(requests_per_minute=60)
+
+def get_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "127.0.0.1"
+
+class ExtractRequest(BaseModel):
+    url: str
+
+@app.get("/api/health")
+async def health_check():
+    """
+    Health check endpoint for Render monitoring and client status checks.
+    """
+    return {
+        "status": "ok",
+        "service": "snapdrop-api",
+        "ffmpeg": is_ffmpeg_available()
+    }
+
+@app.post("/api/extract")
+async def extract_url(req: ExtractRequest, request: Request):
+    """
+    Extracts metadata, thumbnails, duration, resolutions, and formats for any supported URL.
+    """
+    client_ip = get_client_ip(request)
+    if not rate_limiter.is_allowed(client_ip):
+        raise HTTPException(
+            status_code=429,
+            detail="Rate limit exceeded. Please wait a moment before sending another request."
+        )
+
+    raw_url = req.url.strip()
+    if not raw_url:
+        raise HTTPException(status_code=400, detail="URL cannot be empty.")
+
+    try:
+        data = extract_media_info(raw_url)
+        return data
+    except ValueError as e:
+        logger.warning(f"Validation error for {raw_url[:60]}: {e}")
+        raise HTTPException(status_code=400, detail=str(e))
+    except RuntimeError as e:
+        logger.warning(f"Extraction failed for {raw_url[:60]}: {e}")
+        raise HTTPException(status_code=422, detail=str(e))
+    except Exception as e:
+        logger.exception(f"Unexpected error extracting {raw_url[:60]}")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to extract media. The link may be private, invalid, or expired."
+        )
+
+@app.get("/api/stream")
+async def stream_media(
+    request: Request,
+    video_url: str = Query(None, description="Direct video stream URL"),
+    audio_url: str = Query(None, description="Direct audio stream URL for muxing"),
+    url: str = Query(None, description="Single direct media URL"),
+    filename: str = Query("download.mp4", description="Output filename"),
+    type: str = Query("video", description="Media type (video or audio)")
+):
+    """
+    Streams media content to client.
+    - If video_url and audio_url are provided: Muxes video + audio via FFmpeg on-the-fly.
+    - If type == 'audio': Converts any input audio to genuine standard MP3 via FFmpeg on-the-fly.
+    - Otherwise: Streams progressive video.
+    """
+    client_ip = get_client_ip(request)
+    if not rate_limiter.is_allowed(client_ip):
+        raise HTTPException(status_code=429, detail="Too many concurrent stream requests.")
+
+    safe_name = sanitize_filename(filename, default="download.mp4" if type != "audio" else "audio.mp3")
+    encoded_filename = urllib.parse.quote(safe_name)
+    content_type = "audio/mpeg" if type == "audio" else "video/mp4"
+
+    headers = {
+        "Content-Disposition": f'attachment; filename="{safe_name}"; filename*=UTF-8\'\'{encoded_filename}',
+        "Content-Type": content_type,
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "no-cache",
+    }
+
+    try:
+        if video_url and audio_url:
+            if not is_safe_url(video_url) or not is_safe_url(audio_url):
+                raise HTTPException(status_code=400, detail="Invalid or restricted stream URL.")
+            generator = mux_and_stream(video_url, audio_url)
+            return StreamingResponse(generator, media_type=content_type, headers=headers)
+
+        elif type == "audio" and (url or audio_url):
+            target_audio = url or audio_url
+            if not is_safe_url(target_audio):
+                raise HTTPException(status_code=400, detail="Invalid or restricted audio URL.")
+            generator = transcode_audio_to_mp3(target_audio)
+            return StreamingResponse(generator, media_type="audio/mpeg", headers=headers)
+
+        elif url:
+            if not is_safe_url(url):
+                raise HTTPException(status_code=400, detail="Invalid or restricted media URL.")
+            return StreamingResponse(proxy_stream(url), media_type=content_type, headers=headers)
+
+        elif video_url:
+            if not is_safe_url(video_url):
+                raise HTTPException(status_code=400, detail="Invalid or restricted video URL.")
+            return StreamingResponse(proxy_stream(video_url), media_type=content_type, headers=headers)
+
+        else:
+            raise HTTPException(status_code=400, detail="Missing required media URL parameters.")
+
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except RuntimeError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    except Exception as e:
+        logger.exception("Error during media streaming")
+        raise HTTPException(status_code=500, detail="Streaming connection terminated unexpectedly.")
+
+if __name__ == "__main__":
+    import uvicorn
+    port = int(os.environ.get("PORT", 8000))
+    is_dev = os.environ.get("RENDER") is None
+    logger.info(f"Starting server on port {port} (dev_mode={is_dev})...")
+    uvicorn.run("main:app", host="0.0.0.0", port=port, reload=is_dev)

@@ -1,0 +1,64 @@
+# SnapDrop — Root .gitignore
+
+# ─── Python ─────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.venv/
+venv/
+env/
+ENV/
+pip-wheel-metadata/
+.Python
+
+# ─── Backend Downloads / Cache ───────────────────────────────
+backend/downloads/
+backend/*.tmp
+backend/*.log
+
+# ─── Node / Expo / React Native ─────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-error.log*
+*.tsbuildinfo
+
+# Expo local config
+mobile/.expo/
+mobile/.expo-shared/
+mobile/web-build/
+mobile/dist/
+mobile/android/
+mobile/ios/
+mobile/.env
+mobile/.env.local
+
+# ─── IDE / OS ────────────────────────────────────────────────
+.vscode/settings.json
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# ─── Secrets / Environment ───────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# ─── Reference / Dev Images (not needed in repo) ─────────────
+refrence_images/
+homescreen_images/
+
+# ─── Logs ────────────────────────────────────────────────────
+logs/
+*.log

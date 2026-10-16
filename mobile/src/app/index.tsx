@@ -1,0 +1,1284 @@
+import React, { useState, useEffect, useRef } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  Image,
+  ActivityIndicator,
+  Alert,
+  StyleSheet,
+  StatusBar,
+  AppState,
+  Platform,
+  Dimensions,
+  Modal,
+} from "react-native";
+import * as Clipboard from "expo-clipboard";
+import * as Linking from "expo-linking";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { ApiService, ExtractedMedia, ExtractedFormat } from "../services/api";
+import { DownloadManager } from "../services/downloadManager";
+import { StorageService, SiteItem, defaultSites } from "../services/storage";
+import { FormatPickerModal } from "../components/FormatPickerModal";
+import { Colors } from "../theme/colors";
+import { LinearGradient } from "expo-linear-gradient";
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
+
+type ScreenView = "home" | "search" | "sites";
+
+const HOT_SEARCHES = [
+  "Punjabi song",
+  "Full Movie 2025 Hindi",
+  "Trending Reels",
+  "Lo-Fi Chill Beats",
+  "Status Video",
+];
+
+const SOCIAL_ICONS: Record<string, any> = {
+  youtube: require("../../assets/icons/youtube.png"),
+  instagram: require("../../assets/icons/instagram.png"),
+  facebook: require("../../assets/icons/facebook.png"),
+  tiktok: require("../../assets/icons/tiktok.png"),
+  whatsapp: require("../../assets/icons/whatsapp.png"),
+  twitter: require("../../assets/icons/twitter.png"),
+};
+
+function getSocialIcon(site: SiteItem) {
+  const id = (site.id || "").toLowerCase();
+  const name = (site.name || "").toLowerCase();
+
+  if (id === "youtube" || name.includes("youtube")) return SOCIAL_ICONS.youtube;
+  if (id === "instagram" || name.includes("instagram"))
+    return SOCIAL_ICONS.instagram;
+  if (id === "facebook" || name.includes("facebook"))
+    return SOCIAL_ICONS.facebook;
+  if (id === "tiktok" || name.includes("tiktok")) return SOCIAL_ICONS.tiktok;
+  if (id === "whatsapp" || name.includes("whatsapp") || name.includes("status"))
+    return SOCIAL_ICONS.whatsapp;
+  if (
+    id === "twitter" ||
+    name.includes("twitter") ||
+    name === "x" ||
+    name.includes("twitter/x")
+  )
+    return SOCIAL_ICONS.twitter;
+
+  return null;
+}
+
+export default function DownloaderScreen() {
+  const [currentView, setCurrentView] = useState<ScreenView>("home");
+  const [url, setUrl] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [mediaData, setMediaData] = useState<ExtractedMedia | null>(null);
+  const [formatModalVisible, setFormatModalVisible] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState(0);
+  const [currentDownloadTitle, setCurrentDownloadTitle] = useState("");
+  const [clipboardDetectedUrl, setClipboardDetectedUrl] = useState<
+    string | null
+  >(null);
+  const lastProcessedUrl = useRef<string>("");
+  const searchInputRef = useRef<TextInput>(null);
+
+  // Sites Management state (3.jpeg, 4.jpeg, 5.jpeg)
+  const [sites, setSites] = useState<SiteItem[]>(defaultSites);
+  const [isEditSitesMode, setIsEditSitesMode] = useState(false);
+  const [isAddSiteModalVisible, setIsAddSiteModalVisible] = useState(false);
+  const [newSiteTitle, setNewSiteTitle] = useState("");
+  const [newSiteUrl, setNewSiteUrl] = useState("");
+
+  useEffect(() => {
+    loadSites();
+    checkInitialIntent();
+
+    const subscription = Linking.addEventListener("url", handleIncomingUrl);
+
+    const appStateSub = AppState.addEventListener("change", (nextAppState) => {
+      if (nextAppState === "active") {
+        checkClipboard();
+      }
+    });
+
+    checkClipboard();
+
+    return () => {
+      subscription.remove();
+      appStateSub.remove();
+    };
+  }, []);
+
+  const loadSites = async () => {
+    const loaded = await StorageService.getSites();
+    setSites(loaded);
+  };
+
+  const handleIncomingUrl = ({ url: incomingUrl }: { url: string }) => {
+    if (incomingUrl) {
+      processSharedText(incomingUrl);
+    }
+  };
+
+  const checkInitialIntent = async () => {
+    const initialUrl = await Linking.getInitialURL();
+    if (initialUrl) {
+      processSharedText(initialUrl);
+    }
+  };
+
+  const processSharedText = (text: string) => {
+    const match = text.match(/https?:\/\/[^\s]+/);
+    if (match && match[0]) {
+      const extractedUrl = match[0];
+      if (extractedUrl !== lastProcessedUrl.current) {
+        lastProcessedUrl.current = extractedUrl;
+        setUrl(extractedUrl);
+        handleFetch(extractedUrl);
+      }
+    }
+  };
+
+  const checkClipboard = async () => {
+    const settings = await StorageService.getSettings();
+    if (!settings.autoDetectClipboard) return;
+
+    try {
+      const hasString = await Clipboard.hasStringAsync();
+      if (hasString) {
+        const text = await Clipboard.getStringAsync();
+        const match = text.match(/https?:\/\/[^\s]+/);
+        if (match && match[0]) {
+          const matched = match[0];
+          const isSupported =
+            matched.includes("youtube.com") ||
+            matched.includes("youtu.be") ||
+            matched.includes("instagram.com") ||
+            matched.includes("facebook.com") ||
+            matched.includes("fb.watch") ||
+            matched.includes("tiktok.com") ||
+            matched.includes("twitter.com") ||
+            matched.includes("x.com") ||
+            matched.includes("pinterest.com") ||
+            matched.includes("reddit.com");
+
+          if (
+            isSupported &&
+            matched !== lastProcessedUrl.current &&
+            matched !== url
+          ) {
+            setClipboardDetectedUrl(matched);
+          }
+        }
+      }
+    } catch (e) {
+      // Ignore clipboard error
+    }
+  };
+
+  const handleFetch = async (targetUrl?: string) => {
+    const toFetch = (targetUrl || url).trim();
+    if (!toFetch) {
+      Alert.alert(
+        "Paste a Link",
+        "Please paste a valid video or photo link to download.",
+      );
+      return;
+    }
+
+    setLoading(true);
+    setMediaData(null);
+    setClipboardDetectedUrl(null);
+
+    try {
+      const data = await ApiService.extractInfo(toFetch);
+      setMediaData(data);
+      if (data.type !== "carousel") {
+        setFormatModalVisible(true);
+      }
+    } catch (error: any) {
+      Alert.alert(
+        "Extraction Failed",
+        error.message || "Could not fetch media information.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const startDownload = async (format: ExtractedFormat) => {
+    if (!mediaData) return;
+    setFormatModalVisible(false);
+    setIsDownloading(true);
+    setDownloadProgress(0);
+    setCurrentDownloadTitle(mediaData.title);
+
+    try {
+      const downloadUrl = await ApiService.getDownloadUrl(
+        format,
+        mediaData.title,
+      );
+      await DownloadManager.downloadMedia(
+        downloadUrl,
+        mediaData.title,
+        format,
+        mediaData.thumbnail,
+        mediaData.platform,
+        (progress) => {
+          setDownloadProgress(Math.round(progress * 100));
+        },
+      );
+
+      Alert.alert(
+        "Download Complete! 🎉",
+        "Saved to Gallery & Downloads library.",
+      );
+    } catch (err: any) {
+      Alert.alert(
+        "Download Error",
+        err.message || "An error occurred while downloading.",
+      );
+    } finally {
+      setIsDownloading(false);
+      setDownloadProgress(0);
+    }
+  };
+
+  // Sites Add / Delete / Reset
+  const handleAddNewSite = async () => {
+    const trimmedTitle = newSiteTitle.trim();
+    let trimmedUrl = newSiteUrl.trim();
+    if (!trimmedTitle || !trimmedUrl) {
+      Alert.alert(
+        "Missing Fields",
+        "Please enter both site title and address.",
+      );
+      return;
+    }
+
+    if (
+      !trimmedUrl.startsWith("http://") &&
+      !trimmedUrl.startsWith("https://")
+    ) {
+      trimmedUrl = `https://${trimmedUrl}`;
+    }
+
+    const newSite: SiteItem = {
+      id: Date.now().toString(),
+      name: trimmedTitle,
+      url: trimmedUrl,
+      icon: "globe-outline",
+      color: Colors.primary,
+    };
+
+    const updated = [...sites, newSite];
+    setSites(updated);
+    await StorageService.saveSites(updated);
+    setNewSiteTitle("");
+    setNewSiteUrl("");
+    setIsAddSiteModalVisible(false);
+  };
+
+  const handleDeleteSite = async (id: string) => {
+    const updated = sites.filter((s) => s.id !== id);
+    setSites(updated);
+    await StorageService.saveSites(updated);
+  };
+
+  const handleResetSites = async () => {
+    Alert.alert("Reset Sites", "Restore original default sites list?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Reset",
+        onPress: async () => {
+          const reset = await StorageService.resetSites();
+          setSites(reset);
+        },
+      },
+    ]);
+  };
+
+  // ----------------------------------------------------
+  // VIEW 3: SITES SCREEN (3.jpeg, 4.jpeg, 5.jpeg)
+  // ----------------------------------------------------
+  if (currentView === "sites") {
+    return (
+      <View style={styles.container}>
+        <StatusBar
+          barStyle="light-content"
+          translucent={false}
+          backgroundColor={Colors.background}
+        />
+
+        {/* Top Header Bar matching 3.jpeg */}
+        <View style={styles.sitesHeader}>
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={() => {
+              setIsEditSitesMode(false);
+              setCurrentView("search");
+            }}
+          >
+            <Ionicons name="arrow-back" size={24} color={Colors.text} />
+          </TouchableOpacity>
+
+          <Text style={styles.sitesHeaderTitle}>Sites</Text>
+
+          <View style={styles.sitesHeaderActions}>
+            <TouchableOpacity
+              style={styles.sitesActionIcon}
+              onPress={() => setIsEditSitesMode(!isEditSitesMode)}
+            >
+              <Ionicons
+                name={isEditSitesMode ? "checkmark" : "trash-outline"}
+                size={22}
+                color={isEditSitesMode ? Colors.primary : Colors.text}
+              />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.sitesActionIcon}
+              onPress={() => setIsAddSiteModalVisible(true)}
+            >
+              <Ionicons name="add" size={26} color={Colors.text} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Sites List */}
+        <ScrollView
+          contentContainerStyle={styles.sitesListContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {sites.map((site) => {
+            const iconSource = getSocialIcon(site);
+            return (
+              <TouchableOpacity
+                key={site.id}
+                style={styles.siteListItem}
+                onPress={() => {
+                  if (!isEditSitesMode) {
+                    setUrl(site.url);
+                    setCurrentView("search");
+                  }
+                }}
+                activeOpacity={0.7}
+              >
+                {iconSource ? (
+                  <Image
+                    source={iconSource}
+                    style={styles.siteListIconImg}
+                    resizeMode="contain"
+                  />
+                ) : (
+                  <View
+                    style={[
+                      styles.siteListIconBox,
+                      { backgroundColor: site.color || "#2A3348" },
+                    ]}
+                  >
+                    {site.isMci ? (
+                      <MaterialCommunityIcons
+                        name={site.icon as any}
+                        size={22}
+                        color="#ffffff"
+                      />
+                    ) : (
+                      <Ionicons
+                        name={site.icon as any}
+                        size={22}
+                        color="#ffffff"
+                      />
+                    )}
+                  </View>
+                )}
+
+                <View style={styles.siteListTextCol}>
+                  <Text style={styles.siteListName}>{site.name}</Text>
+                  <Text style={styles.siteListUrl} numberOfLines={1}>
+                    {site.url}
+                  </Text>
+                </View>
+
+                {/* Delete (X) button matching 5.jpeg */}
+                {isEditSitesMode && (
+                  <TouchableOpacity
+                    style={styles.siteDeleteBtn}
+                    onPress={() => handleDeleteSite(site.id)}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  >
+                    <Ionicons name="close-circle" size={22} color="#64748b" />
+                  </TouchableOpacity>
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {/* Add a new site Modal matching 4.jpeg */}
+        <Modal
+          visible={isAddSiteModalVisible}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setIsAddSiteModalVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.addSiteDialog}>
+              <Text style={styles.addSiteDialogTitle}>Add a new site</Text>
+
+              <TextInput
+                style={styles.dialogInput}
+                placeholder="Enter title here"
+                placeholderTextColor={Colors.textMuted}
+                value={newSiteTitle}
+                onChangeText={setNewSiteTitle}
+              />
+
+              <TextInput
+                style={styles.dialogInput}
+                placeholder="Enter web address here"
+                placeholderTextColor={Colors.textMuted}
+                value={newSiteUrl}
+                onChangeText={setNewSiteUrl}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+
+              <View style={styles.dialogActionsRow}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setNewSiteTitle("");
+                    setNewSiteUrl("");
+                    setIsAddSiteModalVisible(false);
+                  }}
+                  style={styles.dialogBtn}
+                >
+                  <Text style={styles.dialogCancelText}>CANCEL</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={handleAddNewSite}
+                  style={styles.dialogBtn}
+                >
+                  <Text style={styles.dialogAddText}>ADD</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      </View>
+    );
+  }
+
+  // ----------------------------------------------------
+  // VIEW 2: SEARCH VIEW (2.jpeg)
+  // ----------------------------------------------------
+  if (currentView === "search") {
+    return (
+      <View style={styles.container}>
+        <StatusBar
+          barStyle="light-content"
+          translucent={false}
+          backgroundColor={Colors.background}
+        />
+
+        {/* Top Active Search Bar matching 2.jpeg */}
+        <View style={styles.activeSearchBarRow}>
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={() => {
+              setCurrentView("home");
+            }}
+          >
+            <Ionicons name="arrow-back" size={24} color={Colors.text} />
+          </TouchableOpacity>
+
+          <View style={styles.activeSearchInputBox}>
+            <TextInput
+              ref={searchInputRef}
+              style={styles.activeSearchInput}
+              placeholder="Search to download"
+              placeholderTextColor={Colors.textMuted}
+              value={url}
+              onChangeText={setUrl}
+              autoFocus
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              onSubmitEditing={() => handleFetch()}
+            />
+
+            {url.length > 0 && (
+              <TouchableOpacity
+                onPress={() => setUrl("")}
+                style={styles.clearSearchBtn}
+              >
+                <Ionicons
+                  name="close-circle"
+                  size={18}
+                  color={Colors.textMuted}
+                />
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+              style={styles.activeSearchSubmit}
+              onPress={() => handleFetch()}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color={Colors.primary} size="small" />
+              ) : (
+                <Ionicons name="search" size={18} color={Colors.primary} />
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <ScrollView
+          contentContainerStyle={styles.searchViewContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Hot Searches Section matching 2.jpeg */}
+          <View style={styles.hotSearchesSection}>
+            <Text style={styles.sectionHeading}>Hot Searches</Text>
+            <View style={styles.hotChipsRow}>
+              {HOT_SEARCHES.map((chip, idx) => (
+                <TouchableOpacity
+                  key={idx}
+                  style={styles.hotChip}
+                  onPress={() => {
+                    setUrl(chip);
+                    handleFetch(chip);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.hotChipText}>{chip}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
+          {/* View Sites Section matching 2.jpeg */}
+          <View style={styles.viewSitesSection}>
+            <Text style={styles.sectionHeading}>View sites</Text>
+            <View style={styles.viewSitesRow}>
+              {sites.slice(0, 4).map((site) => {
+                const iconSource = getSocialIcon(site);
+                return (
+                  <TouchableOpacity
+                    key={site.id}
+                    style={styles.viewSiteCircleItem}
+                    onPress={() => {
+                      setUrl(site.url);
+                      handleFetch(site.url);
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    {iconSource ? (
+                      <Image
+                        source={iconSource}
+                        style={styles.viewSiteIconCircle}
+                        resizeMode="contain"
+                      />
+                    ) : (
+                      <View
+                        style={[
+                          styles.viewSiteIconCircle,
+                          { backgroundColor: site.color || "#2A3348" },
+                        ]}
+                      >
+                        <Ionicons
+                          name="globe-outline"
+                          size={22}
+                          color="#ffffff"
+                        />
+                      </View>
+                    )}
+                    <Text style={styles.viewSiteLabel} numberOfLines={1}>
+                      {site.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+
+              {/* View all (Yellow Circle with 3 dots matching 2.jpeg) */}
+              <TouchableOpacity
+                style={styles.viewSiteCircleItem}
+                onPress={() => setCurrentView("sites")}
+                activeOpacity={0.7}
+              >
+                <View style={styles.viewSiteAllCircle}>
+                  <Ionicons
+                    name="ellipsis-horizontal"
+                    size={22}
+                    color="#000000"
+                  />
+                </View>
+                <Text style={styles.viewSiteLabel}>View all</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </ScrollView>
+
+        {/* Format Picker Modal */}
+        <FormatPickerModal
+          visible={formatModalVisible}
+          media={mediaData}
+          onClose={() => setFormatModalVisible(false)}
+          onSelectFormat={startDownload}
+          isDownloading={isDownloading}
+        />
+      </View>
+    );
+  }
+
+  // ----------------------------------------------------
+  // VIEW 1: MAIN HOMESCREEN (1.jpeg)
+  // ----------------------------------------------------
+  return (
+    <View style={styles.container}>
+      <StatusBar
+        barStyle="light-content"
+        translucent
+        backgroundColor="transparent"
+      />
+
+      {/* Hero Background Banner matching 1.jpeg */}
+      <View style={styles.heroBackgroundContainer} pointerEvents="none">
+        <Image
+          source={require("../../assets/images/hero_banner.jpg")}
+          style={[
+            styles.heroBackgroundImage,
+            {
+              width: SCREEN_WIDTH,
+              height: SCREEN_WIDTH * (1376 / 768),
+            },
+          ]}
+          resizeMode="cover"
+        />
+        <LinearGradient
+          colors={[
+            "rgba(13, 14, 18, 0.4)",
+            "rgba(13, 14, 18, 0.0)",
+            "rgba(13, 14, 18, 0.65)",
+            "#0D0E12",
+          ]}
+          locations={[0, 0.22, 0.72, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.homeScrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Spacer allowing the 3D angled app tiles to shine prominently */}
+        <View style={styles.homeHeroSpacing} />
+
+        {/* Centered SnapDrop Title matching 1.jpeg layout */}
+        <View style={styles.snapdropTitleContainer}>
+          <Text style={styles.snapdropTitle}>SnapDrop</Text>
+        </View>
+
+        {/* Pill Search Bar matching 1.jpeg */}
+        <View style={styles.searchBarWrapper}>
+          <TouchableOpacity
+            style={styles.homeSearchPill}
+            onPress={() => setCurrentView("search")}
+            activeOpacity={0.85}
+          >
+            <Ionicons
+              name="arrow-down"
+              size={20}
+              color={Colors.textSecondary}
+              style={{ marginLeft: 20 }}
+            />
+            <Text style={styles.homeSearchPlaceholder}>Search to download</Text>
+
+            {/* Circular Yellow Search Icon matching 1.jpeg */}
+            <View style={styles.homeSearchIconCircle}>
+              <Ionicons name="search" size={20} color="#000000" />
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Clipboard Link Notification Banner */}
+        {clipboardDetectedUrl && (
+          <View style={styles.clipboardCard}>
+            <View style={styles.clipboardLeft}>
+              <Ionicons name="link" size={20} color={Colors.primary} />
+              <View style={{ marginLeft: 12, flex: 1 }}>
+                <Text style={styles.clipboardTitle}>
+                  Link detected on clipboard
+                </Text>
+                <Text style={styles.clipboardUrl} numberOfLines={1}>
+                  {clipboardDetectedUrl}
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity
+              style={styles.clipboardFetchBtn}
+              onPress={() => {
+                setUrl(clipboardDetectedUrl);
+                handleFetch(clipboardDetectedUrl);
+              }}
+            >
+              <Text style={styles.clipboardFetchText}>Fetch</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Active Download Progress Banner */}
+        {isDownloading && (
+          <View style={styles.progressCard}>
+            <View style={styles.progressHeader}>
+              <View style={{ flex: 1, marginRight: 10 }}>
+                <Text style={styles.progressStatusLabel}>DOWNLOADING FILE</Text>
+                <Text style={styles.progressTitle} numberOfLines={1}>
+                  {currentDownloadTitle}
+                </Text>
+              </View>
+              <Text style={styles.progressPercent}>{downloadProgress}%</Text>
+            </View>
+            <View style={styles.progressBarTrack}>
+              <View
+                style={[
+                  styles.progressBarFill,
+                  { width: `${downloadProgress}%` },
+                ]}
+              />
+            </View>
+            <Text style={styles.progressFooterText}>
+              Saving to DCIM / SocialDownloader Gallery...
+            </Text>
+          </View>
+        )}
+
+        {/* Media Preview Card */}
+        {mediaData && (
+          <View style={styles.previewCard}>
+            {mediaData.thumbnail && (
+              <View style={styles.previewThumbContainer}>
+                <Image
+                  source={{ uri: mediaData.thumbnail }}
+                  style={styles.previewThumb}
+                />
+                {mediaData.duration && (
+                  <View style={styles.previewDurationBadge}>
+                    <Text style={styles.previewDurationText}>
+                      {mediaData.duration}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
+
+            <View style={styles.previewBody}>
+              <Text style={styles.previewTitle} numberOfLines={2}>
+                {mediaData.title}
+              </Text>
+              {mediaData.uploader && (
+                <Text style={styles.previewUploader}>
+                  By {mediaData.uploader}
+                </Text>
+              )}
+
+              {mediaData.type !== "carousel" && (
+                <TouchableOpacity
+                  style={styles.chooseFormatBtn}
+                  onPress={() => setFormatModalVisible(true)}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons
+                    name="options-outline"
+                    size={18}
+                    color={Colors.primaryText}
+                    style={{ marginRight: 8 }}
+                  />
+                  <Text style={styles.chooseFormatBtnText}>
+                    Select Formats & Download
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        )}
+      </ScrollView>
+
+      {/* Format Selection Bottom Sheet Modal */}
+      <FormatPickerModal
+        visible={formatModalVisible}
+        media={mediaData}
+        onClose={() => setFormatModalVisible(false)}
+        onSelectFormat={startDownload}
+        isDownloading={isDownloading}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "#0D0E12",
+  },
+
+  // ------------------------------------
+  // Hero Background Banner (1.jpeg)
+  // ------------------------------------
+  heroBackgroundContainer: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 420,
+    overflow: "hidden",
+  },
+  heroBackgroundImage: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+  },
+
+  // ------------------------------------
+  // Home Screen Layout
+  // ------------------------------------
+  homeScrollContent: {
+    paddingBottom: 40,
+  },
+  homeHeroSpacing: {
+    height: Platform.OS === "ios" ? 180 : (StatusBar.currentHeight || 24) + 320,
+  },
+  snapdropTitleContainer: {
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  snapdropTitle: {
+    fontSize: 42,
+    fontWeight: "900",
+    color: "#FFC000",
+    letterSpacing: 0.5,
+    textAlign: "center",
+  },
+  searchBarWrapper: {
+    paddingHorizontal: 16,
+    marginTop: 6,
+  },
+  homeSearchPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#000000",
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 0.1,
+    borderColor: "#242B3B",
+    paddingRight: 6,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  homeSearchPlaceholder: {
+    flex: 1,
+    color: "#64748B",
+    fontSize: 15,
+    marginLeft: 12,
+  },
+  homeSearchIconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: "#FFC000",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  // ------------------------------------
+  // Active Search View (2.jpeg)
+  // ------------------------------------
+  activeSearchBarRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingTop: Platform.OS === "ios" ? 44 : StatusBar.currentHeight || 12,
+    paddingBottom: 12,
+    backgroundColor: "#0D0E12",
+  },
+  backBtn: {
+    padding: 8,
+    marginRight: 6,
+  },
+  activeSearchInputBox: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#000000",
+    borderRadius: 30,
+    paddingHorizontal: 14,
+    height: 48,
+    borderWidth: 1,
+    // borderColor: "#2A3348",
+  },
+  activeSearchInput: {
+    flex: 1,
+    color: "#FFFFFF",
+    fontSize: 15,
+    paddingVertical: 8,
+  },
+  clearSearchBtn: {
+    padding: 4,
+    marginRight: 6,
+  },
+  activeSearchSubmit: {
+    padding: 6,
+  },
+  searchViewContent: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 40,
+  },
+  hotSearchesSection: {
+    marginBottom: 28,
+  },
+  sectionHeading: {
+    color: "#8B949E",
+    fontSize: 13,
+    fontWeight: "600",
+    marginBottom: 12,
+  },
+  hotChipsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  hotChip: {
+    backgroundColor: "#181E2C",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#252F44",
+  },
+  hotChipText: {
+    color: "#F0F6FC",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  viewSitesSection: {
+    marginTop: 8,
+  },
+  viewSitesRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: 8,
+  },
+  viewSiteCircleItem: {
+    alignItems: "center",
+    width: 60,
+  },
+  viewSiteIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  viewSiteAllCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#FFC000",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  viewSiteLabel: {
+    color: "#94A3B8",
+    fontSize: 12,
+    fontWeight: "500",
+    textAlign: "center",
+  },
+
+  // ------------------------------------
+  // Sites Screen (3.jpeg, 4.jpeg, 5.jpeg)
+  // ------------------------------------
+  sitesHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingTop: Platform.OS === "ios" ? 44 : StatusBar.currentHeight || 12,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: "#1E2433",
+  },
+  sitesHeaderTitle: {
+    flex: 1,
+    color: "#FFFFFF",
+    fontSize: 20,
+    fontWeight: "800",
+    marginLeft: 8,
+  },
+  sitesHeaderActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    marginRight: 6,
+  },
+  sitesActionIcon: {
+    padding: 4,
+  },
+  sitesListContent: {
+    paddingVertical: 12,
+  },
+  siteListItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+  },
+  siteListIconImg: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    marginRight: 16,
+  },
+  siteListIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 16,
+  },
+  siteListTextCol: {
+    flex: 1,
+  },
+  siteListName: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "600",
+    marginBottom: 2,
+  },
+  siteListUrl: {
+    color: "#64748B",
+    fontSize: 12,
+  },
+  siteDeleteBtn: {
+    padding: 6,
+  },
+
+  // ------------------------------------
+  // Add Site Dialog (4.jpeg)
+  // ------------------------------------
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.75)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+  addSiteDialog: {
+    width: "100%",
+    backgroundColor: "#1E232E",
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: "#2A3348",
+  },
+  addSiteDialogTitle: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "700",
+    marginBottom: 16,
+  },
+  dialogInput: {
+    borderBottomWidth: 1,
+    borderBottomColor: "#334155",
+    color: "#FFFFFF",
+    fontSize: 14,
+    paddingVertical: 8,
+    marginBottom: 16,
+  },
+  dialogActionsRow: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 20,
+    marginTop: 10,
+  },
+  dialogBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  dialogCancelText: {
+    color: "#94A3B8",
+    fontWeight: "700",
+    fontSize: 13,
+  },
+  dialogAddText: {
+    color: "#FFC000",
+    fontWeight: "800",
+    fontSize: 13,
+  },
+
+  // ------------------------------------
+  // Shared Components (Clipboard, Progress, Preview)
+  // ------------------------------------
+  clipboardCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#151923",
+    marginHorizontal: 16,
+    marginTop: 10,
+    padding: 5,
+    borderTopLeftRadius: 14,
+    borderBottomLeftRadius: 14,
+    borderTopRightRadius: 28,
+    borderBottomRightRadius: 28,
+    borderWidth: 1,
+    borderColor: "#FFFFFF10",
+  },
+  clipboardLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    marginRight: 10,
+    marginLeft: 15,
+  },
+  clipboardTitle: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  clipboardUrl: {
+    color: "#64748B",
+    fontSize: 11,
+    marginTop: 2,
+  },
+  clipboardFetchBtn: {
+    backgroundColor: "#FFC000",
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 32,
+    marginRight: 0.5,
+  },
+  clipboardFetchText: {
+    color: "#0B0D13",
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  progressCard: {
+    backgroundColor: "#151923",
+    marginHorizontal: 16,
+    marginTop: 16,
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#1F2637",
+  },
+  progressHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  progressStatusLabel: {
+    color: "#FFC000",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+  },
+  progressTitle: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
+    marginTop: 2,
+  },
+  progressPercent: {
+    color: "#FFC000",
+    fontSize: 18,
+    fontWeight: "800",
+  },
+  progressBarTrack: {
+    height: 6,
+    backgroundColor: "#1E2433",
+    borderRadius: 3,
+    marginVertical: 12,
+    overflow: "hidden",
+  },
+  progressBarFill: {
+    height: "100%",
+    backgroundColor: "#FFC000",
+    borderRadius: 3,
+  },
+  progressFooterText: {
+    color: "#64748B",
+    fontSize: 11,
+  },
+  previewCard: {
+    backgroundColor: "#151923",
+    marginHorizontal: 16,
+    marginTop: 20,
+    borderRadius: 18,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#1F2637",
+  },
+  previewThumbContainer: {
+    width: "100%",
+    aspectRatio: 16 / 9,
+    backgroundColor: "#000",
+    position: "relative",
+  },
+  previewThumb: {
+    width: "100%",
+    height: "100%",
+  },
+  previewDurationBadge: {
+    position: "absolute",
+    bottom: 8,
+    right: 8,
+    backgroundColor: "rgba(0, 0, 0, 0.8)",
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  previewDurationText: {
+    color: "#ffffff",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  previewBody: {
+    padding: 16,
+  },
+  previewTitle: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "700",
+    lineHeight: 20,
+  },
+  previewUploader: {
+    color: "#94A3B8",
+    fontSize: 12,
+    marginTop: 4,
+  },
+  chooseFormatBtn: {
+    backgroundColor: "#FFC000",
+    borderRadius: 24,
+    height: 48,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 14,
+  },
+  chooseFormatBtnText: {
+    color: "#0B0D13",
+    fontSize: 14,
+    fontWeight: "800",
+  },
+});
