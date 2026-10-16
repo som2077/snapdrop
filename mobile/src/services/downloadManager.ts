@@ -3,12 +3,16 @@ import * as MediaLibrary from "expo-media-library/legacy";
 import { StorageService, DownloadItem } from "./storage";
 import { ExtractedFormat, ApiService } from "./api";
 import { NotificationService } from "./notificationService";
+import { SecurityValidator } from "./securityValidator";
 
 export type ProgressCallback = (
   progress: number,
   receivedBytes: number,
   totalBytes: number,
 ) => void;
+
+const MIN_VALID_FILE_SIZE = 512; // 512 bytes minimum (guards against empty files or 502 HTML error pages)
+const MAX_PERMITTED_FILE_SIZE = 2 * 1024 * 1024 * 1024; // 2.0 GB maximum ceiling
 
 function formatBytes(bytes: number): string {
   if (bytes <= 0) return "0 KB";
@@ -51,14 +55,14 @@ export const DownloadManager = {
       if (activeDownloadResumable) {
         await activeDownloadResumable.cancelAsync();
       }
-    } catch (e) {
+    } catch {
       // Ignore cancellation error
     }
 
     if (activeLocalUri) {
       try {
         await FileSystem.deleteAsync(activeLocalUri, { idempotent: true });
-      } catch (e) {
+      } catch {
         // Ignore file delete error
       }
     }
@@ -78,10 +82,14 @@ export const DownloadManager = {
     sourceUrl?: string,
   ): Promise<DownloadItem> {
     const isAudio = format.type === "audio";
-    const ext = isAudio ? "mp3" : format.ext || "mp4";
-    const safeTitle = (title || (isAudio ? "audio" : "video"))
-      .replace(/[^a-zA-Z0-9_-]/g, "_")
-      .substring(0, 30);
+    const ext = SecurityValidator.sanitizeExtension(
+      format.ext,
+      isAudio ? "audio" : "video",
+    );
+    const safeTitle = SecurityValidator.sanitizeFileName(
+      title,
+      isAudio ? "audio" : "video",
+    );
     const fileName = `${safeTitle}_${Date.now()}.${ext}`;
     const localUri = `${FileSystem.documentDirectory}${fileName}`;
 
@@ -98,6 +106,13 @@ export const DownloadManager = {
         if (isCancelledByUser) return;
         const total = downloadProgress.totalBytesExpectedToWrite;
         const written = downloadProgress.totalBytesWritten;
+
+        // Abort early if stream exceeds global safety quota
+        if (written > MAX_PERMITTED_FILE_SIZE) {
+          downloadResumable.cancelAsync().catch(() => {});
+          FileSystem.deleteAsync(localUri, { idempotent: true }).catch(() => {});
+          return;
+        }
 
         let progress = 0;
         if (total > 0) {
@@ -125,29 +140,47 @@ export const DownloadManager = {
         throw new Error("Download failed: No file URI received from server.");
       }
 
+      // 1. Verify file size and physical existence on disk
+      const fileInfo = await FileSystem.getInfoAsync(result.uri);
+      if (!fileInfo.exists || typeof fileInfo.size !== "number" || fileInfo.size < MIN_VALID_FILE_SIZE) {
+        await FileSystem.deleteAsync(result.uri, { idempotent: true }).catch(() => {});
+        throw new Error("Downloaded file is empty or corrupted (size < 512B).");
+      }
+
+      if (fileInfo.size > MAX_PERMITTED_FILE_SIZE) {
+        await FileSystem.deleteAsync(result.uri, { idempotent: true }).catch(() => {});
+        throw new Error("Downloaded file exceeded maximum safe quota (2.0 GB).");
+      }
+
+      // 2. Magic byte file integrity verification
+      let headerBase64 = "";
+      try {
+        headerBase64 = await FileSystem.readAsStringAsync(result.uri, {
+          encoding: FileSystem.EncodingType.Base64,
+          length: 64,
+          position: 0,
+        });
+      } catch {
+        // In case slice reading is unsupported, proceed with size verification
+      }
+
+      if (headerBase64) {
+        const integrity = SecurityValidator.verifyFileIntegrity(
+          headerBase64,
+          isAudio ? "audio" : "video",
+        );
+        if (!integrity.isValid) {
+          await FileSystem.deleteAsync(result.uri, { idempotent: true }).catch(() => {});
+          throw new Error(integrity.error || "File signature does not match genuine media.");
+        }
+      }
+
       // Complete progress to 100%
       if (onProgress) {
-        const info = await FileSystem.getInfoAsync(result.uri).catch(() => null);
-        const finalSize =
-          info && (info as any).size ? (info as any).size : estimatedBytes;
-        onProgress(1.0, finalSize, finalSize);
+        onProgress(1.0, fileInfo.size, fileInfo.size);
       }
 
-      // Get exact file size on disk
-      let exactSizeStr = format.filesize;
-      try {
-        const fileInfo = await FileSystem.getInfoAsync(result.uri);
-        if (
-          fileInfo.exists &&
-          typeof fileInfo.size === "number" &&
-          fileInfo.size > 0
-        ) {
-          exactSizeStr = formatBytes(fileInfo.size);
-        }
-      } catch (e) {
-        // fallback
-      }
-
+      const exactSizeStr = formatBytes(fileInfo.size);
       const settings = await StorageService.getSettings();
 
       // Save to device photo/video gallery if enabled
@@ -161,7 +194,7 @@ export const DownloadManager = {
             }
           }
         } catch (err) {
-          console.warn("Could not save to MediaLibrary gallery:", err);
+          if (__DEV__) console.warn("Could not save to MediaLibrary gallery:", err);
         }
       }
 
@@ -206,9 +239,7 @@ export const DownloadManager = {
     onProgress?: ProgressCallback,
     sourceUrl?: string,
   ): Promise<DownloadItem> {
-    const safeTitle = (title || "image")
-      .replace(/[^a-zA-Z0-9_-]/g, "_")
-      .substring(0, 30);
+    const safeTitle = SecurityValidator.sanitizeFileName(title, "image");
     const fileName = `${safeTitle}_${Date.now()}.jpg`;
     const localUri = `${FileSystem.documentDirectory}${fileName}`;
 
@@ -242,7 +273,7 @@ export const DownloadManager = {
           downloadedUri = res.uri;
         }
       } catch (e) {
-        console.warn("Proxy image download fallback triggered:", e);
+        if (__DEV__) console.warn("Proxy image download fallback triggered:", e);
       }
 
       if (isCancelledByUser) {
@@ -259,24 +290,38 @@ export const DownloadManager = {
         throw new Error("DOWNLOAD_CANCELLED");
       }
 
-      if (onProgress) {
-        onProgress(1.0, 100, 100);
+      // 3. Verify file size and physical existence on disk
+      const fileInfo = await FileSystem.getInfoAsync(downloadedUri);
+      if (!fileInfo.exists || typeof fileInfo.size !== "number" || fileInfo.size < MIN_VALID_FILE_SIZE) {
+        await FileSystem.deleteAsync(downloadedUri, { idempotent: true }).catch(() => {});
+        throw new Error("Downloaded image is empty or corrupted (size < 512B).");
       }
 
-      let exactSizeStr = "HD Image";
+      // 4. Magic byte file integrity verification
+      let headerBase64 = "";
       try {
-        const fileInfo = await FileSystem.getInfoAsync(downloadedUri);
-        if (
-          fileInfo.exists &&
-          typeof fileInfo.size === "number" &&
-          fileInfo.size > 0
-        ) {
-          exactSizeStr = formatBytes(fileInfo.size);
-        }
-      } catch (e) {
-        // fallback
+        headerBase64 = await FileSystem.readAsStringAsync(downloadedUri, {
+          encoding: FileSystem.EncodingType.Base64,
+          length: 64,
+          position: 0,
+        });
+      } catch {
+        // Fallback
       }
 
+      if (headerBase64) {
+        const integrity = SecurityValidator.verifyFileIntegrity(headerBase64, "image");
+        if (!integrity.isValid) {
+          await FileSystem.deleteAsync(downloadedUri, { idempotent: true }).catch(() => {});
+          throw new Error(integrity.error || "File signature does not match genuine image.");
+        }
+      }
+
+      if (onProgress) {
+        onProgress(1.0, fileInfo.size, fileInfo.size);
+      }
+
+      const exactSizeStr = formatBytes(fileInfo.size);
       const settings = await StorageService.getSettings();
       if (settings.saveToGallery) {
         try {
@@ -286,7 +331,7 @@ export const DownloadManager = {
             await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
           }
         } catch (err) {
-          console.warn("Could not save image to gallery", err);
+          if (__DEV__) console.warn("Could not save image to gallery", err);
         }
       }
 

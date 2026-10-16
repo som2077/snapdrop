@@ -1,5 +1,6 @@
 import Constants from "expo-constants";
 import { StorageService, defaultSettings } from "./storage";
+import { SecurityValidator } from "./securityValidator";
 
 export interface ExtractedFormat {
   format_id: string;
@@ -79,6 +80,13 @@ export const ApiService = {
     targetUrl: string,
     maxRetries = 2,
   ): Promise<ExtractedMedia> {
+    // 1. Strict client-side validation against SSRF and malformed schemes before network call
+    const validation = SecurityValidator.validateIncomingUrl(targetUrl);
+    if (!validation.isValid || !validation.cleanUrl) {
+      throw new Error(validation.error || "Invalid link provided.");
+    }
+
+    const verifiedUrl = validation.cleanUrl;
     const baseUrl = await this.getBackendUrl();
     let lastError: any = null;
 
@@ -93,7 +101,7 @@ export const ApiService = {
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ url: targetUrl.trim() }),
+          body: JSON.stringify({ url: verifiedUrl }),
           signal: controller.signal,
         });
         clearTimeout(timeoutId);
@@ -124,20 +132,24 @@ export const ApiService = {
     title: string,
   ): Promise<string> {
     const baseUrl = await this.getBackendUrl();
-    const safeTitle = (
-      title ||
-      (format.type === "audio"
+    const safeTitle = SecurityValidator.sanitizeFileName(
+      title,
+      format.type === "audio"
         ? "audio"
         : format.type === "image"
           ? "photo"
-          : "video")
-    ).replace(/[^a-zA-Z0-9_-]/g, "_");
+          : "video",
+    );
+    const safeQuality = SecurityValidator.sanitizeFileName(
+      format.quality || "HD",
+      "media",
+    );
 
     // 1. Video + Audio Muxing (for YouTube 1080p/4K DASH streams, Reddit v.redd.it)
     if (format.type === "video_mux" && format.video_url && format.audio_url) {
       const vUrl = encodeURIComponent(format.video_url);
       const aUrl = encodeURIComponent(format.audio_url);
-      const fname = `${safeTitle}_${format.quality}.mp4`;
+      const fname = `${safeTitle}_${safeQuality}.mp4`;
       return `${baseUrl}/api/stream?video_url=${vUrl}&audio_url=${aUrl}&filename=${encodeURIComponent(fname)}&type=video`;
     }
 
@@ -145,13 +157,11 @@ export const ApiService = {
     const directUrl = format.url || format.video_url;
     if (directUrl) {
       const mUrl = encodeURIComponent(directUrl);
-      let ext = format.ext;
-      if (!ext) {
-        if (format.type === "audio") ext = "mp3";
-        else if (format.type === "image") ext = "jpg";
-        else ext = "mp4";
-      }
-      const fname = `${safeTitle}_${format.quality}.${ext}`;
+      const ext = SecurityValidator.sanitizeExtension(
+        format.ext,
+        format.type === "audio" ? "audio" : format.type === "image" ? "image" : "video",
+      );
+      const fname = `${safeTitle}_${safeQuality}.${ext}`;
       return `${baseUrl}/api/stream?url=${mUrl}&filename=${encodeURIComponent(fname)}&type=${format.type}`;
     }
 
@@ -164,7 +174,7 @@ export const ApiService = {
     type: "video" | "audio" | "image" = "image",
   ): Promise<string> {
     const baseUrl = await this.getBackendUrl();
-    const safeName = (filename || "download").replace(/[^a-zA-Z0-9_.-]/g, "_");
+    const safeName = SecurityValidator.sanitizeFileName(filename, "download");
     return `${baseUrl}/api/stream?url=${encodeURIComponent(mediaUrl)}&filename=${encodeURIComponent(safeName)}&type=${type}`;
   },
 };

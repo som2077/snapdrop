@@ -23,6 +23,7 @@ import { ApiService, ExtractedMedia, ExtractedFormat } from "../services/api";
 import { DownloadManager } from "../services/downloadManager";
 import { StorageService, SiteItem } from "../services/storage";
 import { FormatPickerModal } from "../components/FormatPickerModal";
+import { SecurityValidator } from "../services/securityValidator";
 import { Colors } from "../theme/colors";
 import { LinearGradient } from "expo-linear-gradient";
 
@@ -297,26 +298,12 @@ export default function DownloaderScreen() {
       cleanUrl = `https://${cleanUrl}`;
     }
 
-    // Ensure it is a genuine supported media URL before auto-fetching
-    const isSupportedMediaUrl =
-      cleanUrl.includes("instagram.com") ||
-      cleanUrl.includes("youtube.com") ||
-      cleanUrl.includes("youtu.be") ||
-      cleanUrl.includes("tiktok.com") ||
-      cleanUrl.includes("facebook.com") ||
-      cleanUrl.includes("fb.watch") ||
-      cleanUrl.includes("twitter.com") ||
-      cleanUrl.includes("x.com") ||
-      cleanUrl.includes("pinterest.com") ||
-      cleanUrl.includes("pin.it") ||
-      cleanUrl.includes("reddit.com") ||
-      cleanUrl.includes("redd.it") ||
-      cleanUrl.includes("threads.net") ||
-      cleanUrl.includes("linkedin.com");
-
-    if (!isSupportedMediaUrl) {
+    // 5. Strict security and domain validation
+    const validation = SecurityValidator.validateIncomingUrl(cleanUrl);
+    if (!validation.isValid || !validation.cleanUrl) {
       return;
     }
+    cleanUrl = validation.cleanUrl;
 
     if (cleanUrl === lastProcessedUrl.current) return;
     lastProcessedUrl.current = cleanUrl;
@@ -338,28 +325,19 @@ export default function DownloaderScreen() {
         const match = text.match(/https?:\/\/[^\s]+/);
         if (match && match[0]) {
           const matched = match[0];
-          const isSupported =
-            matched.includes("youtube.com") ||
-            matched.includes("youtu.be") ||
-            matched.includes("instagram.com") ||
-            matched.includes("facebook.com") ||
-            matched.includes("fb.watch") ||
-            matched.includes("tiktok.com") ||
-            matched.includes("twitter.com") ||
-            matched.includes("x.com") ||
-            matched.includes("pinterest.com") ||
-            matched.includes("reddit.com");
+          const validation = SecurityValidator.validateIncomingUrl(matched);
 
           if (
-            isSupported &&
-            matched !== lastProcessedUrl.current &&
-            matched !== url
+            validation.isValid &&
+            validation.cleanUrl &&
+            validation.cleanUrl !== lastProcessedUrl.current &&
+            validation.cleanUrl !== url
           ) {
-            setClipboardDetectedUrl(matched);
+            setClipboardDetectedUrl(validation.cleanUrl);
           }
         }
       }
-    } catch (e) {
+    } catch {
       // Ignore clipboard error
     }
   };
@@ -374,13 +352,24 @@ export default function DownloaderScreen() {
       return;
     }
 
-    // Auto-prefix https:// if link starts without protocol (e.g. instagram.com/reel/ or youtu.be/)
+    // Auto-prefix https:// if link starts without protocol
     if (!toFetch.startsWith("http://") && !toFetch.startsWith("https://")) {
       if (toFetch.includes(".") && !toFetch.includes(" ")) {
         toFetch = `https://${toFetch}`;
         setUrl(toFetch);
       }
     }
+
+    // Validate scheme, SSRF, host, and bounds using SecurityValidator
+    const validation = SecurityValidator.validateIncomingUrl(toFetch);
+    if (!validation.isValid || !validation.cleanUrl) {
+      Alert.alert(
+        "Invalid Link ⚠️",
+        validation.error || "Please enter a valid link from a supported platform.",
+      );
+      return;
+    }
+    toFetch = validation.cleanUrl;
 
     setLoading(true);
     setMediaData(null);

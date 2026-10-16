@@ -38,6 +38,7 @@
           ]
         }
       ],
+      "allowBackup": false,
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -60,7 +61,7 @@
         {
           "photosPermission": "Grant permission to save downloaded photos.",
           "savePhotosPermission": "Grant permission to save photos to your gallery.",
-          "isAccessMediaLocationEnabled": true
+          "isAccessMediaLocationEnabled": false
         }
       ],
       "expo-video"
