@@ -91,6 +91,8 @@ export default function DownloaderScreen() {
   const [newSiteTitle, setNewSiteTitle] = useState("");
   const [newSiteUrl, setNewSiteUrl] = useState("");
 
+  const appStateRef = useRef(AppState.currentState);
+
   useEffect(() => {
     loadSites();
     checkInitialIntent();
@@ -98,7 +100,13 @@ export default function DownloaderScreen() {
     const subscription = Linking.addEventListener("url", handleIncomingUrl);
 
     const appStateSub = AppState.addEventListener("change", (nextAppState) => {
-      if (nextAppState === "active") {
+      const prev = appStateRef.current;
+      appStateRef.current = nextAppState;
+      if (
+        nextAppState === "active" &&
+        (prev === "background" || prev === "inactive")
+      ) {
+        checkInitialIntent();
         checkClipboard();
       }
     });
@@ -123,23 +131,56 @@ export default function DownloaderScreen() {
   };
 
   const checkInitialIntent = async () => {
-    const initialUrl = await Linking.getInitialURL();
-    if (initialUrl) {
-      processSharedText(initialUrl);
-    }
+    try {
+      const initialUrl = await Linking.getInitialURL();
+      if (initialUrl) {
+        processSharedText(initialUrl);
+      }
+    } catch (_) {}
   };
 
+  /**
+   * Extracts first valid http(s) URL from any shared text / deep-link.
+   * Handles: raw URLs, deep-link query params, mixed text+URL, tracking params cleanup.
+   */
   const processSharedText = (text: string) => {
-    const match = text.match(/https?:\/\/[^\s]+/);
-    if (match && match[0]) {
-      const extractedUrl = match[0];
-      if (extractedUrl !== lastProcessedUrl.current) {
-        lastProcessedUrl.current = extractedUrl;
-        setUrl(extractedUrl);
-        handleFetch(extractedUrl);
-      }
+    if (!text) return;
+
+    // 1. Try deep-link query params (?url=... or ?text=...)
+    let candidate: string | null = null;
+    try {
+      const parsed = new URL(text);
+      candidate =
+        parsed.searchParams.get("url") ||
+        parsed.searchParams.get("text") ||
+        null;
+    } catch (_) {}
+
+    // 2. Fallback: scan for any https?:// in the text
+    if (!candidate) {
+      const match = text.match(/https?:\/\/[^\s"'>]+/);
+      candidate = match ? match[0] : null;
     }
+
+    if (!candidate) return;
+
+    // 3. Strip common tracking params (Instagram igsh, si, utm_*, fbclid)
+    const cleanUrl = candidate
+      .replace(/[?&](igsh|si|ref|fbclid)=[^&]*/gi, "")
+      .replace(/[?&]utm_[^&]*/gi, "")
+      .replace(/[?&]+$/, "")
+      .replace(/\)+$/, "")
+      .replace(/[.,;>'"]+$/, "");
+
+    if (cleanUrl === lastProcessedUrl.current) return;
+    lastProcessedUrl.current = cleanUrl;
+
+    // Navigate to home so the result card & format modal are visible
+    setCurrentView("home");
+    setUrl(cleanUrl);
+    handleFetch(cleanUrl);
   };
+
 
   const checkClipboard = async () => {
     const settings = await StorageService.getSettings();
