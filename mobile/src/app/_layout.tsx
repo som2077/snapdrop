@@ -2,6 +2,7 @@ import React from "react";
 import { Tabs } from "expo-router";
 import { StatusBar } from "react-native";
 import { CustomTabBar } from "../components/CustomTabBar";
+import { InitialPermissionModal } from "../components/InitialPermissionModal";
 import { Colors } from "../theme/colors";
 
 export default function RootLayout() {
@@ -33,6 +34,9 @@ export default function RootLayout() {
           }}
         />
       </Tabs>
+
+      {/* First-time app open permission dialog */}
+      <InitialPermissionModal />
     </>
   );
 }
