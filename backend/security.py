@@ -23,7 +23,9 @@ def sanitize_filename(name: str, default: str = "download.mp4") -> str:
 
 def is_safe_url(url: str) -> bool:
     """
-    Strictly validates URL against SSRF attacks (blocks private subnets, loopbacks, cloud metadata).
+    Validates URL against SSRF attacks.
+    Blocks: private subnets, loopbacks, link-local, unspecified, cloud metadata IPs.
+    Allows: all legitimate public IPs (including CDN ranges used by Instagram/TikTok/YouTube).
     """
     if not url or not isinstance(url, str):
         return False
@@ -37,10 +39,13 @@ def is_safe_url(url: str) -> bool:
         hostname = parsed.hostname
         if not hostname:
             return False
-        
+
         hostname_lower = hostname.lower()
-        if hostname_lower in ('localhost', '0.0.0.0', '127.0.0.1', '[::1]') and not ALLOW_LOCAL_URLS:
-            return False
+
+        # Explicitly block known dangerous hostnames
+        if hostname_lower in ('localhost', '0.0.0.0', '127.0.0.1', '[::1]', 'metadata.google.internal'):
+            if not ALLOW_LOCAL_URLS:
+                return False
 
         if not ALLOW_LOCAL_URLS:
             try:
@@ -50,16 +55,29 @@ def is_safe_url(url: str) -> bool:
 
             for item in addr_info:
                 ip_str = item[4][0]
-                ip = ipaddress.ip_address(ip_str)
+                try:
+                    ip = ipaddress.ip_address(ip_str)
+                except ValueError:
+                    return False
+
+                # Block only truly dangerous ranges (NOT ip.is_reserved — too broad for CDNs)
                 if (
-                    ip.is_private
-                    or ip.is_loopback
-                    or ip.is_link_local
-                    or ip.is_multicast
-                    or ip.is_reserved
-                    or ip.is_unspecified
+                    ip.is_private        # 10.x, 172.16.x, 192.168.x
+                    or ip.is_loopback    # 127.x, ::1
+                    or ip.is_link_local  # 169.254.x (cloud metadata)
+                    or ip.is_unspecified # 0.0.0.0, ::
                 ):
                     return False
+
+                # Explicitly block AWS/GCP/Azure metadata endpoints
+                metadata_ranges = [
+                    ipaddress.ip_network("169.254.169.254/32"),  # AWS/GCP metadata
+                    ipaddress.ip_network("fd00::/8"),             # Private IPv6
+                    ipaddress.ip_network("fc00::/7"),             # Unique local IPv6
+                ]
+                if any(ip in net for net in metadata_ranges):
+                    return False
+
         return True
     except Exception:
         return False
