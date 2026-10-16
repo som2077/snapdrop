@@ -13,6 +13,8 @@ export interface ExtractedFormat {
   video_url?: string;
   audio_url?: string;
   direct: boolean;
+  requires_proxy?: boolean;
+  headers?: Record<string, string>;
 }
 
 export interface ExtractedMedia {
@@ -31,6 +33,8 @@ export interface ExtractedMedia {
     thumbnail?: string;
     width?: number;
     height?: number;
+    requires_proxy?: boolean;
+    headers?: Record<string, string>;
   }>;
 }
 
@@ -130,7 +134,13 @@ export const ApiService = {
   async getDownloadUrl(
     format: ExtractedFormat,
     title: string,
+    forceProxy = false,
   ): Promise<string> {
+    // Direct Fast-Path (SnapTube style CDN download without routing through Render bandwidth)
+    if (!forceProxy && format.requires_proxy === false && format.url) {
+      return format.url;
+    }
+
     const baseUrl = await this.getBackendUrl();
     const safeTitle = SecurityValidator.sanitizeFileName(
       title,
@@ -166,6 +176,13 @@ export const ApiService = {
     }
 
     throw new Error("Invalid format configuration for download.");
+  },
+
+  async getBackendProxyUrl(
+    format: ExtractedFormat,
+    title: string,
+  ): Promise<string> {
+    return this.getDownloadUrl(format, title, true);
   },
 
   async getStreamProxyUrl(

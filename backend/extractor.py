@@ -1,7 +1,9 @@
 import os
 import re
 import shutil
+import json
 from typing import Dict, Any, List, Optional
+import httpx
 import yt_dlp
 from security import is_safe_url
 
@@ -201,6 +203,163 @@ def get_quality_label(width: int, height: int) -> tuple[str, str, int]:
         return f"{effective_res}p", f"{effective_res}p", effective_res
     return "HD Video", "HD", 720
 
+def get_download_headers(url: Optional[str]) -> Dict[str, str]:
+    if not url:
+        return {}
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Accept": "*/*",
+    }
+    url_l = url.lower()
+    if "tiktok" in url_l or "byteoversea" in url_l or "ibytedtos" in url_l:
+        headers["Referer"] = "https://www.tiktok.com/"
+    elif "instagram" in url_l or "cdninstagram" in url_l or "fbcdn.net" in url_l:
+        headers["Referer"] = "https://www.instagram.com/"
+    elif "facebook" in url_l:
+        headers["Referer"] = "https://www.facebook.com/"
+    elif "twitter" in url_l or "x.com" in url_l or "twimg" in url_l:
+        headers["Referer"] = "https://x.com/"
+    elif "pinterest" in url_l or "pinimg" in url_l:
+        headers["Referer"] = "https://www.pinterest.com/"
+    elif "reddit" in url_l or "redd.it" in url_l:
+        headers["Referer"] = "https://www.reddit.com/"
+    elif "googlevideo" in url_l or "youtube" in url_l:
+        headers["Referer"] = "https://www.youtube.com/"
+        headers["Origin"] = "https://www.youtube.com"
+    return headers
+
+def extract_tiktok_fast_path(url: str) -> Optional[Dict[str, Any]]:
+    """
+    Direct API fast-path for TikTok posts inspired by SnapTube.
+    Extracts no-watermark direct CDN MP4 links in <500ms using the Aweme mobile feed API.
+    Returns None if fast-path is unavailable or fails, allowing clean fallback to yt-dlp.
+    """
+    try:
+        target = url
+        # 1. Resolve short links (vm.tiktok.com / vt.tiktok.com / /t/)
+        if "vm.tiktok.com" in target or "vt.tiktok.com" in target or "/t/" in target:
+            with httpx.Client(timeout=3.0, follow_redirects=True) as client:
+                resp = client.head(target)
+                target = str(resp.url)
+
+        # 2. Extract video ID
+        match = re.search(r'/video/(\d+)', target)
+        if not match:
+            match = re.search(r'id=(\d+)', target)
+        if not match:
+            return None
+
+        video_id = match.group(1)
+        api_url = f"https://api22-normal-c-alisg.tiktokv.com/aweme/v1/feed/?aweme_id={video_id}"
+        headers = {
+            "User-Agent": "com.zhiliaoapp.musically/2022600030 (Linux; U; Android 7.1.2; es_ES; SM-G988N; Build/NRD90M;tt-ok/3.12.13.1)",
+            "Accept": "application/json",
+        }
+
+        with httpx.Client(timeout=3.5) as client:
+            resp = client.get(api_url, headers=headers)
+            if resp.status_code != 200:
+                return None
+            data = resp.json()
+
+        aweme_list = data.get("aweme_list")
+        if not aweme_list:
+            return None
+        aweme = aweme_list[0]
+
+        # Check for photo mode (carousel)
+        images = aweme.get("image_post_info", {}).get("images")
+        if images:
+            items = []
+            for idx, img in enumerate(images):
+                display_img = img.get("display_image", {})
+                img_urls = display_img.get("url_list", [])
+                if img_urls:
+                    items.append({
+                        "id": str(idx + 1),
+                        "type": "image",
+                        "title": f"TikTok Image {idx + 1}",
+                        "url": img_urls[0],
+                        "thumbnail": img_urls[0],
+                        "width": display_img.get("width"),
+                        "height": display_img.get("height"),
+                        "requires_proxy": False,
+                        "headers": {"Referer": "https://www.tiktok.com/"},
+                    })
+            if items:
+                return {
+                    "type": "carousel",
+                    "platform": "tiktok",
+                    "title": aweme.get("desc") or "TikTok Photos",
+                    "thumbnail": items[0]["thumbnail"],
+                    "items": items,
+                    "total_items": len(items),
+                }
+
+        # Video extraction
+        video = aweme.get("video", {})
+        play_urls = video.get("play_addr", {}).get("url_list", [])
+        if not play_urls:
+            return None
+
+        direct_video_url = play_urls[0]
+        title = aweme.get("desc") or "TikTok Video"
+        cover_urls = video.get("cover", {}).get("url_list", [])
+        thumbnail = cover_urls[0] if cover_urls else None
+        duration_ms = video.get("duration", 0)
+        duration_sec = int(duration_ms / 1000) if duration_ms else 0
+        w = video.get("width", 0)
+        h = video.get("height", 0)
+        label, quality_str, eff_res = get_quality_label(w, h)
+
+        size_bytes = video.get("play_addr", {}).get("data_size")
+        size_str = format_filesize(size_bytes) if size_bytes else estimate_filesize({}, duration_sec, eff_res)
+
+        formats = [
+            {
+                "format_id": "hd_no_watermark",
+                "label": f"{label} (No Watermark)",
+                "quality": quality_str,
+                "ext": "mp4",
+                "filesize": size_str,
+                "type": "video",
+                "url": direct_video_url,
+                "direct": True,
+                "requires_proxy": False,
+                "headers": {"Referer": "https://www.tiktok.com/"},
+            }
+        ]
+
+        # Audio track if available
+        music = aweme.get("music", {})
+        music_urls = music.get("play_url", {}).get("url_list", [])
+        if music_urls:
+            formats.append({
+                "format_id": "audio_original",
+                "label": "Original Sound (Audio)",
+                "quality": "Audio",
+                "ext": "mp3",
+                "filesize": estimate_filesize({}, duration_sec, is_audio=True),
+                "type": "audio",
+                "url": music_urls[0],
+                "direct": True,
+                "requires_proxy": True,
+                "headers": {"Referer": "https://www.tiktok.com/"},
+            })
+
+        return {
+            "type": "video",
+            "platform": "tiktok",
+            "title": title,
+            "uploader": aweme.get("author", {}).get("nickname") or "TikTok Creator",
+            "thumbnail": thumbnail,
+            "duration": format_duration(duration_sec),
+            "duration_seconds": duration_sec,
+            "formats": formats,
+        }
+    except Exception:
+        return None
+
 def extract_media_info(url: str) -> Dict[str, Any]:
     """
     Extracts structured media information and download options from any supported social platform.
@@ -234,6 +393,14 @@ def extract_media_info(url: str) -> Dict[str, Any]:
         return cached_data
 
     platform = detect_platform(clean_url)
+
+    # 2. Fast-Path Direct API Extraction (Sub-500ms TikTok)
+    if platform == 'tiktok':
+        fast_result = extract_tiktok_fast_path(clean_url)
+        if fast_result:
+            METADATA_CACHE.set(normalized_url, fast_result)
+            return fast_result
+
     opts = get_ydl_opts(clean_url)
 
     with yt_dlp.YoutubeDL(opts) as ydl:
@@ -260,15 +427,18 @@ def extract_media_info(url: str) -> Dict[str, Any]:
         for idx, entry in enumerate(info['entries']):
             if not entry:
                 continue
+            item_url = entry.get('url')
             is_video = entry.get('vcodec') != 'none' and entry.get('vcodec') is not None
             items.append({
                 "id": str(idx + 1),
                 "type": "video" if is_video else "image",
                 "title": entry.get('title') or f"Item {idx + 1}",
-                "url": entry.get('url'),
-                "thumbnail": entry.get('thumbnail') or entry.get('url'),
+                "url": item_url,
+                "thumbnail": entry.get('thumbnail') or item_url,
                 "width": entry.get('width'),
                 "height": entry.get('height'),
+                "requires_proxy": False,
+                "headers": get_download_headers(item_url),
             })
         carousel_result = {
             "type": "carousel",
@@ -307,6 +477,7 @@ def extract_media_info(url: str) -> Dict[str, Any]:
 
     # Audio option (MP3)
     if best_audio and best_audio.get('url'):
+        audio_url = best_audio.get('url')
         audio_size = estimate_filesize(best_audio, duration, is_audio=True)
         formats.append({
             "format_id": str(best_audio.get('format_id', 'audio')),
@@ -315,8 +486,10 @@ def extract_media_info(url: str) -> Dict[str, Any]:
             "ext": "mp3",
             "filesize": audio_size,
             "type": "audio",
-            "url": best_audio.get('url'),
-            "direct": True
+            "url": audio_url,
+            "direct": True,
+            "requires_proxy": True,  # Route through backend for ffmpeg mp3 transcoding
+            "headers": get_download_headers(audio_url),
         })
 
     # Collect video formats (must have url and must have video content)
@@ -349,6 +522,8 @@ def extract_media_info(url: str) -> Dict[str, Any]:
 
         has_audio = f.get('acodec') is not None and f.get('acodec') != 'none'
         size_str = estimate_filesize(f, duration, effective_res=eff_res, is_audio=False)
+        v_url = f.get('url')
+        is_yt = 'googlevideo.com' in (v_url or '').lower() or 'youtube' in platform
 
         if has_audio:
             formats.append({
@@ -358,10 +533,13 @@ def extract_media_info(url: str) -> Dict[str, Any]:
                 "ext": "mp4",
                 "filesize": size_str,
                 "type": "video",
-                "url": f.get('url'),
-                "direct": True
+                "url": v_url,
+                "direct": True,
+                "requires_proxy": is_yt,
+                "headers": get_download_headers(v_url),
             })
         elif best_audio and best_audio.get('url'):
+            a_url = best_audio.get('url')
             formats.append({
                 "format_id": f"{f.get('format_id')}+{best_audio.get('format_id')}",
                 "label": label,
@@ -369,9 +547,11 @@ def extract_media_info(url: str) -> Dict[str, Any]:
                 "ext": "mp4",
                 "filesize": size_str,
                 "type": "video_mux",
-                "video_url": f.get('url'),
-                "audio_url": best_audio.get('url'),
-                "direct": False
+                "video_url": v_url,
+                "audio_url": a_url,
+                "direct": False,
+                "requires_proxy": True,
+                "headers": get_download_headers(v_url),
             })
         else:
             formats.append({
@@ -381,8 +561,10 @@ def extract_media_info(url: str) -> Dict[str, Any]:
                 "ext": "mp4",
                 "filesize": size_str,
                 "type": "video",
-                "url": f.get('url'),
-                "direct": True
+                "url": v_url,
+                "direct": True,
+                "requires_proxy": is_yt,
+                "headers": get_download_headers(v_url),
             })
 
     # Check if content is a single image / photo (Pinterest image pin, Instagram photo, etc.)
@@ -403,7 +585,9 @@ def extract_media_info(url: str) -> Dict[str, Any]:
             "filesize": "HD Image",
             "type": "image",
             "url": img_url,
-            "direct": True
+            "direct": True,
+            "requires_proxy": False,
+            "headers": get_download_headers(img_url),
         }]
         image_result = {
             "type": "image",
@@ -420,6 +604,8 @@ def extract_media_info(url: str) -> Dict[str, Any]:
 
     # Universal fallback if no formats extracted from raw_formats
     if not any(f['type'].startswith('video') for f in formats) and info.get('url'):
+        fallback_url = info.get('url')
+        is_yt = 'googlevideo.com' in (fallback_url or '').lower() or 'youtube' in platform
         formats.append({
             "format_id": "best",
             "label": "HD Video (MP4)",
@@ -427,8 +613,10 @@ def extract_media_info(url: str) -> Dict[str, Any]:
             "ext": "mp4",
             "filesize": estimate_filesize(info, duration, effective_res=720, is_audio=False),
             "type": "video",
-            "url": info.get('url'),
-            "direct": True
+            "url": fallback_url,
+            "direct": True,
+            "requires_proxy": is_yt,
+            "headers": get_download_headers(fallback_url),
         })
 
     video_result = {

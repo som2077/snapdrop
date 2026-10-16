@@ -23,6 +23,7 @@ import { ApiService, ExtractedMedia, ExtractedFormat } from "../services/api";
 import { DownloadManager } from "../services/downloadManager";
 import { StorageService, SiteItem } from "../services/storage";
 import { FormatPickerModal } from "../components/FormatPickerModal";
+import { WebViewExtractorModal } from "../components/WebViewExtractorModal";
 import { SecurityValidator } from "../services/securityValidator";
 import { Colors } from "../theme/colors";
 import { LinearGradient } from "expo-linear-gradient";
@@ -151,6 +152,10 @@ export default function DownloaderScreen() {
     Set<number>
   >(new Set());
   const [isCarouselSelectMode, setIsCarouselSelectMode] = useState(false);
+
+  // Fallback in-app scraper state (SnapTube-style client extraction)
+  const [fallbackUrl, setFallbackUrl] = useState<string>("");
+  const [showFallbackModal, setShowFallbackModal] = useState(false);
 
   const routerParams = useLocalSearchParams<{ fetchUrl?: string }>();
 
@@ -384,6 +389,26 @@ export default function DownloaderScreen() {
         setFormatModalVisible(true);
       }
     } catch (error: any) {
+      const msg = (error?.message || "").toLowerCase();
+      // If error indicates login required, 403, or anti-bot challenge on supported sites, launch In-App WebView fallback
+      if (
+        (msg.includes("login") ||
+          msg.includes("private") ||
+          msg.includes("403") ||
+          msg.includes("bot") ||
+          msg.includes("could not extract") ||
+          msg.includes("failed")) &&
+        (toFetch.includes("instagram.com") ||
+          toFetch.includes("facebook.com") ||
+          toFetch.includes("tiktok.com") ||
+          toFetch.includes("pin.it") ||
+          toFetch.includes("pinterest.com"))
+      ) {
+        setFallbackUrl(toFetch);
+        setShowFallbackModal(true);
+        return;
+      }
+
       Alert.alert(
         "Extraction Failed",
         error.message || "Could not fetch media information.",
@@ -1473,6 +1498,23 @@ export default function DownloaderScreen() {
         onClose={() => setFormatModalVisible(false)}
         onSelectFormat={startDownload}
         isDownloading={isDownloading}
+      />
+
+      {/* SnapTube-Style Fallback In-App Extractor Modal */}
+      <WebViewExtractorModal
+        visible={showFallbackModal}
+        targetUrl={fallbackUrl}
+        onClose={() => setShowFallbackModal(false)}
+        onExtracted={(extractedMedia) => {
+          setMediaData(extractedMedia);
+          setShowFallbackModal(false);
+          if (extractedMedia.type === "video") {
+            setFormatModalVisible(true);
+          }
+        }}
+        onError={(errMsg) => {
+          Alert.alert("Extraction Failed", errMsg);
+        }}
       />
     </View>
   );

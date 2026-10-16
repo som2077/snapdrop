@@ -98,41 +98,70 @@ export const DownloadManager = {
     isCancelledByUser = false;
     activeLocalUri = localUri;
 
-    const downloadResumable = FileSystem.createDownloadResumable(
-      downloadUrl,
-      localUri,
-      {},
-      (downloadProgress) => {
-        if (isCancelledByUser) return;
-        const total = downloadProgress.totalBytesExpectedToWrite;
-        const written = downloadProgress.totalBytesWritten;
+    const requestHeaders = format.headers || {
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+    };
 
-        // Abort early if stream exceeds global safety quota
-        if (written > MAX_PERMITTED_FILE_SIZE) {
-          downloadResumable.cancelAsync().catch(() => {});
-          FileSystem.deleteAsync(localUri, { idempotent: true }).catch(() => {});
-          return;
-        }
+    const runDownload = async (url: string) => {
+      const resumable = FileSystem.createDownloadResumable(
+        url,
+        localUri,
+        {
+          headers: requestHeaders,
+        },
+        (downloadProgress) => {
+          if (isCancelledByUser) return;
+          const total = downloadProgress.totalBytesExpectedToWrite;
+          const written = downloadProgress.totalBytesWritten;
 
-        let progress = 0;
-        if (total > 0) {
-          progress = written / total;
-        } else if (estimatedBytes > 0) {
-          progress = Math.min(0.96, written / estimatedBytes);
-        } else {
-          progress = Math.min(0.9, written / (15 * 1024 * 1024));
-        }
+          // Abort early if stream exceeds global safety quota
+          if (written > MAX_PERMITTED_FILE_SIZE) {
+            resumable.cancelAsync().catch(() => {});
+            FileSystem.deleteAsync(localUri, { idempotent: true }).catch(
+              () => {},
+            );
+            return;
+          }
 
-        if (onProgress) {
-          onProgress(progress, written, total > 0 ? total : estimatedBytes);
-        }
-      },
-    );
+          let progress = 0;
+          if (total > 0) {
+            progress = written / total;
+          } else if (estimatedBytes > 0) {
+            progress = Math.min(0.96, written / estimatedBytes);
+          } else {
+            progress = Math.min(0.9, written / (15 * 1024 * 1024));
+          }
 
-    activeDownloadResumable = downloadResumable;
+          if (onProgress) {
+            onProgress(progress, written, total > 0 ? total : estimatedBytes);
+          }
+        },
+      );
+      activeDownloadResumable = resumable;
+      return await resumable.downloadAsync();
+    };
 
     try {
-      const result = await downloadResumable.downloadAsync();
+      let result;
+      try {
+        result = await runDownload(downloadUrl);
+      } catch (directErr: any) {
+        if (isCancelledByUser || directErr?.message === "DOWNLOAD_CANCELLED") {
+          throw directErr;
+        }
+        // Direct download failed (CDN blocked or expired) -> fallback to server proxy
+        const fallbackProxyUrl = await ApiService.getBackendProxyUrl(
+          format,
+          title,
+        );
+        if (fallbackProxyUrl && fallbackProxyUrl !== downloadUrl) {
+          result = await runDownload(fallbackProxyUrl);
+        } else {
+          throw directErr;
+        }
+      }
+
       if (isCancelledByUser) {
         throw new Error("DOWNLOAD_CANCELLED");
       }
@@ -142,14 +171,24 @@ export const DownloadManager = {
 
       // 1. Verify file size and physical existence on disk
       const fileInfo = await FileSystem.getInfoAsync(result.uri);
-      if (!fileInfo.exists || typeof fileInfo.size !== "number" || fileInfo.size < MIN_VALID_FILE_SIZE) {
-        await FileSystem.deleteAsync(result.uri, { idempotent: true }).catch(() => {});
+      if (
+        !fileInfo.exists ||
+        typeof fileInfo.size !== "number" ||
+        fileInfo.size < MIN_VALID_FILE_SIZE
+      ) {
+        await FileSystem.deleteAsync(result.uri, { idempotent: true }).catch(
+          () => {},
+        );
         throw new Error("Downloaded file is empty or corrupted (size < 512B).");
       }
 
       if (fileInfo.size > MAX_PERMITTED_FILE_SIZE) {
-        await FileSystem.deleteAsync(result.uri, { idempotent: true }).catch(() => {});
-        throw new Error("Downloaded file exceeded maximum safe quota (2.0 GB).");
+        await FileSystem.deleteAsync(result.uri, { idempotent: true }).catch(
+          () => {},
+        );
+        throw new Error(
+          "Downloaded file exceeded maximum safe quota (2.0 GB).",
+        );
       }
 
       // 2. Magic byte file integrity verification
@@ -170,8 +209,12 @@ export const DownloadManager = {
           isAudio ? "audio" : "video",
         );
         if (!integrity.isValid) {
-          await FileSystem.deleteAsync(result.uri, { idempotent: true }).catch(() => {});
-          throw new Error(integrity.error || "File signature does not match genuine media.");
+          await FileSystem.deleteAsync(result.uri, { idempotent: true }).catch(
+            () => {},
+          );
+          throw new Error(
+            integrity.error || "File signature does not match genuine media.",
+          );
         }
       }
 
@@ -194,7 +237,8 @@ export const DownloadManager = {
             }
           }
         } catch (err) {
-          if (__DEV__) console.warn("Could not save to MediaLibrary gallery:", err);
+          if (__DEV__)
+            console.warn("Could not save to MediaLibrary gallery:", err);
         }
       }
 
@@ -215,9 +259,10 @@ export const DownloadManager = {
       await StorageService.addHistoryItem(historyItem);
 
       // Trigger system tray notification
-      NotificationService.notifyDownloadComplete(historyItem.title, result.uri).catch(
-        () => {},
-      );
+      NotificationService.notifyDownloadComplete(
+        historyItem.title,
+        result.uri,
+      ).catch(() => {});
 
       return historyItem;
     } catch (err: any) {
@@ -273,7 +318,8 @@ export const DownloadManager = {
           downloadedUri = res.uri;
         }
       } catch (e) {
-        if (__DEV__) console.warn("Proxy image download fallback triggered:", e);
+        if (__DEV__)
+          console.warn("Proxy image download fallback triggered:", e);
       }
 
       if (isCancelledByUser) {
@@ -292,9 +338,17 @@ export const DownloadManager = {
 
       // 3. Verify file size and physical existence on disk
       const fileInfo = await FileSystem.getInfoAsync(downloadedUri);
-      if (!fileInfo.exists || typeof fileInfo.size !== "number" || fileInfo.size < MIN_VALID_FILE_SIZE) {
-        await FileSystem.deleteAsync(downloadedUri, { idempotent: true }).catch(() => {});
-        throw new Error("Downloaded image is empty or corrupted (size < 512B).");
+      if (
+        !fileInfo.exists ||
+        typeof fileInfo.size !== "number" ||
+        fileInfo.size < MIN_VALID_FILE_SIZE
+      ) {
+        await FileSystem.deleteAsync(downloadedUri, { idempotent: true }).catch(
+          () => {},
+        );
+        throw new Error(
+          "Downloaded image is empty or corrupted (size < 512B).",
+        );
       }
 
       // 4. Magic byte file integrity verification
@@ -310,10 +364,17 @@ export const DownloadManager = {
       }
 
       if (headerBase64) {
-        const integrity = SecurityValidator.verifyFileIntegrity(headerBase64, "image");
+        const integrity = SecurityValidator.verifyFileIntegrity(
+          headerBase64,
+          "image",
+        );
         if (!integrity.isValid) {
-          await FileSystem.deleteAsync(downloadedUri, { idempotent: true }).catch(() => {});
-          throw new Error(integrity.error || "File signature does not match genuine image.");
+          await FileSystem.deleteAsync(downloadedUri, {
+            idempotent: true,
+          }).catch(() => {});
+          throw new Error(
+            integrity.error || "File signature does not match genuine image.",
+          );
         }
       }
 
@@ -351,9 +412,10 @@ export const DownloadManager = {
       await StorageService.addHistoryItem(historyItem);
 
       // Trigger system tray notification
-      NotificationService.notifyDownloadComplete(historyItem.title, downloadedUri).catch(
-        () => {},
-      );
+      NotificationService.notifyDownloadComplete(
+        historyItem.title,
+        downloadedUri,
+      ).catch(() => {});
 
       return historyItem;
     } catch (err: any) {

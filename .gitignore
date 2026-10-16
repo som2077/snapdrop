@@ -21,6 +21,7 @@ pip-wheel-metadata/
 backend/downloads/
 backend/*.tmp
 backend/*.log
+*.apk
 
 # ─── Node / Expo / React Native ─────────────────────────────
 node_modules/

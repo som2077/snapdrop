@@ -65,14 +65,26 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
   const getFormatBadge = (fmt: ExtractedFormat) => {
     const q = fmt.quality.toLowerCase();
     const l = fmt.label.toLowerCase();
+    if (l.includes("no watermark")) {
+      return { text: "No Watermark", bg: "#059669", color: "#FFFFFF" };
+    }
+    if (q.includes("2160p") || q.includes("4k")) {
+      return { text: "4K UHD", bg: "#7C3AED", color: "#FFFFFF" };
+    }
+    if (q.includes("1440p") || q.includes("2k")) {
+      return { text: "2K QHD", bg: "#2563EB", color: "#FFFFFF" };
+    }
+    if (q.includes("1080p")) {
+      return { text: "FHD", bg: Colors.tagHqBg, color: Colors.tagHqText };
+    }
+    if (q.includes("720p")) {
+      return { text: "HD", bg: "#D97706", color: "#FFFFFF" };
+    }
     if (q.includes("320k") || q.includes("flac")) {
-      return { text: "HQ", bg: Colors.tagHqBg, color: Colors.tagHqText };
+      return { text: "HQ Audio", bg: Colors.tagHqBg, color: Colors.tagHqText };
     }
     if (q.includes("70k") || q.includes("144p") || q.includes("240p")) {
       return { text: "Low", bg: Colors.tagLowBg, color: Colors.tagLowText };
-    }
-    if (q.includes("1080p") || q.includes("1440p") || q.includes("2160p")) {
-      return { text: "FHD", bg: Colors.tagHqBg, color: Colors.tagHqText };
     }
     if (l.includes("slow")) {
       return { text: "Slow", bg: Colors.tagSlowBg, color: Colors.tagSlowText };
