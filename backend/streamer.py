@@ -253,3 +253,79 @@ def transcode_audio_to_mp3(audio_url: str, custom_headers: Optional[Dict[str, st
                 pass
 
     return stream_generator()
+
+def stream_hls_to_mp4(hls_url: str, custom_headers: Optional[Dict[str, str]] = None):
+    """
+    Downloads and streams an HLS (.m3u8) video playlist as a standard fragmented MP4 stream on the fly.
+    Fixes empty 0 KB files for Pinterest, Reddit, Twitter HLS streams.
+    """
+    if not is_safe_url(hls_url):
+        raise ValueError("Invalid or restricted media stream URL.")
+
+    ffmpeg_bin = get_ffmpeg_path()
+    if not ffmpeg_bin:
+        raise RuntimeError("FFmpeg is not installed on this server to stream HLS playlists.")
+
+    headers = get_headers_for_url(hls_url, custom_headers)
+    cmd = [
+        ffmpeg_bin,
+        "-nostdin",
+        "-hide_banner",
+        "-loglevel", "error",
+        "-protocol_whitelist", "http,https,tcp,tls,crypto",
+    ]
+
+    hdr_str = build_ffmpeg_headers_arg(headers)
+    if hdr_str:
+        cmd.extend(["-headers", hdr_str])
+
+    cmd.extend([
+        "-user_agent", headers.get("User-Agent", DEFAULT_USER_AGENT),
+        "-timeout", "15000000",
+        "-reconnect", "1",
+        "-reconnect_streamed", "1",
+        "-reconnect_delay_max", "5",
+        "-i", hls_url,
+        "-c:v", "copy",
+        "-c:a", "aac",
+        "-f", "mp4",
+        "-movflags", "frag_keyframe+empty_moov",
+        "pipe:1"
+    ])
+
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        bufsize=CHUNK_SIZE
+    )
+
+    def stream_generator():
+        try:
+            while True:
+                data = proc.stdout.read(CHUNK_SIZE)
+                if not data:
+                    break
+                yield data
+        finally:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+            try:
+                if proc.stdout:
+                    proc.stdout.close()
+            except Exception:
+                pass
+            try:
+                if proc.stderr:
+                    proc.stderr.close()
+            except Exception:
+                pass
+            try:
+                proc.wait(timeout=2)
+            except Exception:
+                pass
+
+    return stream_generator()
+

@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from extractor import extract_media_info
-from streamer import proxy_stream, mux_and_stream, transcode_audio_to_mp3, is_ffmpeg_available
+from streamer import proxy_stream, mux_and_stream, transcode_audio_to_mp3, stream_hls_to_mp4, is_ffmpeg_available
 from security import is_safe_url, sanitize_filename, InMemoryRateLimiter
 
 logging.basicConfig(
@@ -133,11 +133,17 @@ async def stream_media(
         elif url:
             if not is_safe_url(url):
                 raise HTTPException(status_code=400, detail="Invalid or restricted media URL.")
+            if ".m3u8" in url.lower() or "hls" in url.lower():
+                generator = stream_hls_to_mp4(url)
+                return StreamingResponse(generator, media_type=content_type, headers=headers)
             return StreamingResponse(proxy_stream(url), media_type=content_type, headers=headers)
 
         elif video_url:
             if not is_safe_url(video_url):
                 raise HTTPException(status_code=400, detail="Invalid or restricted video URL.")
+            if ".m3u8" in video_url.lower() or "hls" in video_url.lower():
+                generator = stream_hls_to_mp4(video_url)
+                return StreamingResponse(generator, media_type=content_type, headers=headers)
             return StreamingResponse(proxy_stream(video_url), media_type=content_type, headers=headers)
 
         else:
