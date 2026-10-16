@@ -148,6 +148,11 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
           >
             <Text style={styles.skipButtonText}>Not Now</Text>
           </TouchableOpacity>
+
+          {/* Fair-Use Disclaimer (Section 16.2) */}
+          <Text style={styles.fairUseFooterText}>
+            By proceeding, you agree to download only publicly available content that you have the right or permission to use.
+          </Text>
         </View>
       </View>
     </Modal>
@@ -263,5 +268,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500",
     color: Colors.textMuted,
+  },
+  fairUseFooterText: {
+    color: "#64748B",
+    fontSize: 10,
+    textAlign: "center",
+    marginTop: 14,
+    lineHeight: 14,
+    paddingHorizontal: 8,
   },
 });

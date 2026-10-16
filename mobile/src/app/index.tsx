@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
+import { useLocalSearchParams } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { ApiService, ExtractedMedia, ExtractedFormat } from "../services/api";
 import { DownloadManager } from "../services/downloadManager";
@@ -145,6 +146,12 @@ export default function DownloaderScreen() {
     current: 0,
     total: 0,
   });
+  const [selectedCarouselIndices, setSelectedCarouselIndices] = useState<
+    Set<number>
+  >(new Set());
+  const [isCarouselSelectMode, setIsCarouselSelectMode] = useState(false);
+
+  const routerParams = useLocalSearchParams<{ fetchUrl?: string }>();
 
   const appStateRef = useRef(AppState.currentState);
 
@@ -176,6 +183,18 @@ export default function DownloaderScreen() {
       appStateSub.remove();
     };
   }, []);
+
+  useEffect(() => {
+    if (
+      routerParams?.fetchUrl &&
+      routerParams.fetchUrl !== lastProcessedUrl.current
+    ) {
+      const incoming = routerParams.fetchUrl;
+      lastProcessedUrl.current = incoming;
+      setUrl(incoming);
+      handleFetch(incoming);
+    }
+  }, [routerParams?.fetchUrl]);
 
   const loadSites = async () => {
     const loaded = await StorageService.getSites();
@@ -366,6 +385,8 @@ export default function DownloaderScreen() {
     setLoading(true);
     setMediaData(null);
     setClipboardDetectedUrl(null);
+    setSelectedCarouselIndices(new Set());
+    setIsCarouselSelectMode(false);
 
     try {
       const data = await ApiService.extractInfo(toFetch);
@@ -380,6 +401,18 @@ export default function DownloaderScreen() {
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCancelDownload = async () => {
+    const wasCancelled = await DownloadManager.cancelCurrentDownload();
+    setIsDownloading(false);
+    setDownloadProgress(0);
+    if (wasCancelled) {
+      Alert.alert(
+        "Download Cancelled",
+        "Active download stopped and temporary files cleaned up.",
+      );
     }
   };
 
@@ -404,6 +437,7 @@ export default function DownloaderScreen() {
         (progress) => {
           setDownloadProgress(Math.round(progress * 100));
         },
+        url,
       );
 
       Alert.alert(
@@ -411,6 +445,9 @@ export default function DownloaderScreen() {
         "Saved to Gallery & Downloads library.",
       );
     } catch (err: any) {
+      if (err.message === "DOWNLOAD_CANCELLED") {
+        return;
+      }
       Alert.alert(
         "Download Error",
         err.message || "An error occurred while downloading.",
@@ -440,16 +477,41 @@ export default function DownloaderScreen() {
         mediaData.title,
         mediaData.platform,
         (prog) => setDownloadProgress(Math.round(prog * 100)),
+        url,
       );
       Alert.alert(
         "Download Complete! 🎉",
         "Photo saved to Gallery & Downloads.",
       );
     } catch (err: any) {
+      if (err.message === "DOWNLOAD_CANCELLED") {
+        return;
+      }
       Alert.alert("Download Error", err.message || "Failed to download image.");
     } finally {
       setIsDownloading(false);
       setDownloadProgress(0);
+    }
+  };
+
+  const toggleCarouselItemSelection = (index: number) => {
+    setSelectedCarouselIndices((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) {
+        next.delete(index);
+      } else {
+        next.add(index);
+      }
+      return next;
+    });
+  };
+
+  const handleToggleSelectAll = () => {
+    if (!mediaData?.items) return;
+    if (selectedCarouselIndices.size === mediaData.items.length) {
+      setSelectedCarouselIndices(new Set());
+    } else {
+      setSelectedCarouselIndices(new Set(mediaData.items.map((_, i) => i)));
     }
   };
 
@@ -478,12 +540,16 @@ export default function DownloaderScreen() {
           dummyFormat,
           item.thumbnail || item.url,
           mediaData?.platform || "instagram",
+          undefined,
+          url,
         );
       } else {
         await DownloadManager.downloadImage(
           item.url,
           item.title || `Photo ${index + 1}`,
           mediaData?.platform || "instagram",
+          undefined,
+          url,
         );
       }
       Alert.alert(
@@ -491,6 +557,7 @@ export default function DownloaderScreen() {
         `Saved item ${index + 1} to your Gallery.`,
       );
     } catch (e: any) {
+      if (e.message === "DOWNLOAD_CANCELLED") return;
       Alert.alert(
         "Download Error",
         e.message || `Failed to download item ${index + 1}.`,
@@ -498,6 +565,68 @@ export default function DownloaderScreen() {
     } finally {
       setDownloadingItemIndex(null);
     }
+  };
+
+  const handleDownloadSelectedCarousel = async () => {
+    if (!mediaData?.items || mediaData.items.length === 0) return;
+    const indices = Array.from(selectedCarouselIndices);
+    if (indices.length === 0) {
+      return handleDownloadAllCarousel();
+    }
+
+    setIsDownloadingAll(true);
+    setDownloadAllProgress({ current: 0, total: indices.length });
+
+    let successCount = 0;
+    for (let step = 0; step < indices.length; step++) {
+      const idx = indices[step];
+      const item = mediaData.items[idx];
+      setDownloadAllProgress({ current: step + 1, total: indices.length });
+      try {
+        if (item.type === "video") {
+          const dummyFormat: ExtractedFormat = {
+            format_id: `carousel_video_${idx}`,
+            label: "HD Video",
+            quality: "HD",
+            ext: "mp4",
+            filesize: "HD Video",
+            type: "video",
+            url: item.url,
+            direct: true,
+          };
+          const streamUrl = await ApiService.getDownloadUrl(
+            dummyFormat,
+            item.title || `Item ${idx + 1}`,
+          );
+          await DownloadManager.downloadMedia(
+            streamUrl,
+            item.title || `Item ${idx + 1}`,
+            dummyFormat,
+            item.thumbnail || item.url,
+            mediaData.platform || "instagram",
+            undefined,
+            url,
+          );
+        } else {
+          await DownloadManager.downloadImage(
+            item.url,
+            item.title || `Photo ${idx + 1}`,
+            mediaData.platform || "instagram",
+            undefined,
+            url,
+          );
+        }
+        successCount++;
+      } catch (err) {
+        console.warn(`Error downloading selected item ${idx + 1}:`, err);
+      }
+    }
+
+    setIsDownloadingAll(false);
+    Alert.alert(
+      "Download Finished! 🎉",
+      `Successfully saved ${successCount} of ${indices.length} selected items to Gallery.`,
+    );
   };
 
   const handleDownloadAllCarousel = async () => {
@@ -532,12 +661,16 @@ export default function DownloaderScreen() {
             dummyFormat,
             item.thumbnail || item.url,
             mediaData.platform || "instagram",
+            undefined,
+            url,
           );
         } else {
           await DownloadManager.downloadImage(
             item.url,
             item.title || `Photo ${i + 1}`,
             mediaData.platform || "instagram",
+            undefined,
+            url,
           );
         }
         successCount++;
@@ -1069,7 +1202,17 @@ export default function DownloaderScreen() {
                   {currentDownloadTitle}
                 </Text>
               </View>
-              <Text style={styles.progressPercent}>{downloadProgress}%</Text>
+              <View style={styles.progressRightRow}>
+                <Text style={styles.progressPercent}>{downloadProgress}%</Text>
+                <TouchableOpacity
+                  style={styles.cancelDownloadBtn}
+                  onPress={handleCancelDownload}
+                  activeOpacity={0.7}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Ionicons name="close-circle" size={22} color="#EF4444" />
+                </TouchableOpacity>
+              </View>
             </View>
             <View style={styles.progressBarTrack}>
               <View
@@ -1079,9 +1222,14 @@ export default function DownloaderScreen() {
                 ]}
               />
             </View>
-            <Text style={styles.progressFooterText}>
-              Saving to DCIM / SnapDrop Gallery...
-            </Text>
+            <View style={styles.progressFooterRow}>
+              <Text style={styles.progressFooterText}>
+                Saving to DCIM / SnapDrop Gallery...
+              </Text>
+              <TouchableOpacity onPress={handleCancelDownload} activeOpacity={0.7}>
+                <Text style={styles.cancelDownloadText}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
@@ -1181,26 +1329,71 @@ export default function DownloaderScreen() {
               {mediaData.type === "carousel" && (
                 <View style={styles.carouselContainer}>
                   <View style={styles.carouselHeaderRow}>
-                    <Text style={styles.carouselHeaderText}>
-                      📸 Album ({mediaData.items?.length || 0} items)
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.downloadAllBtn}
-                      onPress={handleDownloadAllCarousel}
-                      disabled={isDownloadingAll}
-                    >
-                      <Ionicons
-                        name="cloud-download-outline"
-                        size={16}
-                        color="#FFF"
-                        style={{ marginRight: 6 }}
-                      />
-                      <Text style={styles.downloadAllBtnText}>
-                        {isDownloadingAll
-                          ? `Saving ${downloadAllProgress.current}/${downloadAllProgress.total}`
-                          : "Download All"}
+                    <View style={styles.carouselHeaderLeft}>
+                      <Text style={styles.carouselHeaderText}>
+                        📸 Album ({mediaData.items?.length || 0})
                       </Text>
-                    </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.selectModeBtn}
+                        onPress={() =>
+                          setIsCarouselSelectMode(!isCarouselSelectMode)
+                        }
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.selectModeBtnText}>
+                          {isCarouselSelectMode ? "Done" : "Select"}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.carouselHeaderActions}>
+                      {isCarouselSelectMode && (
+                        <TouchableOpacity
+                          style={styles.selectAllBtn}
+                          onPress={handleToggleSelectAll}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={styles.selectAllBtnText}>
+                            {selectedCarouselIndices.size ===
+                            (mediaData.items?.length || 0)
+                              ? "Deselect"
+                              : "Select All"}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+
+                      <TouchableOpacity
+                        style={[
+                          styles.downloadAllBtn,
+                          isCarouselSelectMode &&
+                            selectedCarouselIndices.size > 0 &&
+                            styles.downloadSelectedActiveBtn,
+                        ]}
+                        onPress={
+                          isCarouselSelectMode &&
+                          selectedCarouselIndices.size > 0
+                            ? handleDownloadSelectedCarousel
+                            : handleDownloadAllCarousel
+                        }
+                        disabled={isDownloadingAll}
+                        activeOpacity={0.8}
+                      >
+                        <Ionicons
+                          name="cloud-download-outline"
+                          size={15}
+                          color="#FFF"
+                          style={{ marginRight: 5 }}
+                        />
+                        <Text style={styles.downloadAllBtnText}>
+                          {isDownloadingAll
+                            ? `Saving ${downloadAllProgress.current}/${downloadAllProgress.total}`
+                            : isCarouselSelectMode &&
+                              selectedCarouselIndices.size > 0
+                            ? `Save (${selectedCarouselIndices.size})`
+                            : "Download All"}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
 
                   <ScrollView
@@ -1208,41 +1401,74 @@ export default function DownloaderScreen() {
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.carouselList}
                   >
-                    {mediaData.items?.map((item, idx) => (
-                      <View
-                        key={item.id || idx}
-                        style={styles.carouselItemCard}
-                      >
-                        <Image
-                          source={{ uri: item.thumbnail || item.url }}
-                          style={styles.carouselItemThumb}
-                        />
-                        <View style={styles.carouselItemBadge}>
-                          <Text style={styles.carouselItemBadgeText}>
-                            {item.type.toUpperCase()}
-                          </Text>
-                        </View>
+                    {mediaData.items?.map((item, idx) => {
+                      const isSelected = selectedCarouselIndices.has(idx);
+                      return (
                         <TouchableOpacity
-                          style={styles.carouselItemDownloadBtn}
-                          onPress={() => handleDownloadCarouselItem(item, idx)}
-                          disabled={
-                            downloadingItemIndex === idx || isDownloadingAll
-                          }
+                          key={item.id || idx}
+                          style={[
+                            styles.carouselItemCard,
+                            isSelected && styles.carouselItemCardSelected,
+                          ]}
+                          activeOpacity={0.85}
+                          onPress={() => {
+                            if (isCarouselSelectMode) {
+                              toggleCarouselItemSelection(idx);
+                            }
+                          }}
                         >
-                          <Ionicons
-                            name="arrow-down-circle"
-                            size={16}
-                            color="#FFF"
-                            style={{ marginRight: 4 }}
+                          <Image
+                            source={{ uri: item.thumbnail || item.url }}
+                            style={styles.carouselItemThumb}
                           />
-                          <Text style={styles.carouselItemDownloadText}>
-                            {downloadingItemIndex === idx
-                              ? "Saving..."
-                              : "Save"}
-                          </Text>
+
+                          {/* Checkbox overlay when select mode is active or item selected */}
+                          {(isCarouselSelectMode || isSelected) && (
+                            <TouchableOpacity
+                              style={styles.carouselItemCheckbox}
+                              onPress={() => toggleCarouselItemSelection(idx)}
+                              activeOpacity={0.7}
+                            >
+                              <Ionicons
+                                name={
+                                  isSelected ? "checkbox" : "square-outline"
+                                }
+                                size={22}
+                                color={isSelected ? "#FFC000" : "#FFFFFF"}
+                              />
+                            </TouchableOpacity>
+                          )}
+
+                          <View style={styles.carouselItemBadge}>
+                            <Text style={styles.carouselItemBadgeText}>
+                              {item.type.toUpperCase()}
+                            </Text>
+                          </View>
+
+                          <TouchableOpacity
+                            style={styles.carouselItemDownloadBtn}
+                            onPress={() =>
+                              handleDownloadCarouselItem(item, idx)
+                            }
+                            disabled={
+                              downloadingItemIndex === idx || isDownloadingAll
+                            }
+                          >
+                            <Ionicons
+                              name="arrow-down-circle"
+                              size={16}
+                              color="#FFF"
+                              style={{ marginRight: 4 }}
+                            />
+                            <Text style={styles.carouselItemDownloadText}>
+                              {downloadingItemIndex === idx
+                                ? "Saving..."
+                                : "Save"}
+                            </Text>
+                          </TouchableOpacity>
                         </TouchableOpacity>
-                      </View>
-                    ))}
+                      );
+                    })}
                   </ScrollView>
                 </View>
               )}
@@ -1646,6 +1872,14 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "800",
   },
+  progressRightRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  cancelDownloadBtn: {
+    padding: 2,
+  },
   progressBarTrack: {
     height: 6,
     backgroundColor: "#1E2433",
@@ -1658,9 +1892,19 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFC000",
     borderRadius: 3,
   },
+  progressFooterRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
   progressFooterText: {
     color: "#64748B",
     fontSize: 11,
+  },
+  cancelDownloadText: {
+    color: "#EF4444",
+    fontSize: 12,
+    fontWeight: "700",
   },
   previewCard: {
     backgroundColor: "#151923",
@@ -1732,6 +1976,38 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 10,
   },
+  carouselHeaderLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  selectModeBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+  },
+  selectModeBtnText: {
+    color: "#FFC000",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  carouselHeaderActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  selectAllBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+  },
+  selectAllBtnText: {
+    color: "#94A3B8",
+    fontSize: 11,
+    fontWeight: "600",
+  },
   carouselHeaderText: {
     color: "#FFFFFF",
     fontSize: 14,
@@ -1744,6 +2020,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
+  },
+  downloadSelectedActiveBtn: {
+    backgroundColor: "#EAB308",
   },
   downloadAllBtnText: {
     color: "#FFFFFF",
@@ -1761,6 +2040,20 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderWidth: 1,
     borderColor: "#262A38",
+    position: "relative",
+  },
+  carouselItemCardSelected: {
+    borderWidth: 2,
+    borderColor: "#FFC000",
+  },
+  carouselItemCheckbox: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    zIndex: 10,
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    borderRadius: 6,
+    padding: 2,
   },
   carouselItemThumb: {
     width: 130,

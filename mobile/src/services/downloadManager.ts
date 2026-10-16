@@ -2,6 +2,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { StorageService, DownloadItem } from "./storage";
 import { ExtractedFormat, ApiService } from "./api";
+import { NotificationService } from "./notificationService";
 
 export type ProgressCallback = (
   progress: number,
@@ -32,7 +33,41 @@ function parseFileSizeToBytes(sizeStr?: string): number {
   return num;
 }
 
+// Active download references for instant cancellation and cleanup
+let activeDownloadResumable: FileSystem.DownloadResumable | null = null;
+let activeLocalUri: string | null = null;
+let isCancelledByUser = false;
+
 export const DownloadManager = {
+  /**
+   * Cancel an in-progress download immediately and remove any partial file from device.
+   */
+  async cancelCurrentDownload(): Promise<boolean> {
+    if (!activeDownloadResumable && !activeLocalUri) {
+      return false;
+    }
+    isCancelledByUser = true;
+    try {
+      if (activeDownloadResumable) {
+        await activeDownloadResumable.cancelAsync();
+      }
+    } catch (e) {
+      // Ignore cancellation error
+    }
+
+    if (activeLocalUri) {
+      try {
+        await FileSystem.deleteAsync(activeLocalUri, { idempotent: true });
+      } catch (e) {
+        // Ignore file delete error
+      }
+    }
+
+    activeDownloadResumable = null;
+    activeLocalUri = null;
+    return true;
+  },
+
   async downloadMedia(
     downloadUrl: string,
     title: string,
@@ -40,6 +75,7 @@ export const DownloadManager = {
     thumbnail?: string,
     platform: string = "generic",
     onProgress?: ProgressCallback,
+    sourceUrl?: string,
   ): Promise<DownloadItem> {
     const isAudio = format.type === "audio";
     const ext = isAudio ? "mp3" : format.ext || "mp4";
@@ -51,11 +87,15 @@ export const DownloadManager = {
 
     const estimatedBytes = parseFileSizeToBytes(format.filesize);
 
+    isCancelledByUser = false;
+    activeLocalUri = localUri;
+
     const downloadResumable = FileSystem.createDownloadResumable(
       downloadUrl,
       localUri,
       {},
       (downloadProgress) => {
+        if (isCancelledByUser) return;
         const total = downloadProgress.totalBytesExpectedToWrite;
         const written = downloadProgress.totalBytesWritten;
 
@@ -63,7 +103,6 @@ export const DownloadManager = {
         if (total > 0) {
           progress = written / total;
         } else if (estimatedBytes > 0) {
-          // Chunked stream fallback (streamed muxer): calculate progress against estimated size
           progress = Math.min(0.96, written / estimatedBytes);
         } else {
           progress = Math.min(0.9, written / (15 * 1024 * 1024));
@@ -75,67 +114,89 @@ export const DownloadManager = {
       },
     );
 
-    const result = await downloadResumable.downloadAsync();
-    if (!result || !result.uri) {
-      throw new Error("Download failed: No file URI received from server.");
-    }
+    activeDownloadResumable = downloadResumable;
 
-    // Complete progress to 100%
-    if (onProgress) {
-      const info = await FileSystem.getInfoAsync(result.uri).catch(() => null);
-      const finalSize =
-        info && (info as any).size ? (info as any).size : estimatedBytes;
-      onProgress(1.0, finalSize, finalSize);
-    }
-
-    // Get exact file size on disk
-    let exactSizeStr = format.filesize;
     try {
-      const fileInfo = await FileSystem.getInfoAsync(result.uri);
-      if (
-        fileInfo.exists &&
-        typeof fileInfo.size === "number" &&
-        fileInfo.size > 0
-      ) {
-        exactSizeStr = formatBytes(fileInfo.size);
+      const result = await downloadResumable.downloadAsync();
+      if (isCancelledByUser) {
+        throw new Error("DOWNLOAD_CANCELLED");
       }
-    } catch (e) {
-      // fallback to format.filesize
-    }
+      if (!result || !result.uri) {
+        throw new Error("Download failed: No file URI received from server.");
+      }
 
-    const settings = await StorageService.getSettings();
+      // Complete progress to 100%
+      if (onProgress) {
+        const info = await FileSystem.getInfoAsync(result.uri).catch(() => null);
+        const finalSize =
+          info && (info as any).size ? (info as any).size : estimatedBytes;
+        onProgress(1.0, finalSize, finalSize);
+      }
 
-    // Save to device photo/video gallery if enabled
-    if (settings.saveToGallery) {
+      // Get exact file size on disk
+      let exactSizeStr = format.filesize;
       try {
-        const { status } = await MediaLibrary.requestPermissionsAsync();
-        if (status === "granted") {
-          const asset = await MediaLibrary.createAssetAsync(result.uri);
-          // Android only permits album grouping for visual assets (videos/photos)
-          if (!isAudio) {
-            await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
-          }
+        const fileInfo = await FileSystem.getInfoAsync(result.uri);
+        if (
+          fileInfo.exists &&
+          typeof fileInfo.size === "number" &&
+          fileInfo.size > 0
+        ) {
+          exactSizeStr = formatBytes(fileInfo.size);
         }
-      } catch (err) {
-        console.warn("Could not save to MediaLibrary gallery:", err);
+      } catch (e) {
+        // fallback
       }
+
+      const settings = await StorageService.getSettings();
+
+      // Save to device photo/video gallery if enabled
+      if (settings.saveToGallery) {
+        try {
+          const { status } = await MediaLibrary.requestPermissionsAsync();
+          if (status === "granted") {
+            const asset = await MediaLibrary.createAssetAsync(result.uri);
+            if (!isAudio) {
+              await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
+            }
+          }
+        } catch (err) {
+          console.warn("Could not save to MediaLibrary gallery:", err);
+        }
+      }
+
+      // Save to local download history with sourceUrl
+      const historyItem: DownloadItem = {
+        id: Date.now().toString(),
+        title: title || (isAudio ? "Downloaded Audio" : "Downloaded Video"),
+        thumbnail: thumbnail,
+        platform: platform,
+        quality: format.quality || (isAudio ? "MP3 Audio" : format.label),
+        fileUri: result.uri,
+        mediaType: isAudio ? "audio" : "video",
+        fileSize: exactSizeStr,
+        createdAt: Date.now(),
+        sourceUrl: sourceUrl,
+      };
+
+      await StorageService.addHistoryItem(historyItem);
+
+      // Trigger system tray notification
+      NotificationService.notifyDownloadComplete(historyItem.title, result.uri).catch(
+        () => {},
+      );
+
+      return historyItem;
+    } catch (err: any) {
+      if (isCancelledByUser || err.message === "DOWNLOAD_CANCELLED") {
+        throw new Error("DOWNLOAD_CANCELLED");
+      }
+      throw err;
+    } finally {
+      activeDownloadResumable = null;
+      activeLocalUri = null;
+      isCancelledByUser = false;
     }
-
-    // Save to local download history
-    const historyItem: DownloadItem = {
-      id: Date.now().toString(),
-      title: title || (isAudio ? "Downloaded Audio" : "Downloaded Video"),
-      thumbnail: thumbnail,
-      platform: platform,
-      quality: format.quality || (isAudio ? "MP3 Audio" : format.label),
-      fileUri: result.uri,
-      mediaType: isAudio ? "audio" : "video",
-      fileSize: exactSizeStr,
-      createdAt: Date.now(),
-    };
-
-    await StorageService.addHistoryItem(historyItem);
-    return historyItem;
   },
 
   async downloadImage(
@@ -143,6 +204,7 @@ export const DownloadManager = {
     title: string,
     platform: string = "instagram",
     onProgress?: ProgressCallback,
+    sourceUrl?: string,
   ): Promise<DownloadItem> {
     const safeTitle = (title || "image")
       .replace(/[^a-zA-Z0-9_-]/g, "_")
@@ -151,83 +213,113 @@ export const DownloadManager = {
     const localUri = `${FileSystem.documentDirectory}${fileName}`;
 
     let downloadedUri: string | null = null;
+    isCancelledByUser = false;
+    activeLocalUri = localUri;
 
-    // 1. Try downloading via backend proxy to bypass CDN anti-hotlinking headers (Referer/User-Agent)
     try {
-      const proxyUrl = await ApiService.getStreamProxyUrl(
-        imageUrl,
-        fileName,
-        "image",
-      );
-      const downloadResumable = FileSystem.createDownloadResumable(
-        proxyUrl,
-        localUri,
-        {},
-        (downloadProgress) => {
-          const total = downloadProgress.totalBytesExpectedToWrite;
-          const written = downloadProgress.totalBytesWritten;
-          const progress = total > 0 ? written / total : 0.8;
-          if (onProgress) onProgress(progress, written, total);
-        },
-      );
-      const res = await downloadResumable.downloadAsync();
-      if (res && res.uri) {
-        downloadedUri = res.uri;
-      }
-    } catch (e) {
-      console.warn("Proxy image download fallback triggered:", e);
-    }
-
-    // 2. Fallback to direct download if proxy failed
-    if (!downloadedUri) {
-      const directRes = await FileSystem.downloadAsync(imageUrl, localUri);
-      downloadedUri = directRes.uri;
-    }
-
-    if (onProgress) {
-      onProgress(1.0, 100, 100);
-    }
-
-    let exactSizeStr = "HD Image";
-    try {
-      const fileInfo = await FileSystem.getInfoAsync(downloadedUri);
-      if (
-        fileInfo.exists &&
-        typeof fileInfo.size === "number" &&
-        fileInfo.size > 0
-      ) {
-        exactSizeStr = formatBytes(fileInfo.size);
-      }
-    } catch (e) {
-      // fallback
-    }
-
-    const settings = await StorageService.getSettings();
-    if (settings.saveToGallery) {
+      // 1. Try downloading via backend proxy to bypass CDN anti-hotlinking headers
       try {
-        const { status } = await MediaLibrary.requestPermissionsAsync();
-        if (status === "granted") {
-          const asset = await MediaLibrary.createAssetAsync(downloadedUri);
-          await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
+        const proxyUrl = await ApiService.getStreamProxyUrl(
+          imageUrl,
+          fileName,
+          "image",
+        );
+        const downloadResumable = FileSystem.createDownloadResumable(
+          proxyUrl,
+          localUri,
+          {},
+          (downloadProgress) => {
+            if (isCancelledByUser) return;
+            const total = downloadProgress.totalBytesExpectedToWrite;
+            const written = downloadProgress.totalBytesWritten;
+            const progress = total > 0 ? written / total : 0.8;
+            if (onProgress) onProgress(progress, written, total);
+          },
+        );
+        activeDownloadResumable = downloadResumable;
+        const res = await downloadResumable.downloadAsync();
+        if (res && res.uri) {
+          downloadedUri = res.uri;
         }
-      } catch (err) {
-        console.warn("Could not save image to gallery", err);
+      } catch (e) {
+        console.warn("Proxy image download fallback triggered:", e);
       }
+
+      if (isCancelledByUser) {
+        throw new Error("DOWNLOAD_CANCELLED");
+      }
+
+      // 2. Fallback to direct download if proxy failed
+      if (!downloadedUri) {
+        const directRes = await FileSystem.downloadAsync(imageUrl, localUri);
+        downloadedUri = directRes.uri;
+      }
+
+      if (isCancelledByUser) {
+        throw new Error("DOWNLOAD_CANCELLED");
+      }
+
+      if (onProgress) {
+        onProgress(1.0, 100, 100);
+      }
+
+      let exactSizeStr = "HD Image";
+      try {
+        const fileInfo = await FileSystem.getInfoAsync(downloadedUri);
+        if (
+          fileInfo.exists &&
+          typeof fileInfo.size === "number" &&
+          fileInfo.size > 0
+        ) {
+          exactSizeStr = formatBytes(fileInfo.size);
+        }
+      } catch (e) {
+        // fallback
+      }
+
+      const settings = await StorageService.getSettings();
+      if (settings.saveToGallery) {
+        try {
+          const { status } = await MediaLibrary.requestPermissionsAsync();
+          if (status === "granted") {
+            const asset = await MediaLibrary.createAssetAsync(downloadedUri);
+            await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
+          }
+        } catch (err) {
+          console.warn("Could not save image to gallery", err);
+        }
+      }
+
+      const historyItem: DownloadItem = {
+        id: Date.now().toString(),
+        title: title || "Downloaded Image",
+        thumbnail: downloadedUri,
+        platform: platform,
+        quality: "HD Image",
+        fileUri: downloadedUri,
+        mediaType: "image",
+        fileSize: exactSizeStr,
+        createdAt: Date.now(),
+        sourceUrl: sourceUrl,
+      };
+
+      await StorageService.addHistoryItem(historyItem);
+
+      // Trigger system tray notification
+      NotificationService.notifyDownloadComplete(historyItem.title, downloadedUri).catch(
+        () => {},
+      );
+
+      return historyItem;
+    } catch (err: any) {
+      if (isCancelledByUser || err.message === "DOWNLOAD_CANCELLED") {
+        throw new Error("DOWNLOAD_CANCELLED");
+      }
+      throw err;
+    } finally {
+      activeDownloadResumable = null;
+      activeLocalUri = null;
+      isCancelledByUser = false;
     }
-
-    const historyItem: DownloadItem = {
-      id: Date.now().toString(),
-      title: title || "Downloaded Image",
-      thumbnail: downloadedUri,
-      platform: platform,
-      quality: "HD Image",
-      fileUri: downloadedUri,
-      mediaType: "image",
-      fileSize: exactSizeStr,
-      createdAt: Date.now(),
-    };
-
-    await StorageService.addHistoryItem(historyItem);
-    return historyItem;
   },
 };

@@ -252,6 +252,22 @@ export default function SettingsScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Fair-Use & Legal Policy (Section 16.2) */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeaderRow}>
+          <Ionicons
+            name="shield-checkmark-outline"
+            size={18}
+            color={Colors.primary}
+            style={{ marginRight: 8 }}
+          />
+          <Text style={styles.sectionHeader}>Fair Use & Copyright Policy</Text>
+        </View>
+        <Text style={styles.legalNoticeText}>
+          SnapDrop is designed for personal and educational backup purposes only. You must only download publicly accessible media that you own or have explicit permission to download from the copyright holder. Respect content creators and the terms of service of each platform.
+        </Text>
+      </View>
+
       {/* App Version Info */}
       <View style={styles.versionContainer}>
         <Image
@@ -436,5 +452,10 @@ const styles = StyleSheet.create({
     color: Colors.textMuted,
     fontSize: 11,
     marginTop: 2,
+  },
+  legalNoticeText: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    lineHeight: 18,
   },
 });

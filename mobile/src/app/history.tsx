@@ -122,12 +122,29 @@ export default function HistoryScreen() {
   const [filterType, setFilterType] = useState<FilterType>('all');
   const [selectedItem, setSelectedItem] = useState<DownloadItem | null>(null);
   const [actionMenuItem, setActionMenuItem] = useState<DownloadItem | null>(null);
+  const [missingFileIds, setMissingFileIds] = useState<Set<string>>(new Set());
 
   const loadHistory = async () => {
     setLoading(true);
     const items = await StorageService.getHistory();
     setHistory(items);
     setLoading(false);
+
+    // Asynchronously audit file presence on disk without slowing down list render
+    const missing = new Set<string>();
+    for (const it of items) {
+      if (it.fileUri) {
+        try {
+          const info = await FileSystem.getInfoAsync(it.fileUri);
+          if (!info.exists) {
+            missing.add(it.id);
+          }
+        } catch {
+          missing.add(it.id);
+        }
+      }
+    }
+    setMissingFileIds(missing);
   };
 
   useFocusEffect(
@@ -192,7 +209,7 @@ export default function HistoryScreen() {
     return { leftCol: left, rightCol: right };
   }, [filteredItems]);
 
-  const handleCardPress = (item: DownloadItem) => {
+  const handleCardPress = async (item: DownloadItem) => {
     if (isShowcase) {
       Alert.alert(
         'Sample Preview ✨',
@@ -204,6 +221,33 @@ export default function HistoryScreen() {
       );
       return;
     }
+
+    if (item.fileUri) {
+      const info = await FileSystem.getInfoAsync(item.fileUri).catch(() => ({
+        exists: false,
+      }));
+      if (!info.exists) {
+        setMissingFileIds((prev) => new Set(prev).add(item.id));
+        Alert.alert(
+          'File Removed from Device ⚠️',
+          `"${item.title}" was deleted or moved from your device storage. Would you like to re-download it?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Re-download',
+              onPress: () => {
+                router.push({
+                  pathname: '/',
+                  params: { fetchUrl: item.sourceUrl || item.title },
+                });
+              },
+            },
+          ]
+        );
+        return;
+      }
+    }
+
     setSelectedItem(item);
   };
 
@@ -356,15 +400,40 @@ export default function HistoryScreen() {
             </Text>
           </View>
 
-          {item.quality ? (
+          {missingFileIds.has(item.id) ? (
+            <View style={styles.fileMissingBadge}>
+              <Ionicons
+                name="alert-circle"
+                size={11}
+                color="#EF4444"
+                style={{ marginRight: 3 }}
+              />
+              <Text style={styles.fileMissingBadgeText}>Removed</Text>
+            </View>
+          ) : item.quality ? (
             <View style={styles.qualityPill}>
               <Text style={styles.qualityPillText}>{item.quality}</Text>
             </View>
           ) : null}
         </View>
 
-        {/* Play Icon in Center (for Videos & Audio) */}
-        {!isImage && (
+        {/* Center Action Icon */}
+        {missingFileIds.has(item.id) ? (
+          <View style={styles.cardPlayCenter}>
+            <View
+              style={[
+                styles.cardPlayCircle,
+                { backgroundColor: 'rgba(239, 68, 68, 0.75)' },
+              ]}
+            >
+              <Ionicons
+                name="cloud-download-outline"
+                size={18}
+                color="#FFFFFF"
+              />
+            </View>
+          </View>
+        ) : !isImage ? (
           <View style={styles.cardPlayCenter}>
             <View style={styles.cardPlayCircle}>
               <Ionicons
@@ -375,7 +444,7 @@ export default function HistoryScreen() {
               />
             </View>
           </View>
-        )}
+        ) : null}
 
         {/* Gradient Overlay for Title & Metadata at Bottom */}
         <LinearGradient
@@ -589,21 +658,51 @@ export default function HistoryScreen() {
               </Text>
             </View>
 
-            <TouchableOpacity
-              style={styles.actionMenuItem}
-              onPress={() => {
-                const item = actionMenuItem;
-                setActionMenuItem(null);
-                if (item) setSelectedItem(item);
-              }}
-            >
-              <Ionicons
-                name="play-circle-outline"
-                size={22}
-                color={Colors.primary}
-              />
-              <Text style={styles.actionMenuItemText}>Play in App</Text>
-            </TouchableOpacity>
+            {missingFileIds.has(actionMenuItem?.id || '') ? (
+              <TouchableOpacity
+                style={styles.actionMenuItem}
+                onPress={() => {
+                  const item = actionMenuItem;
+                  setActionMenuItem(null);
+                  if (item) {
+                    router.push({
+                      pathname: '/',
+                      params: { fetchUrl: item.sourceUrl || item.title },
+                    });
+                  }
+                }}
+              >
+                <Ionicons
+                  name="cloud-download-outline"
+                  size={22}
+                  color={Colors.primary}
+                />
+                <Text
+                  style={[
+                    styles.actionMenuItemText,
+                    { color: Colors.primary },
+                  ]}
+                >
+                  Re-download Media
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={styles.actionMenuItem}
+                onPress={() => {
+                  const item = actionMenuItem;
+                  setActionMenuItem(null);
+                  if (item) setSelectedItem(item);
+                }}
+              >
+                <Ionicons
+                  name="play-circle-outline"
+                  size={22}
+                  color={Colors.primary}
+                />
+                <Text style={styles.actionMenuItemText}>Play in App</Text>
+              </TouchableOpacity>
+            )}
 
             <TouchableOpacity
               style={styles.actionMenuItem}
@@ -826,6 +925,21 @@ const styles = StyleSheet.create({
   },
   qualityPillText: {
     color: Colors.primary,
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  fileMissingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(239, 68, 68, 0.25)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.5)',
+  },
+  fileMissingBadgeText: {
+    color: '#F87171',
     fontSize: 10,
     fontWeight: '800',
   },

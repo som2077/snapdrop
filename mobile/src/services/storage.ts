@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export interface DownloadItem {
   id: string;
@@ -7,17 +7,18 @@ export interface DownloadItem {
   platform: string;
   quality: string;
   fileUri: string;
-  mediaType: 'video' | 'audio' | 'image';
+  mediaType: "video" | "audio" | "image";
   fileSize?: string;
   createdAt: number;
+  sourceUrl?: string;
 }
 
-const HISTORY_KEY = '@snapdrop_history';
-const SETTINGS_KEY = '@snapdrop_settings';
-const SITES_KEY = '@snapdrop_sites';
-const LEGACY_HISTORY_KEY = '@social_downloader_history';
-const LEGACY_SETTINGS_KEY = '@social_downloader_settings';
-const LEGACY_SITES_KEY = '@social_downloader_sites';
+const HISTORY_KEY = "@snapdrop_history";
+const SETTINGS_KEY = "@snapdrop_settings";
+const SITES_KEY = "@snapdrop_sites";
+const LEGACY_HISTORY_KEY = "@social_downloader_history";
+const LEGACY_SETTINGS_KEY = "@social_downloader_settings";
+const LEGACY_SITES_KEY = "@social_downloader_sites";
 
 export interface SiteItem {
   id: string;
@@ -29,12 +30,48 @@ export interface SiteItem {
 }
 
 export const defaultSites: SiteItem[] = [
-  { id: 'youtube', name: 'YouTube', url: 'https://m.youtube.com/', icon: 'youtube', color: '#FF0000' },
-  { id: 'instagram', name: 'Instagram', url: 'https://www.instagram.com/', icon: 'instagram', color: '#E1306C' },
-  { id: 'facebook', name: 'Facebook', url: 'https://m.facebook.com/', icon: 'facebook', color: '#1877F2' },
-  { id: 'tiktok', name: 'TikTok', url: 'https://www.tiktok.com/', icon: 'tiktok', color: '#000000' },
-  { id: 'whatsapp', name: 'Status Saver', url: 'intent://whatsapp#status', icon: 'whatsapp', color: '#25D366' },
-  { id: 'twitter', name: 'Twitter/X', url: 'https://x.com/', icon: 'twitter', color: '#000000' },
+  {
+    id: "youtube",
+    name: "YouTube",
+    url: "https://m.youtube.com/",
+    icon: "youtube",
+    color: "#FF0000",
+  },
+  {
+    id: "instagram",
+    name: "Instagram",
+    url: "https://www.instagram.com/",
+    icon: "instagram",
+    color: "#E1306C",
+  },
+  {
+    id: "facebook",
+    name: "Facebook",
+    url: "https://m.facebook.com/",
+    icon: "facebook",
+    color: "#1877F2",
+  },
+  {
+    id: "tiktok",
+    name: "TikTok",
+    url: "https://www.tiktok.com/",
+    icon: "tiktok",
+    color: "#000000",
+  },
+  {
+    id: "whatsapp",
+    name: "Status Saver",
+    url: "intent://whatsapp#status",
+    icon: "whatsapp",
+    color: "#25D366",
+  },
+  {
+    id: "twitter",
+    name: "Twitter/X",
+    url: "https://x.com/",
+    icon: "twitter",
+    color: "#000000",
+  },
 ];
 
 export interface AppSettings {
@@ -44,7 +81,7 @@ export interface AppSettings {
 }
 
 export const defaultSettings: AppSettings = {
-  backendUrl: 'https://snapdrop-yu8c.onrender.com',
+  backendUrl: "https://snapdrop-yu8c.onrender.com",
   autoDetectClipboard: true,
   saveToGallery: true,
 };
@@ -72,7 +109,7 @@ export const StorageService = {
         return { ...defaultSettings, ...parsed };
       }
     } catch (e) {
-      console.warn('Error reading settings', e);
+      console.warn("Error reading settings", e);
     }
     return defaultSettings;
   },
@@ -83,7 +120,7 @@ export const StorageService = {
       const updated = { ...current, ...settings };
       await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(updated));
     } catch (e) {
-      console.warn('Error saving settings', e);
+      console.warn("Error saving settings", e);
     }
   },
 
@@ -96,7 +133,7 @@ export const StorageService = {
         return JSON.parse(data);
       }
     } catch (e) {
-      console.warn('Error reading history', e);
+      console.warn("Error reading history", e);
     }
     return [];
   },
@@ -107,7 +144,7 @@ export const StorageService = {
       const updated = [item, ...list.filter((x) => x.id !== item.id)];
       await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
     } catch (e) {
-      console.warn('Error saving item to history', e);
+      console.warn("Error saving item to history", e);
     }
   },
 
@@ -117,7 +154,7 @@ export const StorageService = {
       const updated = list.filter((x) => x.id !== id);
       await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
     } catch (e) {
-      console.warn('Error removing history item', e);
+      console.warn("Error removing history item", e);
     }
   },
 
@@ -125,7 +162,7 @@ export const StorageService = {
     try {
       await AsyncStorage.removeItem(HISTORY_KEY);
     } catch (e) {
-      console.warn('Error clearing history', e);
+      console.warn("Error clearing history", e);
     }
   },
 
@@ -138,7 +175,7 @@ export const StorageService = {
         return JSON.parse(data);
       }
     } catch (e) {
-      console.warn('Error reading sites', e);
+      console.warn("Error reading sites", e);
     }
     return defaultSites;
   },
@@ -147,7 +184,7 @@ export const StorageService = {
     try {
       await AsyncStorage.setItem(SITES_KEY, JSON.stringify(sites));
     } catch (e) {
-      console.warn('Error saving sites', e);
+      console.warn("Error saving sites", e);
     }
   },
 
@@ -155,7 +192,7 @@ export const StorageService = {
     try {
       await AsyncStorage.setItem(SITES_KEY, JSON.stringify(defaultSites));
     } catch (e) {
-      console.warn('Error resetting sites', e);
+      console.warn("Error resetting sites", e);
     }
     return defaultSites;
   },
