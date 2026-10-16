@@ -25,26 +25,7 @@ def get_ydl_opts(url: str = "") -> Dict[str, Any]:
         'socket_timeout': 30,
         'retries': 3,
         'fragment_retries': 3,
-        'http_headers': {
-            'User-Agent': (
-                'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 '
-                '(KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36'
-            ),
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'Accept-Language': 'en-US,en;q=0.9',
-            'Sec-Fetch-Mode': 'navigate',
-        }
     }
-
-    # YouTube-specific: use android client to bypass bot detection on server IPs
-    is_youtube = 'youtube.com' in url or 'youtu.be' in url
-    if is_youtube:
-        opts['extractor_args'] = {
-            'youtube': {
-                'player_client': ['android', 'web'],
-                'player_skip': ['webpage', 'configs'],
-            }
-        }
 
     # Load cookies file if present (place cookies.txt in backend/ dir for extra auth)
     cookies_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cookies.txt')
