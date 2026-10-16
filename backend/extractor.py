@@ -16,7 +16,7 @@ def find_node_path() -> Optional[str]:
 
 NODE_PATH = find_node_path()
 
-def get_ydl_opts() -> Dict[str, Any]:
+def get_ydl_opts(url: str = "") -> Dict[str, Any]:
     opts = {
         'quiet': True,
         'no_warnings': True,
@@ -25,19 +25,35 @@ def get_ydl_opts() -> Dict[str, Any]:
         'socket_timeout': 30,
         'retries': 3,
         'fragment_retries': 3,
-        'remote_components': ['ejs:github'],
         'http_headers': {
             'User-Agent': (
-                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-                '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
+                'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 '
+                '(KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36'
             ),
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'Accept-Language': 'en-us,en;q=0.5',
+            'Accept-Language': 'en-US,en;q=0.9',
             'Sec-Fetch-Mode': 'navigate',
         }
     }
-    if os.path.exists(NODE_PATH):
+
+    # YouTube-specific: use android client to bypass bot detection on server IPs
+    is_youtube = 'youtube.com' in url or 'youtu.be' in url
+    if is_youtube:
+        opts['extractor_args'] = {
+            'youtube': {
+                'player_client': ['android', 'web'],
+                'player_skip': ['webpage', 'configs'],
+            }
+        }
+
+    # Load cookies file if present (place cookies.txt in backend/ dir for extra auth)
+    cookies_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cookies.txt')
+    if os.path.exists(cookies_path):
+        opts['cookiefile'] = cookies_path
+
+    if NODE_PATH and os.path.exists(NODE_PATH):
         opts['js_runtimes'] = {'node': {'path': NODE_PATH}}
+
     return opts
 
 def detect_platform(url: str) -> str:
@@ -168,7 +184,7 @@ def extract_media_info(url: str) -> Dict[str, Any]:
         raise ValueError("Invalid or restricted URL. Only public HTTP/HTTPS links are supported.")
 
     platform = detect_platform(clean_url)
-    opts = get_ydl_opts()
+    opts = get_ydl_opts(clean_url)
 
     with yt_dlp.YoutubeDL(opts) as ydl:
         try:
