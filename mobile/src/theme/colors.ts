@@ -52,10 +52,10 @@ export const Colors = {
   tabBarBg: "#0C0E12",
   tabBarBorder: "#21262D",
   tabActivePill: "#1F3A60",
-  tabActiveIcon: "#FFFFFF",
+  tabActiveIcon: "#58A6FF",
   tabActiveText: "#F0F6FC",
   tabInactiveIcon: "#8B949E",
-  tabInactiveText: "#8B949E",
+  tabInactiveText: "#ffffff",
   tabActive: "#58A6FF",
   tabInactive: "#8B949E",
 };

@@ -180,9 +180,10 @@ def mux_and_stream(video_url: str, audio_url: str, custom_headers: Optional[Dict
 
     return stream_generator()
 
-def transcode_audio_to_mp3(audio_url: str, custom_headers: Optional[Dict[str, str]] = None):
+def transcode_audio_to_mp3(audio_url: str, custom_headers: Optional[Dict[str, str]] = None, bitrate: str = "192k"):
     """
     Transcodes any input audio stream (AAC, M4A, Opus, WebM) to real, universal MP3 on-the-fly.
+    Supports variable bitrates: 70k, 128k, 160k, 320k.
     """
     if not is_safe_url(audio_url):
         raise ValueError("Invalid or restricted media stream URL.")
@@ -190,6 +191,13 @@ def transcode_audio_to_mp3(audio_url: str, custom_headers: Optional[Dict[str, st
     ffmpeg_bin = get_ffmpeg_path()
     if not ffmpeg_bin:
         raise RuntimeError("FFmpeg is not installed on this server to perform audio transcoding.")
+
+    # Sanitize bitrate string
+    clean_bitrate = "192k"
+    if bitrate and re.match(r'^\d+[kK]?$', str(bitrate)):
+        clean_bitrate = str(bitrate).lower()
+        if not clean_bitrate.endswith('k'):
+            clean_bitrate += 'k'
 
     a_headers = get_headers_for_url(audio_url, custom_headers)
     cmd = [
@@ -213,7 +221,7 @@ def transcode_audio_to_mp3(audio_url: str, custom_headers: Optional[Dict[str, st
         "-i", audio_url,
         "-vn",
         "-c:a", "libmp3lame",
-        "-b:a", "192k",
+        "-b:a", clean_bitrate,
         "-f", "mp3",
         "pipe:1"
     ])

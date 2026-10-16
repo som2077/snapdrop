@@ -15,6 +15,9 @@ export interface ExtractedFormat {
   direct: boolean;
   requires_proxy?: boolean;
   headers?: Record<string, string>;
+  badge?: string;
+  description?: string;
+  bitrate?: string;
 }
 
 export interface ExtractedMedia {
@@ -232,7 +235,8 @@ export const ApiService = {
             : "video",
       );
       const fname = `${safeTitle}_${safeQuality}.${ext}`;
-      return `${baseUrl}/api/stream?url=${mUrl}&filename=${encodeURIComponent(fname)}&type=${format.type}`;
+      const bitrateParam = format.bitrate ? `&bitrate=${encodeURIComponent(format.bitrate)}` : "";
+      return `${baseUrl}/api/stream?url=${mUrl}&filename=${encodeURIComponent(fname)}&type=${format.type}${bitrateParam}`;
     }
 
     throw new Error("Invalid format configuration for download.");

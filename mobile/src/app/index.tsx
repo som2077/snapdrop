@@ -14,7 +14,12 @@ import {
   Platform,
   Dimensions,
   Modal,
+  Animated,
+  PanResponder,
+  Easing,
+  KeyboardAvoidingView,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams } from "expo-router";
@@ -130,14 +135,80 @@ export default function DownloaderScreen() {
     string | null
   >(null);
   const lastProcessedUrl = useRef<string>("");
+  const lastProcessedTime = useRef<number>(0);
   const searchInputRef = useRef<TextInput>(null);
 
   // Sites Management state (3.jpeg, 4.jpeg, 5.jpeg)
+  const insets = useSafeAreaInsets();
   const [sites, setSites] = useState<SiteItem[]>(DEFAULT_SITES);
   const [isEditSitesMode, setIsEditSitesMode] = useState(false);
   const [isAddSiteModalVisible, setIsAddSiteModalVisible] = useState(false);
   const [newSiteTitle, setNewSiteTitle] = useState("");
   const [newSiteUrl, setNewSiteUrl] = useState("");
+
+  // Add Site Bottom Sheet Gesture & Animation
+  const addSitePanY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+
+  useEffect(() => {
+    if (isAddSiteModalVisible) {
+      addSitePanY.setValue(SCREEN_HEIGHT);
+      Animated.spring(addSitePanY, {
+        toValue: 0,
+        friction: 8,
+        tension: 65,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [isAddSiteModalVisible]);
+
+  const closeAddSiteSheet = (callback?: () => void) => {
+    Animated.timing(addSitePanY, {
+      toValue: SCREEN_HEIGHT,
+      duration: 200,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => {
+      setIsAddSiteModalVisible(false);
+      setNewSiteTitle("");
+      setNewSiteUrl("");
+      if (callback) callback();
+    });
+  };
+
+  const addSitePanResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, gestureState) => {
+        return Math.abs(gestureState.dy) > 5;
+      },
+      onPanResponderMove: (_, gestureState) => {
+        if (gestureState.dy > 0) {
+          addSitePanY.setValue(gestureState.dy);
+        } else {
+          addSitePanY.setValue(gestureState.dy * 0.15);
+        }
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        if (gestureState.dy > 90 || gestureState.vy > 0.5) {
+          closeAddSiteSheet();
+        } else {
+          Animated.spring(addSitePanY, {
+            toValue: 0,
+            friction: 8,
+            tension: 65,
+            useNativeDriver: true,
+          }).start();
+        }
+      },
+    }),
+  ).current;
+
+  const handlePasteToUrl = async () => {
+    const text = await Clipboard.getStringAsync();
+    if (text) {
+      setNewSiteUrl(text.trim());
+    }
+  };
 
   // Carousel & Image download states
   const [downloadingItemIndex, setDownloadingItemIndex] = useState<
@@ -157,7 +228,11 @@ export default function DownloaderScreen() {
   const [fallbackUrl, setFallbackUrl] = useState<string>("");
   const [showFallbackModal, setShowFallbackModal] = useState(false);
 
-  const routerParams = useLocalSearchParams<{ fetchUrl?: string }>();
+  const routerParams = useLocalSearchParams<{
+    fetchUrl?: string;
+    text?: string;
+    url?: string;
+  }>();
 
   const appStateRef = useRef(AppState.currentState);
 
@@ -191,16 +266,12 @@ export default function DownloaderScreen() {
   }, []);
 
   useEffect(() => {
-    if (
-      routerParams?.fetchUrl &&
-      routerParams.fetchUrl !== lastProcessedUrl.current
-    ) {
-      const incoming = routerParams.fetchUrl;
-      lastProcessedUrl.current = incoming;
-      setUrl(incoming);
-      handleFetch(incoming);
+    const incoming =
+      routerParams?.fetchUrl || routerParams?.text || routerParams?.url;
+    if (incoming) {
+      processSharedText(incoming);
     }
-  }, [routerParams?.fetchUrl]);
+  }, [routerParams?.fetchUrl, routerParams?.text, routerParams?.url]);
 
   const loadSites = async () => {
     const loaded = await StorageService.getSites();
@@ -208,6 +279,7 @@ export default function DownloaderScreen() {
   };
 
   const handleIncomingUrl = ({ url: incomingUrl }: { url: string }) => {
+    console.log("[SnapDrop] handleIncomingUrl event:", incomingUrl);
     if (incomingUrl) {
       processSharedText(incomingUrl);
     }
@@ -216,10 +288,13 @@ export default function DownloaderScreen() {
   const checkInitialIntent = async () => {
     try {
       const initialUrl = await Linking.getInitialURL();
+      console.log("[SnapDrop] checkInitialIntent returned:", initialUrl);
       if (initialUrl) {
         processSharedText(initialUrl);
       }
-    } catch (_) {}
+    } catch (e) {
+      console.warn("[SnapDrop] checkInitialIntent error:", e);
+    }
   };
 
   /**
@@ -227,6 +302,7 @@ export default function DownloaderScreen() {
    * Handles: raw URLs, deep-link query params, mixed text+URL, tracking params cleanup.
    */
   const processSharedText = (text: string) => {
+    console.log("[SnapDrop] processSharedText called with text:", text);
     if (!text) return;
 
     // Filter out internal Expo / Metro development launcher URLs
@@ -243,17 +319,30 @@ export default function DownloaderScreen() {
       return;
     }
 
-    // 1. Try deep-link query params (?url=... or ?text=...)
+    // 1. Try regex extraction of fetchUrl, url, or text query parameter from text
     let candidate: string | null = null;
-    try {
-      const parsed = new URL(text);
-      candidate =
-        parsed.searchParams.get("url") ||
-        parsed.searchParams.get("text") ||
-        null;
-    } catch (_) {}
+    const paramMatch = text.match(/[?&](?:fetchUrl|url|text)=([^&]+)/i);
+    if (paramMatch && paramMatch[1]) {
+      try {
+        candidate = decodeURIComponent(paramMatch[1]);
+      } catch (_) {
+        candidate = paramMatch[1];
+      }
+    }
 
-    // If query param itself contains surrounding text (e.g. "Check out https://..."), extract the URL
+    // 2. Try URL searchParams
+    if (!candidate) {
+      try {
+        const parsed = new URL(text);
+        candidate =
+          parsed.searchParams.get("fetchUrl") ||
+          parsed.searchParams.get("url") ||
+          parsed.searchParams.get("text") ||
+          null;
+      } catch (_) {}
+    }
+
+    // 3. If candidate contains surrounding text (e.g. "Check out https://..."), extract the URL
     if (candidate) {
       const match = candidate.match(/https?:\/\/[^\s"'>]+/);
       if (match) {
@@ -261,13 +350,17 @@ export default function DownloaderScreen() {
       }
     }
 
-    // 2. Fallback: scan for any https?:// in the text
+    // 4. Fallback: decode text and scan for any https?://
     if (!candidate) {
-      const match = text.match(/https?:\/\/[^\s"'>]+/);
+      let decoded = text;
+      try {
+        decoded = decodeURIComponent(text);
+      } catch (_) {}
+      const match = decoded.match(/https?:\/\/[^\s"'>]+/);
       candidate = match ? match[0] : null;
     }
 
-    // 3. Fallback: scan for domain-like text (e.g. instagram.com/reel/..., pin.it/...)
+    // 5. Fallback: scan for domain-like text (e.g. instagram.com/reel/..., pin.it/...)
     if (!candidate) {
       const match = text.match(
         /(?:(?:www\.)?(?:instagram\.com|youtube\.com|youtu\.be|tiktok\.com|facebook\.com|fb\.watch|twitter\.com|x\.com|pinterest\.com|pin\.it|reddit\.com|redd\.it|threads\.net|linkedin\.com)\/[^\s"'>]+)/i,
@@ -299,6 +392,10 @@ export default function DownloaderScreen() {
       .replace(/\)+$/, "")
       .replace(/[.,;>'"]+$/, "");
 
+    if (!cleanUrl.includes("?") && cleanUrl.includes("&")) {
+      cleanUrl = cleanUrl.replace("&", "?");
+    }
+
     if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
       cleanUrl = `https://${cleanUrl}`;
     }
@@ -310,8 +407,15 @@ export default function DownloaderScreen() {
     }
     cleanUrl = validation.cleanUrl;
 
-    if (cleanUrl === lastProcessedUrl.current) return;
+    const now = Date.now();
+    if (
+      cleanUrl === lastProcessedUrl.current &&
+      now - lastProcessedTime.current < 2000
+    ) {
+      return;
+    }
     lastProcessedUrl.current = cleanUrl;
+    lastProcessedTime.current = now;
 
     // Navigate to home so the result card & format modal are visible
     setCurrentView("home");
@@ -370,7 +474,8 @@ export default function DownloaderScreen() {
     if (!validation.isValid || !validation.cleanUrl) {
       Alert.alert(
         "Invalid Link ⚠️",
-        validation.error || "Please enter a valid link from a supported platform.",
+        validation.error ||
+          "Please enter a valid link from a supported platform.",
       );
       return;
     }
@@ -382,13 +487,17 @@ export default function DownloaderScreen() {
     setSelectedCarouselIndices(new Set());
     setIsCarouselSelectMode(false);
 
+    console.log("[SnapDrop] handleFetch started for:", toFetch);
     try {
       const data = await ApiService.extractInfo(toFetch);
+      console.log("[SnapDrop] extractInfo succeeded, type:", data?.type, "formats:", data?.formats?.length);
       setMediaData(data);
       if (data.type === "video") {
+        console.log("[SnapDrop] Opening FormatPickerModal!");
         setFormatModalVisible(true);
       }
     } catch (error: any) {
+      console.error("[SnapDrop] extractInfo error:", error);
       const msg = (error?.message || "").toLowerCase();
       // If error indicates login required, 403, or anti-bot challenge on supported sites, launch In-App WebView fallback
       if (
@@ -730,9 +839,7 @@ export default function DownloaderScreen() {
     const updated = [...sites, newSite];
     setSites(updated);
     await StorageService.saveSites(updated);
-    setNewSiteTitle("");
-    setNewSiteUrl("");
-    setIsAddSiteModalVisible(false);
+    closeAddSiteSheet();
   };
 
   const handleDeleteSite = async (id: string) => {
@@ -871,55 +978,154 @@ export default function DownloaderScreen() {
           })}
         </ScrollView>
 
-        {/* Add a new site Modal matching 4.jpeg */}
+        {/* Add a new site Bottom Sheet (Industry Standard) */}
         <Modal
           visible={isAddSiteModalVisible}
           transparent
-          animationType="fade"
-          onRequestClose={() => setIsAddSiteModalVisible(false)}
+          animationType="none"
+          statusBarTranslucent
+          onRequestClose={() => closeAddSiteSheet()}
         >
-          <View style={styles.modalOverlay}>
-            <View style={styles.addSiteDialog}>
-              <Text style={styles.addSiteDialogTitle}>Add a new site</Text>
-
-              <TextInput
-                style={styles.dialogInput}
-                placeholder="Enter title here"
-                placeholderTextColor={Colors.textMuted}
-                value={newSiteTitle}
-                onChangeText={setNewSiteTitle}
+          <View style={styles.addSiteModalRoot}>
+            <Animated.View
+              style={[
+                styles.addSiteBackdrop,
+                {
+                  opacity: addSitePanY.interpolate({
+                    inputRange: [0, SCREEN_HEIGHT * 0.4],
+                    outputRange: [1, 0],
+                    extrapolate: "clamp",
+                  }),
+                },
+              ]}
+            >
+              <TouchableOpacity
+                style={styles.backdropDismiss}
+                activeOpacity={1}
+                onPress={() => closeAddSiteSheet()}
               />
+            </Animated.View>
 
-              <TextInput
-                style={styles.dialogInput}
-                placeholder="Enter web address here"
-                placeholderTextColor={Colors.textMuted}
-                value={newSiteUrl}
-                onChangeText={setNewSiteUrl}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-
-              <View style={styles.dialogActionsRow}>
-                <TouchableOpacity
-                  onPress={() => {
-                    setNewSiteTitle("");
-                    setNewSiteUrl("");
-                    setIsAddSiteModalVisible(false);
-                  }}
-                  style={styles.dialogBtn}
+            <KeyboardAvoidingView
+              behavior={Platform.OS === "ios" ? "padding" : undefined}
+              style={styles.keyboardAvoid}
+            >
+              <Animated.View
+                style={[
+                  styles.addSiteSheet,
+                  {
+                    transform: [{ translateY: addSitePanY }],
+                    paddingBottom: Math.max(insets.bottom, 20),
+                  },
+                ]}
+              >
+                {/* Grab Handle */}
+                <View
+                  style={styles.sheetHandleContainer}
+                  {...addSitePanResponder.panHandlers}
                 >
-                  <Text style={styles.dialogCancelText}>CANCEL</Text>
-                </TouchableOpacity>
+                  <View style={styles.sheetHandle} />
+                </View>
 
-                <TouchableOpacity
-                  onPress={handleAddNewSite}
-                  style={styles.dialogBtn}
+                {/* Header */}
+                <View
+                  style={styles.addSiteHeader}
+                  {...addSitePanResponder.panHandlers}
                 >
-                  <Text style={styles.dialogAddText}>ADD</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
+                  <View style={styles.addSiteHeaderTitleRow}>
+                    <View style={styles.addSiteIconBubble}>
+                      <Ionicons
+                        name="bookmark"
+                        size={18}
+                        color={Colors.primary}
+                      />
+                    </View>
+                    <Text style={styles.addSiteSheetTitle}>Add Quick Link</Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => closeAddSiteSheet()}
+                    style={styles.sheetCloseBtn}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  >
+                    <Ionicons
+                      name="close-circle"
+                      size={22}
+                      color="rgba(255, 255, 255, 0.4)"
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Form Inputs */}
+                <View style={styles.addSiteForm}>
+                  {/* Title Input */}
+                  <View style={styles.inputWrapper}>
+                    <Ionicons
+                      name="text-outline"
+                      size={18}
+                      color="#94A3B8"
+                      style={styles.inputIcon}
+                    />
+                    <TextInput
+                      style={styles.sheetTextInput}
+                      placeholder="Title (e.g. YouTube, TikTok)"
+                      placeholderTextColor="#64748B"
+                      value={newSiteTitle}
+                      onChangeText={setNewSiteTitle}
+                    />
+                  </View>
+
+                  {/* Web Address Input with Paste Button */}
+                  <View style={styles.inputWrapper}>
+                    <Ionicons
+                      name="globe-outline"
+                      size={18}
+                      color="#94A3B8"
+                      style={styles.inputIcon}
+                    />
+                    <TextInput
+                      style={[styles.sheetTextInput, { paddingRight: 70 }]}
+                      placeholder="Web address (e.g. youtube.com)"
+                      placeholderTextColor="#64748B"
+                      value={newSiteUrl}
+                      onChangeText={setNewSiteUrl}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                    />
+                    <TouchableOpacity
+                      onPress={handlePasteToUrl}
+                      style={styles.pasteBtn}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons
+                        name="clipboard-outline"
+                        size={14}
+                        color={Colors.primary}
+                      />
+                      <Text style={styles.pasteBtnText}>Paste</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* Action Buttons */}
+                <View style={styles.sheetActionsRow}>
+                  <TouchableOpacity
+                    onPress={() => closeAddSiteSheet()}
+                    style={styles.sheetCancelBtn}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.sheetCancelBtnText}>Cancel</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={handleAddNewSite}
+                    style={styles.sheetSubmitBtn}
+                    activeOpacity={0.88}
+                  >
+                    <Text style={styles.sheetSubmitBtnText}>Add Shortcut</Text>
+                  </TouchableOpacity>
+                </View>
+              </Animated.View>
+            </KeyboardAvoidingView>
           </View>
         </Modal>
       </View>
@@ -1101,7 +1307,10 @@ export default function DownloaderScreen() {
         <FormatPickerModal
           visible={formatModalVisible}
           media={mediaData}
-          onClose={() => setFormatModalVisible(false)}
+          onClose={() => {
+            setFormatModalVisible(false);
+            lastProcessedUrl.current = "";
+          }}
           onSelectFormat={startDownload}
           isDownloading={isDownloading}
         />
@@ -1240,7 +1449,10 @@ export default function DownloaderScreen() {
               <Text style={styles.progressFooterText}>
                 Saving to DCIM / SnapDrop Gallery...
               </Text>
-              <TouchableOpacity onPress={handleCancelDownload} activeOpacity={0.7}>
+              <TouchableOpacity
+                onPress={handleCancelDownload}
+                activeOpacity={0.7}
+              >
                 <Text style={styles.cancelDownloadText}>Cancel</Text>
               </TouchableOpacity>
             </View>
@@ -1402,9 +1614,9 @@ export default function DownloaderScreen() {
                           {isDownloadingAll
                             ? `Saving ${downloadAllProgress.current}/${downloadAllProgress.total}`
                             : isCarouselSelectMode &&
-                              selectedCarouselIndices.size > 0
-                            ? `Save (${selectedCarouselIndices.size})`
-                            : "Download All"}
+                                selectedCarouselIndices.size > 0
+                              ? `Save (${selectedCarouselIndices.size})`
+                              : "Download All"}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -1495,7 +1707,10 @@ export default function DownloaderScreen() {
       <FormatPickerModal
         visible={formatModalVisible}
         media={mediaData}
-        onClose={() => setFormatModalVisible(false)}
+        onClose={() => {
+          setFormatModalVisible(false);
+          lastProcessedUrl.current = "";
+        }}
         onSelectFormat={startDownload}
         isDownloading={isDownloading}
       />
@@ -1773,56 +1988,157 @@ const styles = StyleSheet.create({
   },
 
   // ------------------------------------
-  // Add Site Dialog (4.jpeg)
+  // Add Site Bottom Sheet (Industry Standard)
   // ------------------------------------
-  modalOverlay: {
+  addSiteModalRoot: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.75)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
+    justifyContent: "flex-end",
   },
-  addSiteDialog: {
+  addSiteBackdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(0, 0, 0, 0.72)",
+  },
+  backdropDismiss: {
+    flex: 1,
+  },
+  keyboardAvoid: {
     width: "100%",
-    backgroundColor: "#1E232E",
-    borderRadius: 16,
-    padding: 20,
+  },
+  addSiteSheet: {
+    backgroundColor: "#161922",
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingHorizontal: 20,
+    paddingTop: 8,
     borderWidth: 1,
-    borderColor: "#2A3348",
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderBottomWidth: 0,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.65,
+    shadowRadius: 18,
+    elevation: 25,
   },
-  addSiteDialogTitle: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "700",
-    marginBottom: 16,
+  sheetHandleContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingTop: 8,
+    paddingBottom: 12,
+    width: "100%",
   },
-  dialogInput: {
+  sheetHandle: {
+    width: 40,
+    height: 4.5,
+    borderRadius: 2.5,
+    backgroundColor: "rgba(255, 255, 255, 0.28)",
+  },
+  addSiteHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "#334155",
+    borderBottomColor: "rgba(255, 255, 255, 0.06)",
+  },
+  addSiteHeaderTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  addSiteIconBubble: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: "rgba(255, 204, 0, 0.15)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addSiteSheetTitle: {
+    color: "#FFFFFF",
+    fontSize: 17,
+    fontWeight: "700",
+  },
+  sheetCloseBtn: {
+    padding: 2,
+  },
+  addSiteForm: {
+    paddingTop: 16,
+    gap: 14,
+  },
+  inputWrapper: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#1F2432",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#2D374D",
+    paddingHorizontal: 12,
+    height: 50,
+    position: "relative",
+  },
+  inputIcon: {
+    marginRight: 10,
+  },
+  sheetTextInput: {
+    flex: 1,
     color: "#FFFFFF",
     fontSize: 14,
-    paddingVertical: 8,
-    marginBottom: 16,
+    height: "100%",
   },
-  dialogActionsRow: {
+  pasteBtn: {
+    position: "absolute",
+    right: 10,
     flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: 20,
-    marginTop: 10,
+    alignItems: "center",
+    backgroundColor: "rgba(255, 204, 0, 0.15)",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    gap: 4,
   },
-  dialogBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-  },
-  dialogCancelText: {
-    color: "#94A3B8",
+  pasteBtnText: {
+    color: "#FFCC00",
+    fontSize: 12,
     fontWeight: "700",
-    fontSize: 13,
   },
-  dialogAddText: {
-    color: "#FFC000",
+  sheetActionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 20,
+    marginBottom: 8,
+  },
+  sheetCancelBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#202534",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sheetCancelBtnText: {
+    color: "#94A3B8",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  sheetSubmitBtn: {
+    flex: 1.5,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#FFCC00",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#FFCC00",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  sheetSubmitBtnText: {
+    color: "#000000",
+    fontSize: 14,
     fontWeight: "800",
-    fontSize: 13,
+    letterSpacing: 0.2,
   },
 
   // ------------------------------------

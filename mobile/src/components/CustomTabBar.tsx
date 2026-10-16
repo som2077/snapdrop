@@ -108,7 +108,7 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
               >
                 <Ionicons
                   name={isFocused ? config.activeIcon : config.inactiveIcon}
-                  size={21}
+                  size={23}
                   color={
                     isFocused ? Colors.tabActiveIcon : Colors.tabInactiveIcon
                   }
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     borderRadius: 50,
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 4,
     textAlign: "center",
     letterSpacing: 0.2,

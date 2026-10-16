@@ -94,7 +94,8 @@ async def stream_media(
     audio_url: str = Query(None, description="Direct audio stream URL for muxing"),
     url: str = Query(None, description="Single direct media URL"),
     filename: str = Query("download.mp4", description="Output filename"),
-    type: str = Query("video", description="Media type (video, audio, or image)")
+    type: str = Query("video", description="Media type (video, audio, or image)"),
+    bitrate: str = Query("192k", description="Audio bitrate for MP3 transcoding")
 ):
     """
     Streams media content to client.
@@ -147,7 +148,7 @@ async def stream_media(
             target_audio = url or audio_url
             if not is_safe_url(target_audio):
                 raise HTTPException(status_code=400, detail="Invalid or restricted audio URL.")
-            generator = transcode_audio_to_mp3(target_audio)
+            generator = transcode_audio_to_mp3(target_audio, bitrate=bitrate)
             return StreamingResponse(generator, media_type="audio/mpeg", headers=headers)
 
         elif url:

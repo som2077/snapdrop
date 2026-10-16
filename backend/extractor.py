@@ -475,22 +475,92 @@ def extract_media_info(url: str) -> Dict[str, Any]:
                 best_audio = f
                 break
 
-    # Audio option (MP3)
+    # Audio options (SnapTube style)
     if best_audio and best_audio.get('url'):
         audio_url = best_audio.get('url')
-        audio_size = estimate_filesize(best_audio, duration, is_audio=True)
-        formats.append({
-            "format_id": str(best_audio.get('format_id', 'audio')),
-            "label": "Audio Only (MP3)",
-            "quality": "Audio",
-            "ext": "mp3",
-            "filesize": audio_size,
-            "type": "audio",
-            "url": audio_url,
-            "direct": True,
-            "requires_proxy": True,  # Route through backend for ffmpeg mp3 transcoding
-            "headers": get_download_headers(audio_url),
-        })
+        is_yt = 'googlevideo.com' in (audio_url or '').lower() or 'youtube' in platform
+
+        def get_audio_size(kbps: int) -> str:
+            if duration and duration > 0:
+                calc_b = int((kbps * 1024 / 8) * duration)
+                return format_filesize(calc_b)
+            fallbacks = {70: "184.1 KB", 128: "321.8 KB", 160: "365.7 KB", 320: "731.4 KB"}
+            return fallbacks.get(kbps, "500 KB")
+
+        audio_defs = [
+            {
+                "format_id": "audio_fast",
+                "label": "Fast",
+                "quality": "M4A (128K)",
+                "ext": "m4a",
+                "filesize": get_audio_size(128),
+                "type": "audio",
+                "description": "M4A (128K), best for mobile play",
+                "url": audio_url,
+                "direct": True,
+                "requires_proxy": is_yt,
+                "headers": get_download_headers(audio_url),
+            },
+            {
+                "format_id": "audio_mp3_70k",
+                "label": "Classic MP3 (70K)",
+                "badge": "Low",
+                "quality": "70K",
+                "ext": "mp3",
+                "filesize": get_audio_size(70),
+                "type": "audio",
+                "bitrate": "70k",
+                "description": "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+                "url": audio_url,
+                "direct": True,
+                "requires_proxy": True,
+                "headers": get_download_headers(audio_url),
+            },
+            {
+                "format_id": "audio_mp3_128k",
+                "label": "Classic MP3 (128K)",
+                "quality": "128K",
+                "ext": "mp3",
+                "filesize": get_audio_size(128),
+                "type": "audio",
+                "bitrate": "128k",
+                "description": "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+                "url": audio_url,
+                "direct": True,
+                "requires_proxy": True,
+                "headers": get_download_headers(audio_url),
+            },
+            {
+                "format_id": "audio_mp3_160k",
+                "label": "Classic MP3",
+                "quality": "160K",
+                "ext": "mp3",
+                "filesize": get_audio_size(160),
+                "type": "audio",
+                "bitrate": "160k",
+                "description": "MP3 (160K), support Bluetooth speaker, mobile phone, car, watch etc.",
+                "url": audio_url,
+                "direct": True,
+                "requires_proxy": True,
+                "headers": get_download_headers(audio_url),
+            },
+            {
+                "format_id": "audio_mp3_320k",
+                "label": "Classic MP3 (320K)",
+                "badge": "Slow",
+                "quality": "320K",
+                "ext": "mp3",
+                "filesize": get_audio_size(320),
+                "type": "audio",
+                "bitrate": "320k",
+                "description": "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+                "url": audio_url,
+                "direct": True,
+                "requires_proxy": True,
+                "headers": get_download_headers(audio_url),
+            },
+        ]
+        formats.extend(audio_defs)
 
     # Collect video formats (must have url and must have video content)
     video_formats = []
@@ -525,10 +595,41 @@ def extract_media_info(url: str) -> Dict[str, Any]:
         v_url = f.get('url')
         is_yt = 'googlevideo.com' in (v_url or '').lower() or 'youtube' in platform
 
+        badge = None
+        desc = "Standard video quality"
+        clean_label = label
+        if eff_res <= 144:
+            clean_label = "Fast (144p)"
+            badge = "Low"
+            desc = "Poor video quality"
+        elif eff_res <= 240:
+            clean_label = "Fast (240p)"
+            desc = "Low quality for quick play"
+        elif eff_res <= 360:
+            clean_label = "Fast (360p)"
+            desc = "Normal quality for quick play"
+        elif eff_res <= 480:
+            clean_label = "Fast (480p)"
+            desc = "Normal quality for quick play"
+        elif eff_res <= 720:
+            clean_label = "High quality (720p)"
+            desc = "Clear view and quick play"
+        elif eff_res <= 1080:
+            clean_label = "High quality (1080p)"
+            desc = "High details for full screen play"
+        elif eff_res <= 1440:
+            clean_label = "High quality (1440p)"
+            desc = "2K QHD video"
+        else:
+            clean_label = "High quality (4K)"
+            desc = "4K Ultra HD video"
+
         if has_audio:
             formats.append({
                 "format_id": str(f.get('format_id', 'video')),
-                "label": label,
+                "label": clean_label,
+                "badge": badge,
+                "description": desc,
                 "quality": quality_str,
                 "ext": "mp4",
                 "filesize": size_str,
@@ -542,7 +643,9 @@ def extract_media_info(url: str) -> Dict[str, Any]:
             a_url = best_audio.get('url')
             formats.append({
                 "format_id": f"{f.get('format_id')}+{best_audio.get('format_id')}",
-                "label": label,
+                "label": clean_label,
+                "badge": badge,
+                "description": desc,
                 "quality": quality_str,
                 "ext": "mp4",
                 "filesize": size_str,
@@ -556,7 +659,9 @@ def extract_media_info(url: str) -> Dict[str, Any]:
         else:
             formats.append({
                 "format_id": str(f.get('format_id', 'video')),
-                "label": label,
+                "label": clean_label,
+                "badge": badge,
+                "description": desc,
                 "quality": quality_str,
                 "ext": "mp4",
                 "filesize": size_str,

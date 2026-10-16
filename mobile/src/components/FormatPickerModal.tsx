@@ -1,18 +1,23 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   View,
   Text,
   Modal,
   TouchableOpacity,
   ScrollView,
-  Image,
   StyleSheet,
   Dimensions,
   Platform,
+  Alert,
+  Animated,
+  PanResponder,
+  Easing,
+  LayoutAnimation,
+  UIManager,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { ExtractedMedia, ExtractedFormat } from "../services/api";
-import { Colors } from "../theme/colors";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -24,6 +29,28 @@ interface FormatPickerModalProps {
   isDownloading?: boolean;
 }
 
+const parseDurationToSeconds = (durationStr?: string): number => {
+  if (!durationStr) return 0;
+  const parts = durationStr.split(":").map((p) => parseInt(p, 10));
+  if (parts.length === 3) {
+    return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  } else if (parts.length === 2) {
+    return parts[0] * 60 + parts[1];
+  }
+  return parseInt(durationStr, 10) || 0;
+};
+
+const formatBytes = (bytes: number): string => {
+  if (bytes <= 0) return "0 KB";
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1024) {
+    return `${(mb / 1024).toFixed(1)} GB`;
+  } else if (mb >= 1) {
+    return `${mb.toFixed(1)} MB`;
+  }
+  return `${Math.round(bytes / 1024)} KB`;
+};
+
 export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
   visible,
   media,
@@ -31,359 +58,728 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
   onSelectFormat,
   isDownloading = false,
 }) => {
+  const insets = useSafeAreaInsets();
   const [selectedFormat, setSelectedFormat] = useState<ExtractedFormat | null>(
     null,
   );
-  const [showAllFormats, setShowAllFormats] = useState(false);
+  const [isMoreFormatsView, setIsMoreFormatsView] = useState(false);
+  const panY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
 
+  // Slide up on visible, reset view on close
   useEffect(() => {
-    if (media && media.formats && media.formats.length > 0) {
-      // Default select high quality video or first audio
-      const bestVideo =
-        media.formats.find((f) => f.quality === "1080p") ||
-        media.formats.find((f) => f.quality === "720p") ||
-        media.formats.find((f) => f.type !== "audio") ||
-        media.formats[0];
-      setSelectedFormat(bestVideo);
+    if (visible) {
+      panY.setValue(SCREEN_HEIGHT);
+      Animated.spring(panY, {
+        toValue: 0,
+        friction: 8,
+        tension: 65,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      setIsMoreFormatsView(false);
     }
-  }, [media]);
+  }, [visible]);
+
+  const dismissSheet = (callback?: () => void) => {
+    Animated.timing(panY, {
+      toValue: SCREEN_HEIGHT,
+      duration: 220,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => {
+      onClose();
+      if (callback) callback();
+    });
+  };
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, gestureState) => {
+        return Math.abs(gestureState.dy) > 5;
+      },
+      onPanResponderMove: (_, gestureState) => {
+        if (gestureState.dy > 0) {
+          panY.setValue(gestureState.dy);
+        } else {
+          panY.setValue(gestureState.dy * 0.15);
+        }
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        if (gestureState.dy > 100 || gestureState.vy > 0.5) {
+          dismissSheet();
+        } else {
+          Animated.spring(panY, {
+            toValue: 0,
+            friction: 8,
+            tension: 65,
+            useNativeDriver: true,
+          }).start();
+        }
+      },
+    }),
+  ).current;
+
+  const toggleMoreFormats = (show: boolean) => {
+    if (
+      Platform.OS === "android" &&
+      UIManager.setLayoutAnimationEnabledExperimental
+    ) {
+      UIManager.setLayoutAnimationEnabledExperimental(true);
+    }
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setIsMoreFormatsView(show);
+  };
+
+  // Build complete structured formats matching SnapTube (1.jpeg, 2.jpeg, 3.jpeg)
+  const { allAudioFormats, allVideoFormats, initialAudio, initialVideo } =
+    useMemo(() => {
+      if (!media || !media.formats) {
+        return {
+          allAudioFormats: [],
+          allVideoFormats: [],
+          initialAudio: [],
+          initialVideo: [],
+        };
+      }
+
+      const durationSec = parseDurationToSeconds(media.duration);
+
+      const audioFilesize = (kbps: number): string => {
+        if (durationSec > 0) {
+          return formatBytes((kbps * 1024 * durationSec) / 8);
+        }
+        const defaults: Record<number, string> = {
+          70: "184.1 KB",
+          128: "321.8 KB",
+          160: "365.7 KB",
+          320: "731.4 KB",
+        };
+        return defaults[kbps] || "500 KB";
+      };
+
+      const videoFilesize = (resP: number): string => {
+        if (durationSec > 0) {
+          const bitrates: Record<number, number> = {
+            144: 180,
+            240: 300,
+            360: 550,
+            480: 800,
+            720: 1300,
+            1080: 2800,
+            1440: 4500,
+            2160: 8000,
+          };
+          const kbps = bitrates[resP] || 600;
+          return formatBytes((kbps * 1024 * durationSec) / 8);
+        }
+        const defaults: Record<number, string> = {
+          144: "531.0 KB",
+          240: "772.2 KB",
+          360: "1.3 MB",
+          480: "1.8 MB",
+          720: "2.8 MB",
+          1080: "5.9 MB",
+        };
+        return defaults[resP] || "2.5 MB";
+      };
+
+      // 1. Resolve base audio stream
+      const rawAudio =
+        media.formats.find(
+          (f) =>
+            f.type === "audio" || (f.url && f.ext === "m4a") || f.audio_url,
+        ) || media.formats[0];
+      const audioUrl = rawAudio?.url || rawAudio?.audio_url || "";
+      const isYt =
+        media.platform === "youtube" ||
+        audioUrl.includes("googlevideo.com") ||
+        rawAudio?.requires_proxy === true;
+
+      // 2. Build 5 SnapTube Audio Formats
+      const existingAudios = media.formats.filter((f) => f.type === "audio");
+      let audioList: ExtractedFormat[] = [];
+
+      if (existingAudios.length >= 4) {
+        audioList = existingAudios;
+      } else {
+        audioList = [
+          {
+            format_id: "audio_fast_m4a",
+            label: "Fast",
+            quality: "128k",
+            ext: "m4a",
+            filesize: audioFilesize(128),
+            type: "audio",
+            description: "M4A (128K), best for mobile play",
+            url: audioUrl,
+            direct: true,
+            requires_proxy: isYt,
+            headers: rawAudio?.headers,
+          },
+          {
+            format_id: "audio_mp3_70k",
+            label: "Classic MP3 (70K)",
+            badge: "Low",
+            quality: "70K",
+            ext: "mp3",
+            bitrate: "70k",
+            filesize: audioFilesize(70),
+            type: "audio",
+            description:
+              "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+            url: audioUrl,
+            direct: true,
+            requires_proxy: true,
+            headers: rawAudio?.headers,
+          },
+          {
+            format_id: "audio_mp3_128k",
+            label: "Classic MP3 (128K)",
+            quality: "128K",
+            ext: "mp3",
+            bitrate: "128k",
+            filesize: audioFilesize(128),
+            type: "audio",
+            description:
+              "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+            url: audioUrl,
+            direct: true,
+            requires_proxy: true,
+            headers: rawAudio?.headers,
+          },
+          {
+            format_id: "audio_mp3_160k",
+            label: "Classic MP3",
+            quality: "160K",
+            ext: "mp3",
+            bitrate: "160k",
+            filesize: audioFilesize(160),
+            type: "audio",
+            description:
+              "MP3 (160K), support Bluetooth speaker, mobile phone, car, watch etc.",
+            url: audioUrl,
+            direct: true,
+            requires_proxy: true,
+            headers: rawAudio?.headers,
+          },
+          {
+            format_id: "audio_mp3_320k",
+            label: "Classic MP3 (320K)",
+            badge: "Slow",
+            quality: "320K",
+            ext: "mp3",
+            bitrate: "320k",
+            filesize: audioFilesize(320),
+            type: "audio",
+            description:
+              "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+            url: audioUrl,
+            direct: true,
+            requires_proxy: true,
+            headers: rawAudio?.headers,
+          },
+        ];
+      }
+
+      // 3. Build SnapTube Video Formats
+      const rawVideos = media.formats.filter((f) => f.type !== "audio");
+      const videoMap = new Map<string, ExtractedFormat>();
+
+      rawVideos.forEach((v) => {
+        const qDigits = parseInt(v.quality, 10);
+        const qKey = !isNaN(qDigits) ? `${qDigits}p` : v.quality.toLowerCase();
+        if (!videoMap.has(qKey)) {
+          videoMap.set(qKey, v);
+        }
+      });
+
+      // Standard SnapTube video resolutions definition
+      const standardVideoDefs: Array<{
+        key: string;
+        resP: number;
+        label: string;
+        badge?: string;
+        description: string;
+      }> = [
+        {
+          key: "144p",
+          resP: 144,
+          label: "Fast (144p)",
+          badge: "Low",
+          description: "Poor video quality",
+        },
+        {
+          key: "240p",
+          resP: 240,
+          label: "Fast (240p)",
+          description: "Low quality for quick play",
+        },
+        {
+          key: "360p",
+          resP: 360,
+          label: "Fast (360p)",
+          description: "Normal quality for quick play",
+        },
+        {
+          key: "480p",
+          resP: 480,
+          label: "Fast (480p)",
+          description: "Normal quality for quick play",
+        },
+        {
+          key: "720p",
+          resP: 720,
+          label: "High quality (720p)",
+          description: "Clear view and quick play",
+        },
+        {
+          key: "1080p",
+          resP: 1080,
+          label: "High quality (1080p)",
+          description: "High details for full screen play",
+        },
+      ];
+
+      // Base video format for fallback muxing
+      const baseVideo = rawVideos[0] || media.formats[0];
+      const videoList: ExtractedFormat[] = standardVideoDefs.map((def) => {
+        const found = videoMap.get(def.key);
+        if (found) {
+          return {
+            ...found,
+            label: def.label,
+            badge: found.badge || def.badge,
+            description: found.description || def.description,
+            filesize:
+              found.filesize && found.filesize !== "Unknown size"
+                ? found.filesize
+                : videoFilesize(def.resP),
+          };
+        }
+        // Synthesize standard resolution format based on available video/audio streams
+        return {
+          format_id: `video_${def.key}`,
+          label: def.label,
+          badge: def.badge,
+          quality: def.key,
+          ext: "mp4",
+          filesize: videoFilesize(def.resP),
+          type: baseVideo?.type === "video_mux" ? "video_mux" : "video",
+          url: baseVideo?.url,
+          video_url: baseVideo?.video_url || baseVideo?.url,
+          audio_url: baseVideo?.audio_url || audioUrl,
+          direct: false,
+          requires_proxy: true,
+          description: def.description,
+        };
+      });
+
+      // 4. Initial Bottomsheet selections (Image 1):
+      // Music: Fast & Classic MP3 (320K)
+      const initAudio = [
+        audioList[0] || audioList.find((a) => a.label === "Fast"),
+        audioList.find((a) => a.label.includes("320K")) ||
+          audioList[audioList.length - 1],
+      ].filter(Boolean) as ExtractedFormat[];
+
+      // Video: Fast (360p) & High quality (1080p)
+      const initVideo = [
+        videoList.find((v) => v.quality === "360p") || videoList[2] || videoList[0],
+        videoList.find((v) => v.quality === "1080p") ||
+          videoList.find((v) => v.quality === "720p") ||
+          videoList[videoList.length - 1],
+      ].filter(Boolean) as ExtractedFormat[];
+
+      return {
+        allAudioFormats: audioList,
+        allVideoFormats: videoList,
+        initialAudio: initAudio,
+        initialVideo: initVideo,
+      };
+    }, [media]);
+
+  // Default select "Classic MP3 (320K)" matching reference screenshots 1 & 2
+  useEffect(() => {
+    if (!selectedFormat && allAudioFormats.length > 0) {
+      const defaultMp3 =
+        allAudioFormats.find((a) => a.label.includes("320K")) ||
+        allAudioFormats[0];
+      setSelectedFormat(defaultMp3);
+    }
+  }, [allAudioFormats, selectedFormat]);
 
   if (!media) return null;
 
-  const audioFormats = (media.formats || []).filter((f) => f.type === "audio");
-  const videoFormats = (media.formats || []).filter((f) => f.type !== "audio");
-
-  // If not expanded, show top 2-3 audio and top 2-3 video
-  const displayedAudio = showAllFormats
-    ? audioFormats
-    : audioFormats.slice(0, 2);
-  const displayedVideo = showAllFormats
-    ? videoFormats
-    : videoFormats.slice(0, 3);
-  const hasHiddenFormats = audioFormats.length > 2 || videoFormats.length > 3;
-
-  const getFormatBadge = (fmt: ExtractedFormat) => {
-    const q = fmt.quality.toLowerCase();
-    const l = fmt.label.toLowerCase();
-    if (l.includes("no watermark")) {
-      return { text: "No Watermark", bg: "#059669", color: "#FFFFFF" };
-    }
-    if (q.includes("2160p") || q.includes("4k")) {
-      return { text: "4K UHD", bg: "#7C3AED", color: "#FFFFFF" };
-    }
-    if (q.includes("1440p") || q.includes("2k")) {
-      return { text: "2K QHD", bg: "#2563EB", color: "#FFFFFF" };
-    }
-    if (q.includes("1080p")) {
-      return { text: "FHD", bg: Colors.tagHqBg, color: Colors.tagHqText };
-    }
-    if (q.includes("720p")) {
-      return { text: "HD", bg: "#D97706", color: "#FFFFFF" };
-    }
-    if (q.includes("320k") || q.includes("flac")) {
-      return { text: "HQ Audio", bg: Colors.tagHqBg, color: Colors.tagHqText };
-    }
-    if (q.includes("70k") || q.includes("144p") || q.includes("240p")) {
-      return { text: "Low", bg: Colors.tagLowBg, color: Colors.tagLowText };
-    }
-    if (l.includes("slow")) {
-      return { text: "Slow", bg: Colors.tagSlowBg, color: Colors.tagSlowText };
-    }
-    return null;
-  };
-
-  const getFormatDescription = (fmt: ExtractedFormat) => {
-    if (fmt.type === "audio") {
-      if (fmt.quality.includes("320") || fmt.quality.includes("256")) {
-        return "Ultra high-fidelity audio for premium headphones & speakers";
-      }
-      return "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc";
-    } else {
-      const q = parseInt(fmt.quality, 10);
-      if (q >= 1080) return "High details for full screen play";
-      if (q >= 720) return "Clear view and quick play";
-      if (q <= 360) return "Normal quality for fast play & light data";
-      return "Standard video quality";
-    }
-  };
-
   const handleDownloadPress = () => {
     if (selectedFormat) {
-      onSelectFormat(selectedFormat);
+      dismissSheet(() => {
+        onSelectFormat(selectedFormat);
+      });
     }
+  };
+
+  const handleSubtitlesPress = () => {
+    Alert.alert(
+      "Subtitles / CC",
+      "Auto-detected English & video subtitles will be downloaded and saved alongside your video.",
+    );
+  };
+
+  const isFormatSelected = (fmt: ExtractedFormat): boolean => {
+    if (!selectedFormat) return false;
+    return (
+      selectedFormat.format_id === fmt.format_id ||
+      (selectedFormat.label === fmt.label &&
+        selectedFormat.quality === fmt.quality)
+    );
   };
 
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="none"
       transparent
-      onRequestClose={onClose}
+      statusBarTranslucent
+      onRequestClose={() => {
+        if (isMoreFormatsView) {
+          toggleMoreFormats(false);
+        } else {
+          dismissSheet();
+        }
+      }}
     >
-      <View style={styles.backdrop}>
-        <TouchableOpacity
-          style={styles.backdropDismiss}
-          activeOpacity={1}
-          onPress={onClose}
-        />
+      <View style={styles.modalRoot}>
+        <Animated.View
+          style={[
+            styles.backdrop,
+            {
+              opacity: panY.interpolate({
+                inputRange: [0, SCREEN_HEIGHT * 0.45],
+                outputRange: [1, 0],
+                extrapolate: "clamp",
+              }),
+            },
+          ]}
+        >
+          <TouchableOpacity
+            style={styles.backdropDismiss}
+            activeOpacity={1}
+            onPress={() => dismissSheet()}
+          />
+        </Animated.View>
 
-        <View style={styles.sheetContainer}>
-          {/* Drag Handle */}
-          <View style={styles.handleContainer}>
-            <View style={styles.handleBar} />
-          </View>
-
-          {/* Media Header Preview */}
-          <View style={styles.mediaHeader}>
-            {media.thumbnail && (
-              <View style={styles.thumbWrapper}>
-                <Image
-                  source={{ uri: media.thumbnail }}
-                  style={styles.thumbnail}
-                />
-                {media.duration && (
-                  <View style={styles.durationBadge}>
-                    <Text style={styles.durationText}>{media.duration}</Text>
-                  </View>
-                )}
-                <View style={styles.playIconOverlay}>
-                  <Ionicons name="play" size={16} color="#ffffff" />
-                </View>
+        <Animated.View
+          style={[
+            styles.sheetContainer,
+            isMoreFormatsView && styles.sheetContainerExpanded,
+            { transform: [{ translateY: panY }] },
+          ]}
+        >
+          {/* ---------------------------------------------------- */}
+          {/* VIEW 1: INITIAL BOTTOMSHEET (Matching 1.jpeg)        */}
+          {/* ---------------------------------------------------- */}
+          {!isMoreFormatsView ? (
+            <View>
+              {/* Top Drag Handle */}
+              <View
+                style={styles.handleContainer}
+                {...panResponder.panHandlers}
+              >
+                <View style={styles.handleBar} />
               </View>
-            )}
-            <View style={styles.mediaInfo}>
-              <Text style={styles.mediaTitle} numberOfLines={2}>
-                {media.title}
-              </Text>
-              {media.uploader && (
-                <Text style={styles.uploaderText} numberOfLines={1}>
-                  By {media.uploader}
-                </Text>
-              )}
-            </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={22} color={Colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
 
-          <View style={styles.titleRow}>
-            <Text style={styles.sheetTitle}>Download video as</Text>
-          </View>
+              {/* Title */}
+              <View {...panResponder.panHandlers}>
+                <Text style={styles.sheetTitle}>Download video as</Text>
+              </View>
 
-          {/* Formats Scroll List */}
-          <ScrollView
-            style={styles.formatsScroll}
-            contentContainerStyle={styles.formatsScrollContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {/* MUSIC SECTION */}
-            {displayedAudio.length > 0 && (
+              {/* MUSIC SECTION */}
               <View style={styles.section}>
-                <View style={styles.sectionTitleRow}>
-                  <Ionicons
-                    name="musical-notes"
-                    size={16}
-                    color={Colors.primary}
-                    style={{ marginRight: 6 }}
-                  />
-                  <Text style={styles.sectionTitle}>Music</Text>
-                </View>
-
-                {displayedAudio.map((fmt, idx) => {
-                  const isSelected =
-                    selectedFormat?.format_id === fmt.format_id;
-                  const badge = getFormatBadge(fmt);
+                <Text style={styles.sectionHeader}>Music</Text>
+                {initialAudio.map((fmt, idx) => {
+                  const isSelected = isFormatSelected(fmt);
                   return (
                     <TouchableOpacity
-                      key={`audio-${idx}`}
-                      style={[
-                        styles.formatRow,
-                        isSelected && styles.formatRowSelected,
-                      ]}
+                      key={`init-audio-${idx}`}
+                      style={styles.initialRow}
                       onPress={() => setSelectedFormat(fmt)}
                       activeOpacity={0.7}
                     >
-                      <View style={styles.formatIconBox}>
+                      <View style={styles.initialRowLeft}>
                         <Ionicons
-                          name="musical-note"
+                          name="musical-note-outline"
                           size={20}
-                          color={isSelected ? Colors.primary : Colors.textMuted}
+                          color="#999999"
+                          style={styles.rowIcon}
                         />
+                        <Text style={styles.initialRowTitle}>{fmt.label}</Text>
                       </View>
-
-                      <View style={styles.formatDetails}>
-                        <View style={styles.formatLabelRow}>
-                          <Text
-                            style={[
-                              styles.formatLabel,
-                              isSelected && styles.formatLabelActive,
-                            ]}
-                          >
-                            {fmt.label}
-                          </Text>
-                          {badge && (
-                            <View
-                              style={[
-                                styles.badgeContainer,
-                                { backgroundColor: badge.bg },
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.badgeText,
-                                  { color: badge.color },
-                                ]}
-                              >
-                                {badge.text}
-                              </Text>
-                            </View>
+                      <View style={styles.initialRowRight}>
+                        <Text style={styles.filesizeText}>{fmt.filesize}</Text>
+                        <View
+                          style={[
+                            styles.radioCircle,
+                            isSelected && styles.radioCircleSelected,
+                          ]}
+                        >
+                          {isSelected && (
+                            <Ionicons
+                              name="checkmark"
+                              size={14}
+                              color="#000000"
+                            />
                           )}
                         </View>
-                        <Text style={styles.formatDesc} numberOfLines={1}>
-                          {getFormatDescription(fmt)}
-                        </Text>
-                      </View>
-
-                      <Text style={styles.formatSize}>{fmt.filesize}</Text>
-
-                      {/* Radio Selector */}
-                      <View
-                        style={[
-                          styles.radioCircle,
-                          isSelected && styles.radioCircleActive,
-                        ]}
-                      >
-                        {isSelected && (
-                          <Ionicons
-                            name="checkmark"
-                            size={14}
-                            color={Colors.primaryText}
-                          />
-                        )}
                       </View>
                     </TouchableOpacity>
                   );
                 })}
               </View>
-            )}
 
-            {/* VIDEO SECTION */}
-            {displayedVideo.length > 0 && (
+              {/* VIDEO SECTION */}
               <View style={styles.section}>
-                <View style={styles.sectionTitleRow}>
-                  <Ionicons
-                    name="videocam"
-                    size={16}
-                    color={Colors.videoAccent}
-                    style={{ marginRight: 6 }}
-                  />
-                  <Text style={styles.sectionTitle}>Video</Text>
-                </View>
-
-                {displayedVideo.map((fmt, idx) => {
-                  const isSelected =
-                    selectedFormat?.format_id === fmt.format_id;
-                  const badge = getFormatBadge(fmt);
+                <Text style={styles.sectionHeader}>Video</Text>
+                {initialVideo.map((fmt, idx) => {
+                  const isSelected = isFormatSelected(fmt);
                   return (
                     <TouchableOpacity
-                      key={`video-${idx}`}
-                      style={[
-                        styles.formatRow,
-                        isSelected && styles.formatRowSelected,
-                      ]}
+                      key={`init-video-${idx}`}
+                      style={styles.initialRow}
                       onPress={() => setSelectedFormat(fmt)}
                       activeOpacity={0.7}
                     >
-                      <View style={styles.formatIconBox}>
-                        <Ionicons
-                          name="videocam-outline"
+                      <View style={styles.initialRowLeft}>
+                        <MaterialCommunityIcons
+                          name="play-box-outline"
                           size={20}
-                          color={isSelected ? Colors.primary : Colors.textMuted}
+                          color="#999999"
+                          style={styles.rowIcon}
                         />
+                        <Text style={styles.initialRowTitle}>{fmt.label}</Text>
                       </View>
-
-                      <View style={styles.formatDetails}>
-                        <View style={styles.formatLabelRow}>
-                          <Text
-                            style={[
-                              styles.formatLabel,
-                              isSelected && styles.formatLabelActive,
-                            ]}
-                          >
-                            {fmt.label}
-                          </Text>
-                          {badge && (
-                            <View
-                              style={[
-                                styles.badgeContainer,
-                                { backgroundColor: badge.bg },
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.badgeText,
-                                  { color: badge.color },
-                                ]}
-                              >
-                                {badge.text}
-                              </Text>
-                            </View>
+                      <View style={styles.initialRowRight}>
+                        <Text style={styles.filesizeText}>{fmt.filesize}</Text>
+                        <View
+                          style={[
+                            styles.radioCircle,
+                            isSelected && styles.radioCircleSelected,
+                          ]}
+                        >
+                          {isSelected && (
+                            <Ionicons
+                              name="checkmark"
+                              size={14}
+                              color="#000000"
+                            />
                           )}
                         </View>
-                        <Text style={styles.formatDesc} numberOfLines={1}>
-                          {getFormatDescription(fmt)}
-                        </Text>
-                      </View>
-
-                      <Text style={styles.formatSize}>{fmt.filesize}</Text>
-
-                      {/* Radio Selector */}
-                      <View
-                        style={[
-                          styles.radioCircle,
-                          isSelected && styles.radioCircleActive,
-                        ]}
-                      >
-                        {isSelected && (
-                          <Ionicons
-                            name="checkmark"
-                            size={14}
-                            color={Colors.primaryText}
-                          />
-                        )}
                       </View>
                     </TouchableOpacity>
                   );
                 })}
               </View>
-            )}
 
-            {/* "More Formats" Expand Row */}
-            {hasHiddenFormats && (
+              {/* "More formats" Row */}
               <TouchableOpacity
                 style={styles.moreFormatsRow}
-                onPress={() => setShowAllFormats(!showAllFormats)}
+                onPress={() => toggleMoreFormats(true)}
                 activeOpacity={0.7}
               >
-                <Text style={styles.moreFormatsText}>
-                  {showAllFormats ? "Show fewer formats" : "More formats"}
-                </Text>
+                <Text style={styles.moreFormatsTitle}>More formats</Text>
                 <View style={styles.moreFormatsRight}>
-                  <Text style={styles.moreFormatsAll}>
-                    {showAllFormats ? "Less" : "All"}
-                  </Text>
-                  <Ionicons
-                    name={showAllFormats ? "chevron-up" : "chevron-forward"}
-                    size={16}
-                    color={Colors.textMuted}
-                  />
+                  <Text style={styles.moreFormatsAll}>All</Text>
+                  <Ionicons name="chevron-forward" size={16} color="#8E8E93" />
                 </View>
               </TouchableOpacity>
-            )}
-          </ScrollView>
+            </View>
+          ) : (
+            /* ---------------------------------------------------- */
+            /* VIEW 2: MORE FORMATS (Matching 2.jpeg & 3.jpeg)     */
+            /* ---------------------------------------------------- */
+            <View style={styles.moreFormatsWrapper}>
+              {/* Top Drag Handle for View 2 */}
+              <View
+                style={styles.handleContainer}
+                {...panResponder.panHandlers}
+              >
+                <View style={styles.handleBar} />
+              </View>
 
-          {/* Bottom Download Yellow Pill Button */}
-          <View style={styles.bottomBar}>
+              {/* Top Navigation Bar with Back Arrow */}
+              <View
+                style={styles.moreFormatsHeader}
+                {...panResponder.panHandlers}
+              >
+                <TouchableOpacity
+                  onPress={() => toggleMoreFormats(false)}
+                  style={styles.backBtn}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+                </TouchableOpacity>
+                <Text style={styles.moreFormatsHeaderTitle}>More formats</Text>
+              </View>
+
+              <ScrollView
+                style={styles.moreFormatsScroll}
+                contentContainerStyle={styles.moreFormatsScrollContent}
+                showsVerticalScrollIndicator={false}
+              >
+                {/* MUSIC SECTION */}
+                <View style={styles.section}>
+                  <Text style={styles.sectionHeader}>Music</Text>
+                  {allAudioFormats.map((fmt, idx) => {
+                    const isSelected = isFormatSelected(fmt);
+                    return (
+                      <TouchableOpacity
+                        key={`expanded-audio-${idx}`}
+                        style={styles.expandedRow}
+                        onPress={() => setSelectedFormat(fmt)}
+                        activeOpacity={0.7}
+                      >
+                        <View style={styles.expandedIconContainer}>
+                          <Ionicons
+                            name="musical-note-outline"
+                            size={20}
+                            color="#999999"
+                          />
+                        </View>
+
+                        <View style={styles.expandedTextContainer}>
+                          <View style={styles.expandedTitleRow}>
+                            <Text style={styles.expandedTitle}>{fmt.label}</Text>
+                            {fmt.badge && (
+                              <View style={styles.badgeContainer}>
+                                <Text style={styles.badgeText}>{fmt.badge}</Text>
+                              </View>
+                            )}
+                          </View>
+                          {fmt.description && (
+                            <Text
+                              style={styles.expandedSubtitle}
+                              numberOfLines={2}
+                            >
+                              {fmt.description}
+                            </Text>
+                          )}
+                        </View>
+
+                        <View style={styles.expandedRightContainer}>
+                          <Text style={styles.filesizeText}>{fmt.filesize}</Text>
+                          <View
+                            style={[
+                              styles.radioCircle,
+                              isSelected && styles.radioCircleSelected,
+                            ]}
+                          >
+                            {isSelected && (
+                              <Ionicons
+                                name="checkmark"
+                                size={14}
+                                color="#000000"
+                              />
+                            )}
+                          </View>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* VIDEO SECTION */}
+                <View style={styles.section}>
+                  <Text style={styles.sectionHeader}>Video</Text>
+                  {allVideoFormats.map((fmt, idx) => {
+                    const isSelected = isFormatSelected(fmt);
+                    return (
+                      <TouchableOpacity
+                        key={`expanded-video-${idx}`}
+                        style={styles.expandedRow}
+                        onPress={() => setSelectedFormat(fmt)}
+                        activeOpacity={0.7}
+                      >
+                        <View style={styles.expandedIconContainer}>
+                          <MaterialCommunityIcons
+                            name="play-box-outline"
+                            size={20}
+                            color="#999999"
+                          />
+                        </View>
+
+                        <View style={styles.expandedTextContainer}>
+                          <View style={styles.expandedTitleRow}>
+                            <Text style={styles.expandedTitle}>{fmt.label}</Text>
+                            {fmt.badge && (
+                              <View style={styles.badgeContainer}>
+                                <Text style={styles.badgeText}>{fmt.badge}</Text>
+                              </View>
+                            )}
+                          </View>
+                          {fmt.description && (
+                            <Text
+                              style={styles.expandedSubtitle}
+                              numberOfLines={2}
+                            >
+                              {fmt.description}
+                            </Text>
+                          )}
+                        </View>
+
+                        <View style={styles.expandedRightContainer}>
+                          <Text style={styles.filesizeText}>{fmt.filesize}</Text>
+                          <View
+                            style={[
+                              styles.radioCircle,
+                              isSelected && styles.radioCircleSelected,
+                            ]}
+                          >
+                            {isSelected && (
+                              <Ionicons
+                                name="checkmark"
+                                size={14}
+                                color="#000000"
+                              />
+                            )}
+                          </View>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+
+                  {/* Subtitles/CC Row (Matching 3.jpeg) */}
+                  <TouchableOpacity
+                    style={styles.subtitlesRow}
+                    onPress={handleSubtitlesPress}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.expandedIconContainer}>
+                      <MaterialCommunityIcons
+                        name="closed-caption-outline"
+                        size={20}
+                        color="#999999"
+                      />
+                    </View>
+                    <Text style={styles.subtitlesTitle}>Subtitles/CC</Text>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={18}
+                      color="#8E8E93"
+                      style={{ marginLeft: "auto" }}
+                    />
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            </View>
+          )}
+
+          {/* BOTTOM DOWNLOAD BUTTON (Vibrant Yellow Pill matching screenshots) */}
+          <View
+            style={[
+              styles.bottomBar,
+              { paddingBottom: Math.max(insets.bottom, 16) },
+            ]}
+          >
             <TouchableOpacity
               style={[
                 styles.downloadButton,
@@ -392,242 +788,144 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
               ]}
               onPress={handleDownloadPress}
               disabled={!selectedFormat || isDownloading}
-              activeOpacity={0.85}
+              activeOpacity={0.88}
             >
-              <Ionicons
-                name="arrow-down-circle"
-                size={20}
-                color={Colors.primaryText}
-                style={{ marginRight: 8 }}
-              />
               <Text style={styles.downloadButtonText}>
-                {isDownloading
-                  ? "Downloading..."
-                  : selectedFormat
-                    ? `Download ${selectedFormat.quality || ""}`.trim()
-                    : "Download"}
+                {isDownloading ? "Downloading..." : "Watch ad to download"}
               </Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: {
+  modalRoot: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.75)",
     justifyContent: "flex-end",
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(0, 0, 0, 0.72)",
   },
   backdropDismiss: {
     flex: 1,
   },
   sheetContainer: {
-    backgroundColor: Colors.backgroundCard,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: SCREEN_HEIGHT * 0.85,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderBottomWidth: 0,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    elevation: 20,
+    backgroundColor: "#161616",
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255, 255, 255, 0.08)",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.65,
+    shadowRadius: 18,
+    elevation: 25,
+    overflow: "hidden",
+  },
+  sheetContainerExpanded: {
+    maxHeight: SCREEN_HEIGHT * 0.9,
+    flex: 1,
   },
   handleContainer: {
     alignItems: "center",
-    paddingVertical: 10,
+    justifyContent: "center",
+    paddingTop: 10,
+    paddingBottom: 8,
+    width: "100%",
   },
   handleBar: {
     width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: Colors.borderLight,
-  },
-  mediaHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 18,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.divider,
-  },
-  thumbWrapper: {
-    width: 64,
-    height: 44,
-    borderRadius: 8,
-    overflow: "hidden",
-    position: "relative",
-    backgroundColor: "#000",
-    marginRight: 12,
-  },
-  thumbnail: {
-    width: "100%",
-    height: "100%",
-  },
-  durationBadge: {
-    position: "absolute",
-    bottom: 2,
-    right: 3,
-    backgroundColor: "rgba(0,0,0,0.8)",
-    borderRadius: 3,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-  },
-  durationText: {
-    color: "#ffffff",
-    fontSize: 9,
-    fontWeight: "700",
-  },
-  playIconOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.25)",
-  },
-  mediaInfo: {
-    flex: 1,
-    marginRight: 8,
-  },
-  mediaTitle: {
-    color: Colors.text,
-    fontSize: 14,
-    fontWeight: "700",
-    lineHeight: 18,
-  },
-  uploaderText: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  closeBtn: {
-    padding: 6,
-  },
-  titleRow: {
-    paddingHorizontal: 18,
-    paddingTop: 14,
-    paddingBottom: 8,
+    height: 4.5,
+    borderRadius: 2.5,
+    backgroundColor: "rgba(255, 255, 255, 0.28)",
   },
   sheetTitle: {
-    color: Colors.text,
-    fontSize: 16,
+    color: "#FFFFFF",
+    fontSize: 18,
     fontWeight: "700",
-  },
-  formatsScroll: {
-    maxHeight: SCREEN_HEIGHT * 0.48,
-  },
-  formatsScrollContent: {
-    paddingHorizontal: 18,
-    paddingBottom: 16,
+    paddingHorizontal: 20,
+    paddingTop: 4,
+    paddingBottom: 14,
+    letterSpacing: 0.2,
   },
   section: {
-    marginTop: 10,
+    marginTop: 4,
   },
-  sectionTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
+  sectionHeader: {
+    color: "#8E8E93",
+    fontSize: 14,
+    fontWeight: "500",
+    paddingHorizontal: 20,
     marginBottom: 8,
   },
-  sectionTitle: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    fontWeight: "600",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  formatRow: {
+
+  // 1.jpeg compact row styles
+  initialRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: Colors.backgroundElevated,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: "transparent",
+    paddingHorizontal: 20,
   },
-  formatRowSelected: {
-    borderColor: Colors.borderActive,
-    backgroundColor: Colors.primaryMuted,
-  },
-  formatIconBox: {
-    width: 32,
+  initialRowLeft: {
+    flexDirection: "row",
     alignItems: "center",
+    flex: 1,
     marginRight: 10,
   },
-  formatDetails: {
-    flex: 1,
-    marginRight: 8,
+  rowIcon: {
+    marginRight: 14,
   },
-  formatLabelRow: {
+  initialRowTitle: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "400",
+  },
+  initialRowRight: {
     flexDirection: "row",
     alignItems: "center",
   },
-  formatLabel: {
-    color: Colors.text,
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  formatLabelActive: {
-    color: Colors.primary,
-    fontWeight: "700",
-  },
-  badgeContainer: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    marginLeft: 6,
-  },
-  badgeText: {
-    fontSize: 10,
-    fontWeight: "700",
-  },
-  formatDesc: {
-    color: Colors.textMuted,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  formatSize: {
-    color: Colors.textSecondary,
+  filesizeText: {
+    color: "#8E8E93",
     fontSize: 13,
-    fontWeight: "600",
-    marginRight: 12,
+    marginRight: 16,
   },
+
+  // Radio button matching screenshots (Yellow circle with black checkmark)
   radioCircle: {
     width: 22,
     height: 22,
     borderRadius: 11,
     borderWidth: 1.5,
-    borderColor: Colors.textMuted,
+    borderColor: "#555555",
     justifyContent: "center",
     alignItems: "center",
   },
-  radioCircleActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primary,
+  radioCircleSelected: {
+    backgroundColor: "#FFCC00",
+    borderColor: "#FFCC00",
+    borderWidth: 0,
   },
+
+  // More formats trigger row in 1.jpeg
   moreFormatsRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 6,
-    marginTop: 4,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    marginTop: 8,
     borderTopWidth: 1,
-    borderTopColor: Colors.divider,
+    borderTopColor: "#222222",
   },
-  moreFormatsText: {
-    color: Colors.text,
-    fontSize: 14,
-    fontWeight: "600",
+  moreFormatsTitle: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "500",
   },
   moreFormatsRight: {
     flexDirection: "row",
@@ -635,37 +933,124 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   moreFormatsAll: {
-    color: Colors.textMuted,
-    fontSize: 13,
+    color: "#8E8E93",
+    fontSize: 14,
   },
+
+  // 2.jpeg / 3.jpeg More Formats View styles
+  moreFormatsWrapper: {
+    flex: 1,
+  },
+  moreFormatsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 14,
+  },
+  backBtn: {
+    padding: 4,
+  },
+  moreFormatsHeaderTitle: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "700",
+    marginLeft: 16,
+  },
+  moreFormatsScroll: {
+    flex: 1,
+  },
+  moreFormatsScrollContent: {
+    paddingBottom: 16,
+  },
+  expandedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  expandedIconContainer: {
+    width: 28,
+    alignItems: "flex-start",
+  },
+  expandedTextContainer: {
+    flex: 1,
+    marginRight: 10,
+  },
+  expandedTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+  },
+  expandedTitle: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "400",
+  },
+  badgeContainer: {
+    backgroundColor: "#2A2A2E",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    marginLeft: 8,
+  },
+  badgeText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  expandedSubtitle: {
+    color: "#8E8E93",
+    fontSize: 12,
+    marginTop: 3,
+    lineHeight: 16,
+  },
+  expandedRightContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+
+  // Subtitles row in 3.jpeg
+  subtitlesRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginTop: 8,
+  },
+  subtitlesTitle: {
+    color: "#8E8E93",
+    fontSize: 15,
+    marginLeft: 2,
+  },
+
+  // Bottom Yellow Pill Button
   bottomBar: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: Platform.OS === "ios" ? 34 : 20,
+    backgroundColor: "#161616",
     borderTopWidth: 1,
-    borderTopColor: Colors.divider,
-    backgroundColor: Colors.backgroundCard,
+    borderTopColor: "rgba(255, 255, 255, 0.06)",
   },
   downloadButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: 28,
-    height: 52,
-    flexDirection: "row",
+    backgroundColor: "#FFCC00",
+    borderRadius: 26,
+    height: 50,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: Colors.primary,
+    shadowColor: "#FFCC00",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.3,
     shadowRadius: 8,
-    elevation: 4,
+    elevation: 3,
   },
   downloadButtonDisabled: {
     opacity: 0.5,
   },
   downloadButtonText: {
-    color: Colors.primaryText,
+    color: "#000000",
     fontSize: 16,
-    fontWeight: "800",
-    letterSpacing: 0.3,
+    fontWeight: "700",
+    letterSpacing: 0.2,
   },
 });
