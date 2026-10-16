@@ -22,6 +22,7 @@ import { ApiService, ExtractedMedia, ExtractedFormat } from "../services/api";
 import { DownloadManager } from "../services/downloadManager";
 import { StorageService, SiteItem, defaultSites } from "../services/storage";
 import { FormatPickerModal } from "../components/FormatPickerModal";
+import { ProcessingModal } from "../components/ProcessingModal";
 import { Colors } from "../theme/colors";
 import { LinearGradient } from "expo-linear-gradient";
 
@@ -700,6 +701,13 @@ export default function DownloaderScreen() {
           onSelectFormat={startDownload}
           isDownloading={isDownloading}
         />
+
+        {/* Loading / Processing Modal */}
+        <ProcessingModal
+          visible={loading}
+          url={url}
+          onCancel={() => setLoading(false)}
+        />
       </View>
     );
   }
@@ -885,6 +893,13 @@ export default function DownloaderScreen() {
         onClose={() => setFormatModalVisible(false)}
         onSelectFormat={startDownload}
         isDownloading={isDownloading}
+      />
+
+      {/* Loading / Processing Modal */}
+      <ProcessingModal
+        visible={loading}
+        url={url}
+        onCancel={() => setLoading(false)}
       />
     </View>
   );
