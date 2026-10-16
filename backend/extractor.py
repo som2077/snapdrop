@@ -175,9 +175,15 @@ def extract_media_info(url: str) -> Dict[str, Any]:
     Extracts structured media information and download options from any supported social platform.
     """
     # Extract clean HTTP(S) URL if user shared text with a URL embedded
-    match = re.search(r'https?://[^\s]+', url.strip())
+    match = re.search(r'https?://[^\s"\'<>]+', url.strip())
     clean_url = match.group(0) if match else url.strip()
     clean_url = clean_url.rstrip(').,;>"\']')
+
+    # If user provided domain/path without protocol (e.g. instagram.com/reel/...), auto-prefix https://
+    if not clean_url.startswith(('http://', 'https://')):
+        # Check if it looks like a valid web address (has domain.tld)
+        if '.' in clean_url.split('/')[0]:
+            clean_url = 'https://' + clean_url
 
     # Security: Validate URL to prevent SSRF and internal network scanning
     if not is_safe_url(clean_url):

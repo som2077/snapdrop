@@ -156,21 +156,41 @@ export default function DownloaderScreen() {
         null;
     } catch (_) {}
 
+    // If query param itself contains surrounding text (e.g. "Check out https://..."), extract the URL
+    if (candidate) {
+      const match = candidate.match(/https?:\/\/[^\s"'>]+/);
+      if (match) {
+        candidate = match[0];
+      }
+    }
+
     // 2. Fallback: scan for any https?:// in the text
     if (!candidate) {
       const match = text.match(/https?:\/\/[^\s"'>]+/);
       candidate = match ? match[0] : null;
     }
 
+    // 3. Fallback: scan for domain-like text (e.g. instagram.com/reel/...)
+    if (!candidate) {
+      const match = text.match(/(?:(?:www\.)?(?:instagram\.com|youtube\.com|youtu\.be|tiktok\.com|facebook\.com|fb\.watch|twitter\.com|x\.com)\/[^\s"'>]+)/i);
+      if (match) {
+        candidate = `https://${match[0]}`;
+      }
+    }
+
     if (!candidate) return;
 
-    // 3. Strip common tracking params (Instagram igsh, si, utm_*, fbclid)
-    const cleanUrl = candidate
+    // 4. Strip tracking parameters and trailing punctuation
+    let cleanUrl = candidate
       .replace(/[?&](igsh|si|ref|fbclid)=[^&]*/gi, "")
       .replace(/[?&]utm_[^&]*/gi, "")
       .replace(/[?&]+$/, "")
       .replace(/\)+$/, "")
       .replace(/[.,;>'"]+$/, "");
+
+    if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
+      cleanUrl = `https://${cleanUrl}`;
+    }
 
     if (cleanUrl === lastProcessedUrl.current) return;
     lastProcessedUrl.current = cleanUrl;
@@ -220,13 +240,21 @@ export default function DownloaderScreen() {
   };
 
   const handleFetch = async (targetUrl?: string) => {
-    const toFetch = (targetUrl || url).trim();
+    let toFetch = (targetUrl || url).trim();
     if (!toFetch) {
       Alert.alert(
         "Paste a Link",
         "Please paste a valid video or photo link to download.",
       );
       return;
+    }
+
+    // Auto-prefix https:// if link starts without protocol (e.g. instagram.com/reel/ or youtu.be/)
+    if (!toFetch.startsWith("http://") && !toFetch.startsWith("https://")) {
+      if (toFetch.includes(".") && !toFetch.includes(" ")) {
+        toFetch = `https://${toFetch}`;
+        setUrl(toFetch);
+      }
     }
 
     setLoading(true);
