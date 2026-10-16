@@ -48,6 +48,9 @@ export const defaultSettings: AppSettings = {
 };
 
 export const StorageService = {
+  defaultSites,
+  defaultSettings,
+
   async getSettings(): Promise<AppSettings> {
     try {
       const data = await AsyncStorage.getItem(SETTINGS_KEY);

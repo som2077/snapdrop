@@ -20,7 +20,7 @@ import * as Linking from "expo-linking";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { ApiService, ExtractedMedia, ExtractedFormat } from "../services/api";
 import { DownloadManager } from "../services/downloadManager";
-import { StorageService, SiteItem, defaultSites } from "../services/storage";
+import { StorageService, SiteItem } from "../services/storage";
 import { FormatPickerModal } from "../components/FormatPickerModal";
 import { ProcessingModal } from "../components/ProcessingModal";
 import { Colors } from "../theme/colors";
@@ -29,6 +29,15 @@ import { LinearGradient } from "expo-linear-gradient";
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 type ScreenView = "home" | "search" | "sites";
+
+const DEFAULT_SITES: SiteItem[] = [
+  { id: "youtube", name: "YouTube", url: "https://m.youtube.com/", icon: "youtube", color: "#FF0000" },
+  { id: "instagram", name: "Instagram", url: "https://www.instagram.com/", icon: "instagram", color: "#E1306C" },
+  { id: "facebook", name: "Facebook", url: "https://m.facebook.com/", icon: "facebook", color: "#1877F2" },
+  { id: "tiktok", name: "TikTok", url: "https://www.tiktok.com/", icon: "tiktok", color: "#000000" },
+  { id: "whatsapp", name: "Status Saver", url: "intent://whatsapp#status", icon: "whatsapp", color: "#25D366" },
+  { id: "twitter", name: "Twitter/X", url: "https://x.com/", icon: "twitter", color: "#000000" },
+];
 
 const HOT_SEARCHES = [
   "Punjabi song",
@@ -86,7 +95,7 @@ export default function DownloaderScreen() {
   const searchInputRef = useRef<TextInput>(null);
 
   // Sites Management state (3.jpeg, 4.jpeg, 5.jpeg)
-  const [sites, setSites] = useState<SiteItem[]>(defaultSites);
+  const [sites, setSites] = useState<SiteItem[]>(DEFAULT_SITES);
   const [isEditSitesMode, setIsEditSitesMode] = useState(false);
   const [isAddSiteModalVisible, setIsAddSiteModalVisible] = useState(false);
   const [newSiteTitle, setNewSiteTitle] = useState("");
