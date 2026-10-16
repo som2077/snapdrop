@@ -30,12 +30,48 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 type ScreenView = "home" | "search" | "sites";
 
 const DEFAULT_SITES: SiteItem[] = [
-  { id: "youtube", name: "YouTube", url: "https://m.youtube.com/", icon: "youtube", color: "#FF0000" },
-  { id: "instagram", name: "Instagram", url: "https://www.instagram.com/", icon: "instagram", color: "#E1306C" },
-  { id: "facebook", name: "Facebook", url: "https://m.facebook.com/", icon: "facebook", color: "#1877F2" },
-  { id: "tiktok", name: "TikTok", url: "https://www.tiktok.com/", icon: "tiktok", color: "#000000" },
-  { id: "whatsapp", name: "Status Saver", url: "intent://whatsapp#status", icon: "whatsapp", color: "#25D366" },
-  { id: "twitter", name: "Twitter/X", url: "https://x.com/", icon: "twitter", color: "#000000" },
+  {
+    id: "youtube",
+    name: "YouTube",
+    url: "https://m.youtube.com/",
+    icon: "youtube",
+    color: "#FF0000",
+  },
+  {
+    id: "instagram",
+    name: "Instagram",
+    url: "https://www.instagram.com/",
+    icon: "instagram",
+    color: "#E1306C",
+  },
+  {
+    id: "facebook",
+    name: "Facebook",
+    url: "https://m.facebook.com/",
+    icon: "facebook",
+    color: "#1877F2",
+  },
+  {
+    id: "tiktok",
+    name: "TikTok",
+    url: "https://www.tiktok.com/",
+    icon: "tiktok",
+    color: "#000000",
+  },
+  {
+    id: "whatsapp",
+    name: "Status Saver",
+    url: "intent://whatsapp#status",
+    icon: "whatsapp",
+    color: "#25D366",
+  },
+  {
+    id: "twitter",
+    name: "Twitter/X",
+    url: "https://x.com/",
+    icon: "twitter",
+    color: "#000000",
+  },
 ];
 
 const HOT_SEARCHES = [
@@ -101,9 +137,14 @@ export default function DownloaderScreen() {
   const [newSiteUrl, setNewSiteUrl] = useState("");
 
   // Carousel & Image download states
-  const [downloadingItemIndex, setDownloadingItemIndex] = useState<number | null>(null);
+  const [downloadingItemIndex, setDownloadingItemIndex] = useState<
+    number | null
+  >(null);
   const [isDownloadingAll, setIsDownloadingAll] = useState(false);
-  const [downloadAllProgress, setDownloadAllProgress] = useState({ current: 0, total: 0 });
+  const [downloadAllProgress, setDownloadAllProgress] = useState({
+    current: 0,
+    total: 0,
+  });
 
   const appStateRef = useRef(AppState.currentState);
 
@@ -204,7 +245,7 @@ export default function DownloaderScreen() {
     // 3. Fallback: scan for domain-like text (e.g. instagram.com/reel/..., pin.it/...)
     if (!candidate) {
       const match = text.match(
-        /(?:(?:www\.)?(?:instagram\.com|youtube\.com|youtu\.be|tiktok\.com|facebook\.com|fb\.watch|twitter\.com|x\.com|pinterest\.com|pin\.it|reddit\.com|redd\.it|threads\.net|linkedin\.com)\/[^\s"'>]+)/i
+        /(?:(?:www\.)?(?:instagram\.com|youtube\.com|youtu\.be|tiktok\.com|facebook\.com|fb\.watch|twitter\.com|x\.com|pinterest\.com|pin\.it|reddit\.com|redd\.it|threads\.net|linkedin\.com)\/[^\s"'>]+)/i,
       );
       if (match) {
         candidate = `https://${match[0]}`;
@@ -266,7 +307,6 @@ export default function DownloaderScreen() {
     setUrl(cleanUrl);
     handleFetch(cleanUrl);
   };
-
 
   const checkClipboard = async () => {
     const settings = await StorageService.getSettings();
@@ -399,9 +439,12 @@ export default function DownloaderScreen() {
         imgUrl,
         mediaData.title,
         mediaData.platform,
-        (prog) => setDownloadProgress(Math.round(prog * 100))
+        (prog) => setDownloadProgress(Math.round(prog * 100)),
       );
-      Alert.alert("Download Complete! 🎉", "Photo saved to Gallery & Downloads.");
+      Alert.alert(
+        "Download Complete! 🎉",
+        "Photo saved to Gallery & Downloads.",
+      );
     } catch (err: any) {
       Alert.alert("Download Error", err.message || "Failed to download image.");
     } finally {
@@ -425,24 +468,33 @@ export default function DownloaderScreen() {
           url: item.url,
           direct: true,
         };
-        const streamUrl = await ApiService.getDownloadUrl(dummyFormat, item.title || `Item ${index + 1}`);
+        const streamUrl = await ApiService.getDownloadUrl(
+          dummyFormat,
+          item.title || `Item ${index + 1}`,
+        );
         await DownloadManager.downloadMedia(
           streamUrl,
           item.title || `Item ${index + 1}`,
           dummyFormat,
           item.thumbnail || item.url,
-          mediaData?.platform || "instagram"
+          mediaData?.platform || "instagram",
         );
       } else {
         await DownloadManager.downloadImage(
           item.url,
           item.title || `Photo ${index + 1}`,
-          mediaData?.platform || "instagram"
+          mediaData?.platform || "instagram",
         );
       }
-      Alert.alert("Item Downloaded! 🎉", `Saved item ${index + 1} to your Gallery.`);
+      Alert.alert(
+        "Item Downloaded! 🎉",
+        `Saved item ${index + 1} to your Gallery.`,
+      );
     } catch (e: any) {
-      Alert.alert("Download Error", e.message || `Failed to download item ${index + 1}.`);
+      Alert.alert(
+        "Download Error",
+        e.message || `Failed to download item ${index + 1}.`,
+      );
     } finally {
       setDownloadingItemIndex(null);
     }
@@ -470,19 +522,22 @@ export default function DownloaderScreen() {
             url: item.url,
             direct: true,
           };
-          const streamUrl = await ApiService.getDownloadUrl(dummyFormat, item.title || `Item ${i + 1}`);
+          const streamUrl = await ApiService.getDownloadUrl(
+            dummyFormat,
+            item.title || `Item ${i + 1}`,
+          );
           await DownloadManager.downloadMedia(
             streamUrl,
             item.title || `Item ${i + 1}`,
             dummyFormat,
             item.thumbnail || item.url,
-            mediaData.platform || "instagram"
+            mediaData.platform || "instagram",
           );
         } else {
           await DownloadManager.downloadImage(
             item.url,
             item.title || `Photo ${i + 1}`,
-            mediaData.platform || "instagram"
+            mediaData.platform || "instagram",
           );
         }
         successCount++;
@@ -494,7 +549,7 @@ export default function DownloaderScreen() {
     setIsDownloadingAll(false);
     Alert.alert(
       "Album Download Finished! 🎉",
-      `Successfully saved ${successCount} of ${items.length} items to Gallery.`
+      `Successfully saved ${successCount} of ${items.length} items to Gallery.`,
     );
   };
 
@@ -792,9 +847,18 @@ export default function DownloaderScreen() {
         {/* Sleek inline loading strip for Search View */}
         {loading && (
           <View style={styles.inlineLoadingStrip}>
-            <ActivityIndicator size="small" color="#FFC000" style={{ marginRight: 8 }} />
-            <Text style={styles.inlineLoadingText}>Analyzing media in background...</Text>
-            <TouchableOpacity onPress={() => setLoading(false)} style={styles.inlineCancelBtn}>
+            <ActivityIndicator
+              size="small"
+              color="#FFC000"
+              style={{ marginRight: 8 }}
+            />
+            <Text style={styles.inlineLoadingText}>
+              Analyzing media in background...
+            </Text>
+            <TouchableOpacity
+              onPress={() => setLoading(false)}
+              style={styles.inlineCancelBtn}
+            >
               <Text style={styles.inlineCancelText}>Cancel</Text>
             </TouchableOpacity>
           </View>
@@ -1016,7 +1080,7 @@ export default function DownloaderScreen() {
               />
             </View>
             <Text style={styles.progressFooterText}>
-              Saving to DCIM / SocialDownloader Gallery...
+              Saving to DCIM / SnapDrop Gallery...
             </Text>
           </View>
         )}
@@ -1024,10 +1088,18 @@ export default function DownloaderScreen() {
         {/* Non-blocking background processing banner */}
         {loading && (
           <View style={styles.backgroundLoadingCard}>
-            <ActivityIndicator size="small" color="#FFC000" style={{ marginRight: 10 }} />
+            <ActivityIndicator
+              size="small"
+              color="#FFC000"
+              style={{ marginRight: 10 }}
+            />
             <View style={{ flex: 1 }}>
-              <Text style={styles.backgroundLoadingTitle}>Processing link in background...</Text>
-              <Text style={styles.backgroundLoadingUrl} numberOfLines={1}>{url}</Text>
+              <Text style={styles.backgroundLoadingTitle}>
+                Processing link in background...
+              </Text>
+              <Text style={styles.backgroundLoadingUrl} numberOfLines={1}>
+                {url}
+              </Text>
             </View>
             <TouchableOpacity
               onPress={() => setLoading(false)}
@@ -1137,7 +1209,10 @@ export default function DownloaderScreen() {
                     contentContainerStyle={styles.carouselList}
                   >
                     {mediaData.items?.map((item, idx) => (
-                      <View key={item.id || idx} style={styles.carouselItemCard}>
+                      <View
+                        key={item.id || idx}
+                        style={styles.carouselItemCard}
+                      >
                         <Image
                           source={{ uri: item.thumbnail || item.url }}
                           style={styles.carouselItemThumb}
@@ -1161,7 +1236,9 @@ export default function DownloaderScreen() {
                             style={{ marginRight: 4 }}
                           />
                           <Text style={styles.carouselItemDownloadText}>
-                            {downloadingItemIndex === idx ? "Saving..." : "Save"}
+                            {downloadingItemIndex === idx
+                              ? "Saving..."
+                              : "Save"}
                           </Text>
                         </TouchableOpacity>
                       </View>

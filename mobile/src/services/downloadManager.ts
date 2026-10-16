@@ -113,11 +113,7 @@ export const DownloadManager = {
           const asset = await MediaLibrary.createAssetAsync(result.uri);
           // Android only permits album grouping for visual assets (videos/photos)
           if (!isAudio) {
-            await MediaLibrary.createAlbumAsync(
-              "SocialDownloader",
-              asset,
-              false,
-            );
+            await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
           }
         }
       } catch (err) {
@@ -212,7 +208,7 @@ export const DownloadManager = {
         const { status } = await MediaLibrary.requestPermissionsAsync();
         if (status === "granted") {
           const asset = await MediaLibrary.createAssetAsync(downloadedUri);
-          await MediaLibrary.createAlbumAsync("SocialDownloader", asset, false);
+          await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
         }
       } catch (err) {
         console.warn("Could not save image to gallery", err);

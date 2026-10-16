@@ -229,8 +229,8 @@ export default function HistoryScreen() {
       const { status } = await MediaLibrary.requestPermissionsAsync();
       if (status === 'granted' && item.fileUri) {
         const asset = await MediaLibrary.createAssetAsync(item.fileUri);
-        await MediaLibrary.createAlbumAsync('SocialDownloader', asset, false);
-        Alert.alert('Saved! 📸', 'File saved to Gallery (SocialDownloader album).');
+        await MediaLibrary.createAlbumAsync('SnapDrop', asset, false);
+        Alert.alert('Saved! 📸', 'File saved to Gallery (SnapDrop album).');
       } else {
         Alert.alert('Permission Denied', 'Storage permission is required to save to Gallery.');
       }

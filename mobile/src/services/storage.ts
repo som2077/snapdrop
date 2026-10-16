@@ -12,9 +12,12 @@ export interface DownloadItem {
   createdAt: number;
 }
 
-const HISTORY_KEY = '@social_downloader_history';
-const SETTINGS_KEY = '@social_downloader_settings';
-const SITES_KEY = '@social_downloader_sites';
+const HISTORY_KEY = '@snapdrop_history';
+const SETTINGS_KEY = '@snapdrop_settings';
+const SITES_KEY = '@snapdrop_sites';
+const LEGACY_HISTORY_KEY = '@social_downloader_history';
+const LEGACY_SETTINGS_KEY = '@social_downloader_settings';
+const LEGACY_SITES_KEY = '@social_downloader_sites';
 
 export interface SiteItem {
   id: string;
@@ -52,7 +55,9 @@ export const StorageService = {
 
   async getSettings(): Promise<AppSettings> {
     try {
-      const data = await AsyncStorage.getItem(SETTINGS_KEY);
+      const data =
+        (await AsyncStorage.getItem(SETTINGS_KEY)) ||
+        (await AsyncStorage.getItem(LEGACY_SETTINGS_KEY));
       if (data) {
         const parsed = JSON.parse(data);
         // Auto-migrate legacy 127.0.0.1/localhost to live cloud Render backend
@@ -84,7 +89,9 @@ export const StorageService = {
 
   async getHistory(): Promise<DownloadItem[]> {
     try {
-      const data = await AsyncStorage.getItem(HISTORY_KEY);
+      const data =
+        (await AsyncStorage.getItem(HISTORY_KEY)) ||
+        (await AsyncStorage.getItem(LEGACY_HISTORY_KEY));
       if (data) {
         return JSON.parse(data);
       }
@@ -124,7 +131,9 @@ export const StorageService = {
 
   async getSites(): Promise<SiteItem[]> {
     try {
-      const data = await AsyncStorage.getItem(SITES_KEY);
+      const data =
+        (await AsyncStorage.getItem(SITES_KEY)) ||
+        (await AsyncStorage.getItem(LEGACY_SITES_KEY));
       if (data) {
         return JSON.parse(data);
       }
