@@ -169,7 +169,11 @@ export const ApiService = {
       const mUrl = encodeURIComponent(directUrl);
       const ext = SecurityValidator.sanitizeExtension(
         format.ext,
-        format.type === "audio" ? "audio" : format.type === "image" ? "image" : "video",
+        format.type === "audio"
+          ? "audio"
+          : format.type === "image"
+            ? "image"
+            : "video",
       );
       const fname = `${safeTitle}_${safeQuality}.${ext}`;
       return `${baseUrl}/api/stream?url=${mUrl}&filename=${encodeURIComponent(fname)}&type=${format.type}`;

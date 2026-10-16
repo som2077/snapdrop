@@ -27,7 +27,6 @@ export const NotificationService = {
           importance: Notifications.AndroidImportance.HIGH,
           vibrationPattern: [0, 250, 250, 250],
           lightColor: "#FFC000",
-          sound: "default",
         });
       }
       isChannelInitialized = true;
