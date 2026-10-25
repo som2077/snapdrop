@@ -95,7 +95,10 @@ async def stream_media(
     url: str = Query(None, description="Single direct media URL"),
     filename: str = Query("download.mp4", description="Output filename"),
     type: str = Query("video", description="Media type (video, audio, or image)"),
-    bitrate: str = Query("192k", description="Audio bitrate for MP3 transcoding")
+    bitrate: str = Query("192k", description="Audio bitrate for MP3 transcoding"),
+    title: str = Query(None, description="Media title for ID3 tagging"),
+    artist: str = Query(None, description="Artist / uploader for ID3 tagging"),
+    thumbnail_url: str = Query(None, description="Thumbnail URL for MP3 cover art")
 ):
     """
     Streams media content to client.
@@ -148,7 +151,13 @@ async def stream_media(
             target_audio = url or audio_url
             if not is_safe_url(target_audio):
                 raise HTTPException(status_code=400, detail="Invalid or restricted audio URL.")
-            generator = transcode_audio_to_mp3(target_audio, bitrate=bitrate)
+            generator = transcode_audio_to_mp3(
+                target_audio,
+                bitrate=bitrate,
+                title=title,
+                artist=artist,
+                thumbnail_url=thumbnail_url
+            )
             return StreamingResponse(generator, media_type="audio/mpeg", headers=headers)
 
         elif url:

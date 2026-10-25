@@ -58,7 +58,8 @@ def find_node_path() -> Optional[str]:
 
 NODE_PATH = find_node_path()
 
-def get_ydl_opts(url: str = "") -> Dict[str, Any]:
+def get_ydl_opts(url: str = "", player_clients: Optional[List[str]] = None) -> Dict[str, Any]:
+    clients = player_clients or ['ios', 'android', 'tv_embedded', 'mweb', 'web']
     opts = {
         'quiet': True,
         'no_warnings': True,
@@ -70,7 +71,8 @@ def get_ydl_opts(url: str = "") -> Dict[str, Any]:
         'noplaylist': True,         # Single item extraction only
         'extractor_args': {
             'youtube': {
-                'player_client': ['android', 'web'],
+                'player_client': clients,
+                'player_skip': ['configs', 'webpage'],
             }
         }
     }
@@ -403,11 +405,21 @@ def extract_media_info(url: str) -> Dict[str, Any]:
 
     opts = get_ydl_opts(clean_url)
 
-    with yt_dlp.YoutubeDL(opts) as ydl:
-        try:
+    info = None
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(clean_url, download=False)
-        except Exception as e:
-            raise RuntimeError(f"Could not extract info: {str(e)}")
+    except Exception as primary_err:
+        # SnapTube-inspired multi-client failover for YouTube
+        if platform == 'youtube':
+            try:
+                fallback_opts = get_ydl_opts(clean_url, player_clients=['tv_embedded', 'ios'])
+                with yt_dlp.YoutubeDL(fallback_opts) as fallback_ydl:
+                    info = fallback_ydl.extract_info(clean_url, download=False)
+            except Exception:
+                raise RuntimeError(f"Could not extract info: {str(primary_err)}")
+        else:
+            raise RuntimeError(f"Could not extract info: {str(primary_err)}")
 
     if not info:
         raise RuntimeError("No media found at this URL.")

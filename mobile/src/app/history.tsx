@@ -1,4 +1,10 @@
-import React, { useState, useCallback, useMemo, useRef, useEffect } from "react";
+import React, {
+  useState,
+  useCallback,
+  useMemo,
+  useRef,
+  useEffect,
+} from "react";
 import {
   View,
   Text,
@@ -133,7 +139,8 @@ export default function HistoryScreen() {
       const sampleAudio: DownloadItem = {
         id: "sample_music_track",
         title: "Classical Piano Masterpiece (320Kbps HD)",
-        thumbnail: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600",
+        thumbnail:
+          "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600",
         platform: "snapdrop",
         quality: "320K",
         fileUri: "",
@@ -628,8 +635,8 @@ export default function HistoryScreen() {
                   actionMenuItem?.mediaType === "audio"
                     ? styles.audioBadge
                     : actionMenuItem?.mediaType === "video"
-                    ? styles.videoBadge
-                    : styles.imageBadge,
+                      ? styles.videoBadge
+                      : styles.imageBadge,
                 ]}
               >
                 <Ionicons
@@ -637,16 +644,16 @@ export default function HistoryScreen() {
                     actionMenuItem?.mediaType === "audio"
                       ? "musical-note"
                       : actionMenuItem?.mediaType === "video"
-                      ? "film-outline"
-                      : "image-outline"
+                        ? "film-outline"
+                        : "image-outline"
                   }
                   size={22}
                   color={
                     actionMenuItem?.mediaType === "audio"
                       ? "#FFCC00"
                       : actionMenuItem?.mediaType === "video"
-                      ? "#38BDF8"
-                      : "#A78BFA"
+                        ? "#38BDF8"
+                        : "#A78BFA"
                   }
                 />
               </View>

@@ -22,7 +22,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { ApiService, ExtractedMedia, ExtractedFormat } from "../services/api";
 import { DownloadManager } from "../services/downloadManager";
@@ -123,6 +123,7 @@ function getSocialIcon(site: SiteItem) {
 }
 
 export default function DownloaderScreen() {
+  const router = useRouter();
   const [currentView, setCurrentView] = useState<ScreenView>("home");
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -921,6 +922,10 @@ export default function DownloaderScreen() {
                 style={styles.siteListItem}
                 onPress={() => {
                   if (!isEditSitesMode) {
+                    if (site.id === "whatsapp" || site.url.includes("whatsapp#status")) {
+                      router.push("/whatsapp");
+                      return;
+                    }
                     setUrl(site.url);
                     setCurrentView("search");
                   }
@@ -1252,6 +1257,10 @@ export default function DownloaderScreen() {
                     key={site.id}
                     style={styles.viewSiteCircleItem}
                     onPress={() => {
+                      if (site.id === "whatsapp" || site.url.includes("whatsapp#status")) {
+                        router.push("/whatsapp");
+                        return;
+                      }
                       setUrl(site.url);
                       handleFetch(site.url);
                     }}
@@ -1403,15 +1412,25 @@ export default function DownloaderScreen() {
                 </Text>
               </View>
             </View>
-            <TouchableOpacity
-              style={styles.clipboardFetchBtn}
-              onPress={() => {
-                setUrl(clipboardDetectedUrl);
-                handleFetch(clipboardDetectedUrl);
-              }}
-            >
-              <Text style={styles.clipboardFetchText}>Fetch</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <TouchableOpacity
+                style={styles.clipboardFetchBtn}
+                onPress={() => {
+                  const target = clipboardDetectedUrl;
+                  setClipboardDetectedUrl(null);
+                  setUrl(target);
+                  handleFetch(target);
+                }}
+              >
+                <Text style={styles.clipboardFetchText}>Fetch</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={{ padding: 4 }}
+                onPress={() => setClipboardDetectedUrl(null)}
+              >
+                <Ionicons name="close" size={18} color={Colors.textMuted} />
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 

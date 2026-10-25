@@ -25,17 +25,17 @@
 
 ## ✨ Features
 
-| Feature | Details |
-|---|---|
-| 🎬 **Multi-Platform** | YouTube, Instagram, TikTok, Facebook, Twitter/X, Pinterest, Reddit & more |
+| Feature               | Details                                                                    |
+| --------------------- | -------------------------------------------------------------------------- |
+| 🎬 **Multi-Platform** | YouTube, Instagram, TikTok, Facebook, Twitter/X, Pinterest, Reddit & more  |
 | 🎥 **Quality Picker** | 2160p (4K), 1440p (2K), 1080p (FHD), 720p (HD), 480p, **Audio Only (MP3)** |
-| 📋 **Auto Clipboard** | App auto-detects video links copied to clipboard |
-| 📤 **Share Sheet** | Tap "Share" inside any app → Select SnapDrop → Done! |
-| 🖼️ **Photo Albums** | Download full Instagram / Pinterest carousels with one tap |
-| 💾 **Gallery Saver** | Files go directly to your phone's Gallery / DCIM folder |
-| 🎵 **In-App Player** | Play downloaded videos & audio inside the app |
-| 🔒 **Privacy First** | No user accounts, no tracking, fully self-hosted |
-| 🚀 **Self-Hostable** | One-click deploy to Render.com for free |
+| 📋 **Auto Clipboard** | App auto-detects video links copied to clipboard                           |
+| 📤 **Share Sheet**    | Tap "Share" inside any app → Select SnapDrop → Done!                       |
+| 🖼️ **Photo Albums**   | Download full Instagram / Pinterest carousels with one tap                 |
+| 💾 **Gallery Saver**  | Files go directly to your phone's Gallery / DCIM folder                    |
+| 🎵 **In-App Player**  | Play downloaded videos & audio inside the app                              |
+| 🔒 **Privacy First**  | No user accounts, no tracking, fully self-hosted                           |
+| 🚀 **Self-Hostable**  | One-click deploy to Render.com for free                                    |
 
 ---
 
@@ -166,13 +166,13 @@ Deploy the backend in minutes with zero configuration:
 1. [Render Dashboard](https://dashboard.render.com) → **New +** → **Web Service**
 2. Connect your GitHub repository, then set:
 
-| Setting | Value |
-|---|---|
-| **Runtime** | `Docker` |
-| **Dockerfile Path** | `backend/Dockerfile` |
-| **Docker Context** | `backend` |
-| **Instance Type** | `Free` |
-| **Health Check Path** | `/api/health` |
+| Setting               | Value                |
+| --------------------- | -------------------- |
+| **Runtime**           | `Docker`             |
+| **Dockerfile Path**   | `backend/Dockerfile` |
+| **Docker Context**    | `backend`            |
+| **Instance Type**     | `Free`               |
+| **Health Check Path** | `/api/health`        |
 
 3. Click **Deploy Web Service**
 
@@ -195,30 +195,32 @@ The backend includes a multi-layer security system:
 ## 🛠️ Tech Stack
 
 ### Backend
-| Technology | Purpose |
-|---|---|
-| **FastAPI** | High-performance async REST API |
-| **yt-dlp** | YouTube & universal media extractor |
+
+| Technology     | Purpose                                       |
+| -------------- | --------------------------------------------- |
+| **FastAPI**    | High-performance async REST API               |
+| **yt-dlp**     | YouTube & universal media extractor           |
 | **gallery-dl** | Instagram, Pinterest, Reddit photo downloader |
-| **FFmpeg** | On-the-fly video/audio muxing & transcoding |
-| **httpx** | Async HTTP streaming proxy |
-| **uvicorn** | Production ASGI server |
+| **FFmpeg**     | On-the-fly video/audio muxing & transcoding   |
+| **httpx**      | Async HTTP streaming proxy                    |
+| **uvicorn**    | Production ASGI server                        |
 
 ### Mobile
-| Technology | Purpose |
-|---|---|
-| **React Native** | Cross-platform mobile UI framework |
-| **Expo SDK 57** | Managed workflow, OTA updates |
-| **Expo Router** | File-based tab navigation |
-| **expo-media-library** | Save files to device Gallery |
-| **expo-clipboard** | Auto-detect links from clipboard |
-| **expo-video** | In-app media player |
+
+| Technology             | Purpose                            |
+| ---------------------- | ---------------------------------- |
+| **React Native**       | Cross-platform mobile UI framework |
+| **Expo SDK 57**        | Managed workflow, OTA updates      |
+| **Expo Router**        | File-based tab navigation          |
+| **expo-media-library** | Save files to device Gallery       |
+| **expo-clipboard**     | Auto-detect links from clipboard   |
+| **expo-video**         | In-app media player                |
 
 ---
 
 ## 📸 Screenshots
 
-> *(Add your app screenshots here)*
+> _(Add your app screenshots here)_
 
 ---
 

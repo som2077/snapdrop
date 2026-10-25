@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 import shutil
 import httpx
@@ -180,10 +181,18 @@ def mux_and_stream(video_url: str, audio_url: str, custom_headers: Optional[Dict
 
     return stream_generator()
 
-def transcode_audio_to_mp3(audio_url: str, custom_headers: Optional[Dict[str, str]] = None, bitrate: str = "192k"):
+def transcode_audio_to_mp3(
+    audio_url: str,
+    custom_headers: Optional[Dict[str, str]] = None,
+    bitrate: str = "192k",
+    title: Optional[str] = None,
+    artist: Optional[str] = None,
+    thumbnail_url: Optional[str] = None
+):
     """
     Transcodes any input audio stream (AAC, M4A, Opus, WebM) to real, universal MP3 on-the-fly.
     Supports variable bitrates: 70k, 128k, 160k, 320k.
+    Injects ID3v2 metadata (Title, Artist, Album) and embedded album art thumbnail if provided.
     """
     if not is_safe_url(audio_url):
         raise ValueError("Invalid or restricted media stream URL.")
@@ -219,9 +228,51 @@ def transcode_audio_to_mp3(audio_url: str, custom_headers: Optional[Dict[str, st
         "-reconnect_streamed", "1",
         "-reconnect_delay_max", "5",
         "-i", audio_url,
-        "-vn",
-        "-c:a", "libmp3lame",
-        "-b:a", clean_bitrate,
+    ])
+
+    # Optional cover art input
+    has_thumb = False
+    if thumbnail_url and is_safe_url(thumbnail_url):
+        t_headers = get_headers_for_url(thumbnail_url, custom_headers)
+        t_hdr_str = build_ffmpeg_headers_arg(t_headers)
+        if t_hdr_str:
+            cmd.extend(["-headers", t_hdr_str])
+        cmd.extend([
+            "-user_agent", t_headers.get("User-Agent", DEFAULT_USER_AGENT),
+            "-timeout", "5000000",
+            "-i", thumbnail_url,
+        ])
+        has_thumb = True
+
+    if has_thumb:
+        cmd.extend([
+            "-map", "0:a",
+            "-map", "1:v?",
+            "-c:a", "libmp3lame",
+            "-b:a", clean_bitrate,
+            "-c:v", "mjpeg",
+            "-disposition:v:0", "attached_pic",
+        ])
+    else:
+        cmd.extend([
+            "-vn",
+            "-c:a", "libmp3lame",
+            "-b:a", clean_bitrate,
+        ])
+
+    # ID3v2 metadata injection
+    cmd.extend([
+        "-id3v2_version", "3",
+        "-metadata", "album=SnapDrop Audio",
+    ])
+    if title:
+        clean_title = re.sub(r'[\r\n\t]+', ' ', title).strip()[:200]
+        cmd.extend(["-metadata", f"title={clean_title}"])
+    if artist:
+        clean_artist = re.sub(r'[\r\n\t]+', ' ', artist).strip()[:200]
+        cmd.extend(["-metadata", f"artist={clean_artist}", "-metadata", f"album_artist={clean_artist}"])
+
+    cmd.extend([
         "-f", "mp3",
         "pipe:1"
     ])

@@ -59,4 +59,29 @@ export const NotificationService = {
       console.warn("Notification delivery skipped or denied:", err);
     }
   },
+
+  /**
+   * Shows a download failed notification in notification tray.
+   */
+  async notifyDownloadFailed(title: string, reason?: string): Promise<void> {
+    try {
+      await this.init();
+      const safeTitle = (title || "Media file").trim();
+      const displayTitle =
+        safeTitle.length > 40 ? `${safeTitle.substring(0, 37)}...` : safeTitle;
+
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: "Download Failed",
+          body: reason
+            ? `"${displayTitle}": ${reason}`
+            : `Could not complete download for "${displayTitle}".`,
+          sound: false,
+        },
+        trigger: null,
+      });
+    } catch (err) {
+      console.warn("Notification delivery skipped or denied:", err);
+    }
+  },
 };

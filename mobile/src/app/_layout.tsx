@@ -41,6 +41,18 @@ export default function RootLayout() {
             title: "Settings",
           }}
         />
+        <Tabs.Screen
+          name="whatsapp"
+          options={{
+            href: null,
+          }}
+        />
+        <Tabs.Screen
+          name="share"
+          options={{
+            href: null,
+          }}
+        />
       </Tabs>
 
       {/* First-time app open permission dialog */}
