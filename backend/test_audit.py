@@ -233,5 +233,15 @@ class BackendAuditTests(unittest.TestCase):
         resp = self.client.get("/api/stream?type=audio&url=http://localhost/audio.m4a&bitrate=192k")
         self.assertEqual(resp.status_code, 400)
 
+    def test_reddit_extraction(self):
+        # Verify Reddit extraction with Snooserv bypass
+        url = "https://www.reddit.com/r/TwentiesIndia/s/hhPzbmZGAA"
+        data = extractor.extract_media_info(url)
+        self.assertIsNotNone(data)
+        self.assertEqual(data.get("platform"), "reddit")
+        self.assertEqual(data.get("type"), "video")
+        self.assertIn("Hard times", data.get("title", ""))
+        self.assertGreater(len(data.get("formats", [])), 0)
+
 if __name__ == "__main__":
     unittest.main()

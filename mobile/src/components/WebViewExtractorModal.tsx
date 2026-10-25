@@ -85,7 +85,25 @@ const buildInjectedScraperJs = (isKnownVideo: boolean) => `
       return;
     }
 
-    // 3. Check HTML5 Video elements
+    // 3. Check Reddit shreddit-player
+    var shreddit = document.querySelector('shreddit-player');
+    if (shreddit) {
+      var hls = shreddit.getAttribute('src');
+      var pTitle = shreddit.getAttribute('post-title') || title;
+      var pPoster = shreddit.getAttribute('poster') || thumbnail;
+      if (hls && hls.startsWith('http')) {
+        reportMedia({
+          success: true,
+          type: 'video',
+          title: pTitle,
+          url: hls,
+          thumbnail: pPoster
+        });
+        return;
+      }
+    }
+
+    // 4. Check HTML5 Video elements
     var videos = document.querySelectorAll('video');
     for (var i = 0; i < videos.length; i++) {
       var v = videos[i];
@@ -106,7 +124,7 @@ const buildInjectedScraperJs = (isKnownVideo: boolean) => `
       }
     }
 
-    // 4. Fallback to high-res photo ONLY if URL is NOT a known video and we've waited multiple scans
+    // 5. Fallback to high-res photo ONLY if URL is NOT a known video and we've waited multiple scans
     if (!isKnownVideo && scanCount >= 4) {
       if (ogImage && ogImage.content && ogImage.content.startsWith('http')) {
         reportMedia({
@@ -126,7 +144,7 @@ const buildInjectedScraperJs = (isKnownVideo: boolean) => `
   XMLHttpRequest.prototype.open = function(method, url) {
     try {
       if (typeof url === 'string') {
-        if (url.includes('.mp4') || (url.includes('cdninstagram.com') && url.includes('video'))) {
+        if (url.includes('.mp4') || (url.includes('cdninstagram.com') && url.includes('video')) || url.includes('HLSPlaylist.m3u8') || url.includes('v.redd.it')) {
           reportMedia({
             success: true,
             type: 'video',
@@ -149,7 +167,7 @@ const buildInjectedScraperJs = (isKnownVideo: boolean) => `
     window.fetch = function() {
       var args = arguments;
       var fetchUrl = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url ? args[0].url : '');
-      if (fetchUrl && (fetchUrl.includes('.mp4') || (fetchUrl.includes('cdninstagram.com') && fetchUrl.includes('video')))) {
+      if (fetchUrl && (fetchUrl.includes('.mp4') || (fetchUrl.includes('cdninstagram.com') && fetchUrl.includes('video')) || fetchUrl.includes('HLSPlaylist.m3u8') || fetchUrl.includes('v.redd.it'))) {
         reportMedia({
           success: true,
           type: 'video',
@@ -196,7 +214,7 @@ export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
   const timerRef = useRef<any>(null);
 
   const isKnownVideo = useMemo(() => {
-    return /(?:\/reel\/|\/reels\/|\/tv\/|\/shorts\/|\/video\/|watch|\bv\.redd\.it\b|\bvt\.tiktok\.com\b)/i.test(
+    return /(?:\/reel\/|\/reels\/|\/tv\/|\/shorts\/|\/video\/|watch|\bv\.redd\.it\b|\bvt\.tiktok\.com\b|\/comments\/)/i.test(
       targetUrl,
     );
   }, [targetUrl]);
@@ -239,7 +257,15 @@ export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
             ? "facebook"
             : targetUrl.includes("tiktok")
               ? "tiktok"
-              : "generic";
+              : targetUrl.includes("reddit") || targetUrl.includes("redd.it")
+                ? "reddit"
+                : targetUrl.includes("pin")
+                  ? "pinterest"
+                  : "generic";
+
+        const isHls =
+          typeof data.url === "string" &&
+          (data.url.includes(".m3u8") || data.url.includes("HLSPlaylist"));
 
         const format: ExtractedFormat = {
           format_id: "direct_stream",
@@ -252,8 +278,8 @@ export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
           filesize: data.type === "image" ? "HD Image" : "HD Video",
           type: data.type === "image" ? "image" : "video",
           url: data.url,
-          direct: true,
-          requires_proxy: false,
+          direct: !isHls,
+          requires_proxy: isHls,
           headers: {
             Referer: targetUrl,
             "User-Agent":

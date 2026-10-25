@@ -491,7 +491,12 @@ export default function DownloaderScreen() {
     console.log("[SnapDrop] handleFetch started for:", toFetch);
     try {
       const data = await ApiService.extractInfo(toFetch);
-      console.log("[SnapDrop] extractInfo succeeded, type:", data?.type, "formats:", data?.formats?.length);
+      console.log(
+        "[SnapDrop] extractInfo succeeded, type:",
+        data?.type,
+        "formats:",
+        data?.formats?.length,
+      );
       setMediaData(data);
       if (data.type === "video") {
         console.log("[SnapDrop] Opening FormatPickerModal!");
@@ -503,6 +508,7 @@ export default function DownloaderScreen() {
       // If error indicates login required, 403, or anti-bot challenge on supported sites, launch In-App WebView fallback
       if (
         (msg.includes("login") ||
+          msg.includes("authentication") ||
           msg.includes("private") ||
           msg.includes("403") ||
           msg.includes("bot") ||
@@ -511,6 +517,8 @@ export default function DownloaderScreen() {
         (toFetch.includes("instagram.com") ||
           toFetch.includes("facebook.com") ||
           toFetch.includes("tiktok.com") ||
+          toFetch.includes("reddit.com") ||
+          toFetch.includes("redd.it") ||
           toFetch.includes("pin.it") ||
           toFetch.includes("pinterest.com"))
       ) {
@@ -922,7 +930,10 @@ export default function DownloaderScreen() {
                 style={styles.siteListItem}
                 onPress={() => {
                   if (!isEditSitesMode) {
-                    if (site.id === "whatsapp" || site.url.includes("whatsapp#status")) {
+                    if (
+                      site.id === "whatsapp" ||
+                      site.url.includes("whatsapp#status")
+                    ) {
                       router.push("/whatsapp");
                       return;
                     }
@@ -1257,7 +1268,10 @@ export default function DownloaderScreen() {
                     key={site.id}
                     style={styles.viewSiteCircleItem}
                     onPress={() => {
-                      if (site.id === "whatsapp" || site.url.includes("whatsapp#status")) {
+                      if (
+                        site.id === "whatsapp" ||
+                        site.url.includes("whatsapp#status")
+                      ) {
                         router.push("/whatsapp");
                         return;
                       }
@@ -1412,7 +1426,9 @@ export default function DownloaderScreen() {
                 </Text>
               </View>
             </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+            >
               <TouchableOpacity
                 style={styles.clipboardFetchBtn}
                 onPress={() => {

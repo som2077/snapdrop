@@ -3,6 +3,7 @@ import sys
 import re
 import shutil
 import json
+import html
 from typing import Dict, Any, List, Optional
 import httpx
 import yt_dlp
@@ -368,6 +369,337 @@ def extract_tiktok_fast_path(url: str) -> Optional[Dict[str, Any]]:
     except Exception:
         return None
 
+def extract_reddit_fast_path(url: str) -> Optional[Dict[str, Any]]:
+    """
+    Direct Snooserv challenge solver & extractor for Reddit videos and media.
+    Bypasses Reddit's anti-bot JS challenge without browser or credentials.
+    Extracts high-resolution signed HLS streams and builds multi-resolution video options.
+    """
+    try:
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9",
+        }
+
+        with httpx.Client(follow_redirects=True, headers=headers, timeout=12.0) as client:
+            resp = client.get(url)
+            page_html = resp.text
+
+            # Solve Snooserv JS Challenge if encountered
+            if "js_challenge" in page_html or "jsc_token" in page_html:
+                m_seed = re.search(r'e\s*\+\s*e\)\s*\(\s*["\']([0-9a-fA-F]+)["\']', page_html)
+                if not m_seed:
+                    m_seed = re.search(r'name=["\']seed["\']\s+value=["\']([^"\']+)["\']', page_html)
+                if not m_seed:
+                    m_seed = re.search(r'\(\s*["\']([0-9a-fA-F]{16,64})["\']\s*\)', page_html)
+
+                m_token = re.search(r'name=["\']jsc_token["\']\s+value=["\']([^"\']+)["\']', page_html)
+                m_action = re.search(r'<form[^>]+action=["\']([^"\']+)["\']', page_html)
+
+                if m_seed and m_token and m_action:
+                    seed = m_seed.group(1)
+                    token = m_token.group(1)
+                    action = m_action.group(1)
+                    solution = seed + seed
+                    base_action = f"https://www.reddit.com{action}" if action.startswith("/") else action
+                    solve_url = f"{base_action}?solution={solution}&js_challenge=1&jsc_token={token}&jsc_orig_r="
+                    resp2 = client.get(solve_url)
+                    if resp2.status_code == 200:
+                        page_html = resp2.text
+
+        # Extract title and uploader from <shreddit-post> or meta tags
+        title = "Reddit Media"
+        uploader = "Reddit"
+        m_post = re.search(r'<shreddit-post[^>]+>', page_html)
+        if m_post:
+            post_tag = m_post.group(0)
+            m_t = re.search(r'post-title=["\']([^"\']+)["\']', post_tag)
+            if m_t:
+                title = html.unescape(m_t.group(1))
+            m_a = re.search(r'author=["\']([^"\']+)["\']', post_tag)
+            m_sub = re.search(r'subreddit-prefixed-name=["\']([^"\']+)["\']', post_tag)
+            if m_sub and m_a:
+                uploader = f"{m_sub.group(1)} • u/{m_a.group(1)}"
+            elif m_sub:
+                uploader = m_sub.group(1)
+            elif m_a:
+                uploader = f"u/{m_a.group(1)}"
+
+        # 1. Native Reddit Video (<shreddit-player>)
+        m_player = re.search(r'<shreddit-player[^>]+>', page_html)
+        if m_player:
+            player_tag = m_player.group(0)
+            m_src = re.search(r'src=["\']([^"\']+)["\']', player_tag)
+            m_poster = re.search(r'poster=["\']([^"\']+)["\']', player_tag)
+            m_pt = re.search(r'post-title=["\']([^"\']+)["\']', player_tag)
+            if m_pt and title == "Reddit Media":
+                title = html.unescape(m_pt.group(1))
+
+            thumbnail = html.unescape(m_poster.group(1)) if m_poster else None
+
+            if m_src:
+                hls_url = html.unescape(m_src.group(1))
+                hls_opts = get_ydl_opts(hls_url)
+                with yt_dlp.YoutubeDL(hls_opts) as ydl:
+                    hls_info = ydl.extract_info(hls_url, download=False)
+
+                duration = hls_info.get("duration") or 0
+                raw_formats = hls_info.get("formats", [])
+
+                # Find best audio track
+                best_audio = None
+                for f in raw_formats:
+                    if f.get("url") and f.get("vcodec") == "none":
+                        note = str(f.get("format_note") or "").lower()
+                        url_s = str(f.get("url") or "").lower()
+                        is_high = "high" in note or "128" in url_s or "128" in note
+                        best_note = str(best_audio.get("format_note") or "").lower() if best_audio else ""
+                        best_url_s = str(best_audio.get("url") or "").lower() if best_audio else ""
+                        best_is_high = "high" in best_note or "128" in best_url_s or "128" in best_note
+                        if not best_audio:
+                            best_audio = f
+                        elif is_high and not best_is_high:
+                            best_audio = f
+                        elif (f.get("abr") or 0) > (best_audio.get("abr") or 0):
+                            best_audio = f
+
+                formats: List[Dict[str, Any]] = []
+
+                # Add standard SnapDrop Audio options
+                if best_audio and best_audio.get("url"):
+                    a_url = best_audio.get("url")
+                    def get_audio_size(kbps: int) -> str:
+                        if duration and duration > 0:
+                            calc_b = int((kbps * 1024 / 8) * duration)
+                            return format_filesize(calc_b)
+                        fallbacks = {70: "184.1 KB", 128: "321.8 KB", 160: "365.7 KB", 320: "731.4 KB"}
+                        return fallbacks.get(kbps, "500 KB")
+
+                    audio_defs = [
+                        {
+                            "format_id": "audio_fast",
+                            "label": "Fast",
+                            "quality": "M4A (128K)",
+                            "ext": "m4a",
+                            "filesize": get_audio_size(128),
+                            "type": "audio",
+                            "description": "M4A (128K), best for mobile play",
+                            "url": a_url,
+                            "direct": False,
+                            "requires_proxy": True,
+                            "headers": get_download_headers(a_url),
+                        },
+                        {
+                            "format_id": "audio_mp3_70k",
+                            "label": "Classic MP3 (70K)",
+                            "badge": "Low",
+                            "quality": "70K",
+                            "ext": "mp3",
+                            "filesize": get_audio_size(70),
+                            "type": "audio",
+                            "bitrate": "70k",
+                            "description": "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+                            "url": a_url,
+                            "direct": False,
+                            "requires_proxy": True,
+                            "headers": get_download_headers(a_url),
+                        },
+                        {
+                            "format_id": "audio_mp3_128k",
+                            "label": "Classic MP3 (128K)",
+                            "quality": "128K",
+                            "ext": "mp3",
+                            "filesize": get_audio_size(128),
+                            "type": "audio",
+                            "bitrate": "128k",
+                            "description": "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+                            "url": a_url,
+                            "direct": False,
+                            "requires_proxy": True,
+                            "headers": get_download_headers(a_url),
+                        },
+                        {
+                            "format_id": "audio_mp3_160k",
+                            "label": "Classic MP3",
+                            "quality": "160K",
+                            "ext": "mp3",
+                            "filesize": get_audio_size(160),
+                            "type": "audio",
+                            "bitrate": "160k",
+                            "description": "MP3 (160K), support Bluetooth speaker, mobile phone, car, watch etc.",
+                            "url": a_url,
+                            "direct": False,
+                            "requires_proxy": True,
+                            "headers": get_download_headers(a_url),
+                        },
+                        {
+                            "format_id": "audio_mp3_320k",
+                            "label": "Classic MP3 (320K)",
+                            "badge": "Slow",
+                            "quality": "320K",
+                            "ext": "mp3",
+                            "filesize": get_audio_size(320),
+                            "type": "audio",
+                            "bitrate": "320k",
+                            "description": "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+                            "url": a_url,
+                            "direct": False,
+                            "requires_proxy": True,
+                            "headers": get_download_headers(a_url),
+                        },
+                    ]
+                    formats.extend(audio_defs)
+
+                # Collect video streams
+                video_formats = []
+                for f in raw_formats:
+                    if not f.get("url"):
+                        continue
+                    if f.get("vcodec") == "none":
+                        continue
+                    if f.get("vcodec") or f.get("height") or f.get("width") or f.get("ext") in ("mp4", "webm"):
+                        video_formats.append(f)
+
+                def sort_key(f):
+                    w = f.get("width") or 0
+                    h = f.get("height") or 0
+                    res = min(w, h) if w > 0 and h > 0 else (h or w or 0)
+                    return (res, f.get("tbr") or f.get("filesize") or 0)
+
+                video_formats.sort(key=sort_key, reverse=True)
+
+                seen_qualities = set()
+                for f in video_formats:
+                    w = f.get("width") or 0
+                    h = f.get("height") or 0
+                    label, quality_str, eff_res = get_quality_label(w, h)
+
+                    if quality_str in seen_qualities:
+                        continue
+                    seen_qualities.add(quality_str)
+
+                    size_str = estimate_filesize(f, duration, effective_res=eff_res, is_audio=False)
+                    v_url = f.get("url")
+
+                    badge = None
+                    desc = "Standard video quality"
+                    clean_label = label
+                    if eff_res <= 240:
+                        clean_label = "Fast (240p)"
+                        badge = "Low"
+                        desc = "Low quality for quick play"
+                    elif eff_res <= 270:
+                        clean_label = "Fast (270p)"
+                        desc = "Low quality for quick play"
+                    elif eff_res <= 360:
+                        clean_label = "Fast (360p)"
+                        desc = "Normal quality for quick play"
+                    elif eff_res <= 480:
+                        clean_label = "Fast (480p)"
+                        desc = "Normal quality for quick play"
+                    elif eff_res <= 720:
+                        clean_label = "High quality (720p)"
+                        desc = "Clear view and quick play"
+                    elif eff_res <= 1080:
+                        clean_label = "High quality (1080p)"
+                        desc = "High details for full screen play"
+
+                    has_audio = f.get("acodec") is not None and f.get("acodec") != "none"
+                    if has_audio:
+                        formats.append({
+                            "format_id": str(f.get("format_id", "video")),
+                            "label": clean_label,
+                            "badge": badge,
+                            "description": desc,
+                            "quality": quality_str,
+                            "ext": "mp4",
+                            "filesize": size_str,
+                            "type": "video",
+                            "url": v_url,
+                            "direct": False if ".m3u8" in (v_url or "") else True,
+                            "requires_proxy": True if ".m3u8" in (v_url or "") else False,
+                            "headers": get_download_headers(v_url),
+                        })
+                    elif best_audio and best_audio.get("url"):
+                        a_url = best_audio.get("url")
+                        formats.append({
+                            "format_id": f"{f.get('format_id')}+{best_audio.get('format_id')}",
+                            "label": clean_label,
+                            "badge": badge,
+                            "description": desc,
+                            "quality": quality_str,
+                            "ext": "mp4",
+                            "filesize": size_str,
+                            "type": "video_mux",
+                            "video_url": v_url,
+                            "audio_url": a_url,
+                            "direct": False,
+                            "requires_proxy": True,
+                            "headers": get_download_headers(v_url),
+                        })
+                    else:
+                        formats.append({
+                            "format_id": str(f.get("format_id", "video")),
+                            "label": clean_label,
+                            "badge": badge,
+                            "description": desc,
+                            "quality": quality_str,
+                            "ext": "mp4",
+                            "filesize": size_str,
+                            "type": "video",
+                            "url": v_url,
+                            "direct": False if ".m3u8" in (v_url or "") else True,
+                            "requires_proxy": True if ".m3u8" in (v_url or "") else False,
+                            "headers": get_download_headers(v_url),
+                        })
+
+                if formats:
+                    return {
+                        "type": "video",
+                        "platform": "reddit",
+                        "title": title,
+                        "uploader": uploader,
+                        "thumbnail": thumbnail,
+                        "duration": format_duration(duration),
+                        "duration_seconds": duration,
+                        "formats": formats,
+                    }
+
+        # 2. Reddit Image Post
+        img_match = re.search(r'content-href=["\'](https://i\.redd\.it/[^"\']+)["\']', page_html)
+        if not img_match:
+            img_match = re.search(r'https://i\.redd\.it/[a-zA-Z0-9_\-]+\.(?:jpg|jpeg|png|webp)', page_html)
+
+        if img_match:
+            img_url = img_match.group(1) if img_match.groups() else img_match.group(0)
+            ext = "png" if ".png" in img_url.lower() else "jpg"
+            return {
+                "type": "image",
+                "platform": "reddit",
+                "title": title,
+                "uploader": uploader,
+                "thumbnail": img_url,
+                "duration": "Photo",
+                "duration_seconds": 0,
+                "formats": [{
+                    "format_id": "image_hd",
+                    "label": "High Definition Photo (HD)",
+                    "quality": "HD Photo",
+                    "ext": ext,
+                    "filesize": "HD Image",
+                    "type": "image",
+                    "url": img_url,
+                    "direct": True,
+                    "requires_proxy": False,
+                    "headers": get_download_headers(img_url),
+                }],
+            }
+
+        return None
+    except Exception:
+        return None
+
 def extract_media_info(url: str) -> Dict[str, Any]:
     """
     Extracts structured media information and download options from any supported social platform.
@@ -409,6 +741,13 @@ def extract_media_info(url: str) -> Dict[str, Any]:
             METADATA_CACHE.set(normalized_url, fast_result)
             return fast_result
 
+    # 3. Fast-Path Reddit Snooserv Anti-Bot Challenge Solver
+    if platform == 'reddit':
+        reddit_result = extract_reddit_fast_path(clean_url)
+        if reddit_result:
+            METADATA_CACHE.set(normalized_url, reddit_result)
+            return reddit_result
+
     opts = get_ydl_opts(clean_url)
 
     info = None
@@ -424,6 +763,15 @@ def extract_media_info(url: str) -> Dict[str, Any]:
                     info = fallback_ydl.extract_info(clean_url, download=False)
             except Exception:
                 raise RuntimeError(f"Could not extract info: {str(primary_err)}")
+        elif platform == 'reddit':
+            try:
+                reddit_result = extract_reddit_fast_path(clean_url)
+                if reddit_result:
+                    METADATA_CACHE.set(normalized_url, reddit_result)
+                    return reddit_result
+            except Exception:
+                pass
+            raise RuntimeError(f"Could not extract info: {str(primary_err)}")
         else:
             raise RuntimeError(f"Could not extract info: {str(primary_err)}")
 
