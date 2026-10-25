@@ -1,10 +1,15 @@
 import os
+import sys
 import logging
 import urllib.parse
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
+
+backend_dir = os.path.dirname(os.path.abspath(__file__))
+if backend_dir not in sys.path:
+    sys.path.insert(0, backend_dir)
 
 from extractor import extract_media_info, METADATA_CACHE
 from streamer import proxy_stream, mux_and_stream, transcode_audio_to_mp3, stream_hls_to_mp4, is_ffmpeg_available

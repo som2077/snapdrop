@@ -1,9 +1,15 @@
 import os
+import sys
 import re
 import subprocess
 import shutil
 import httpx
 from typing import AsyncGenerator, Dict, Any, Optional
+
+backend_dir = os.path.dirname(os.path.abspath(__file__))
+if backend_dir not in sys.path:
+    sys.path.insert(0, backend_dir)
+
 from security import is_safe_url
 
 CHUNK_SIZE = 1024 * 64  # 64 KB chunks
@@ -138,21 +144,23 @@ def mux_and_stream(video_url: str, audio_url: str, custom_headers: Optional[Dict
         "-reconnect_streamed", "1",
         "-reconnect_delay_max", "5",
         "-i", audio_url,
+        "-map", "0:v:0",
+        "-map", "1:a:0",
         "-c:v", "copy",
         "-c:a", "aac",
+        "-shortest",
         "-movflags", "frag_keyframe+empty_moov+default_base_moof",
         "-f", "mp4",
         "pipe:1"
     ])
 
-    proc = subprocess.Popen(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        bufsize=CHUNK_SIZE
-    )
-
     def stream_generator():
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            bufsize=CHUNK_SIZE
+        )
         try:
             while True:
                 data = proc.stdout.read(CHUNK_SIZE)
@@ -233,6 +241,15 @@ def transcode_audio_to_mp3(
     # Optional cover art input
     has_thumb = False
     if thumbnail_url and is_safe_url(thumbnail_url):
+        try:
+            with httpx.Client(timeout=2.0) as client:
+                res = client.head(thumbnail_url, headers=get_headers_for_url(thumbnail_url, custom_headers), follow_redirects=True)
+                if res.status_code == 200:
+                    has_thumb = True
+        except Exception:
+            has_thumb = False
+
+    if has_thumb:
         t_headers = get_headers_for_url(thumbnail_url, custom_headers)
         t_hdr_str = build_ffmpeg_headers_arg(t_headers)
         if t_hdr_str:
@@ -242,12 +259,9 @@ def transcode_audio_to_mp3(
             "-timeout", "5000000",
             "-i", thumbnail_url,
         ])
-        has_thumb = True
-
-    if has_thumb:
         cmd.extend([
-            "-map", "0:a",
-            "-map", "1:v?",
+            "-map", "0:a:0",
+            "-map", "1:v:0?",
             "-c:a", "libmp3lame",
             "-b:a", clean_bitrate,
             "-c:v", "mjpeg",
@@ -256,6 +270,7 @@ def transcode_audio_to_mp3(
     else:
         cmd.extend([
             "-vn",
+            "-map", "0:a:0?",
             "-c:a", "libmp3lame",
             "-b:a", clean_bitrate,
         ])
@@ -277,14 +292,13 @@ def transcode_audio_to_mp3(
         "pipe:1"
     ])
 
-    proc = subprocess.Popen(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        bufsize=CHUNK_SIZE
-    )
-
     def stream_generator():
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            bufsize=CHUNK_SIZE
+        )
         try:
             while True:
                 data = proc.stdout.read(CHUNK_SIZE)
@@ -352,14 +366,13 @@ def stream_hls_to_mp4(hls_url: str, custom_headers: Optional[Dict[str, str]] = N
         "pipe:1"
     ])
 
-    proc = subprocess.Popen(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        bufsize=CHUNK_SIZE
-    )
-
     def stream_generator():
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            bufsize=CHUNK_SIZE
+        )
         try:
             while True:
                 data = proc.stdout.read(CHUNK_SIZE)

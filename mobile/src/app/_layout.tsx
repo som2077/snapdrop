@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
-import { Tabs } from "expo-router";
+import { Tabs, useRouter } from "expo-router";
 import { StatusBar } from "react-native";
+import * as Notifications from "expo-notifications";
 import { CustomTabBar } from "../components/CustomTabBar";
 import { InitialPermissionModal } from "../components/InitialPermissionModal";
 import { Colors } from "../theme/colors";
@@ -8,11 +9,23 @@ import { ApiService } from "../services/api";
 import { NotificationService } from "../services/notificationService";
 
 export default function RootLayout() {
+  const router = useRouter();
+
   useEffect(() => {
     // Proactive background keep-alive / warmup
     ApiService.pingBackend().catch(() => {});
     NotificationService.init().catch(() => {});
-  }, []);
+
+    const subscription = Notifications.addNotificationResponseReceivedListener(
+      () => {
+        router.push("/history");
+      },
+    );
+
+    return () => {
+      subscription.remove();
+    };
+  }, [router]);
 
   return (
     <>

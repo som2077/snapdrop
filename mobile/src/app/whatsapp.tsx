@@ -11,6 +11,7 @@ import {
   Alert,
   ActivityIndicator,
   Platform,
+  Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -21,6 +22,8 @@ import * as MediaLibrary from "expo-media-library/legacy";
 import * as Sharing from "expo-sharing";
 import { Colors } from "../theme/colors";
 import { MediaPlayerModal } from "../components/MediaPlayerModal";
+import { PermissionService } from "../services/permissionService";
+import { NotificationService } from "../services/notificationService";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const COLUMN_GAP = 12;
@@ -57,24 +60,71 @@ export default function WhatsAppStatusScreen() {
   const [statuses, setStatuses] = useState<WhatsAppStatusItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [hasPermission, setHasPermission] = useState<boolean | null>(null);
 
   // Media preview modal
   const [previewItem, setPreviewItem] = useState<WhatsAppStatusItem | null>(
     null,
   );
-  const [isPlayerVisible, setIsPlayerVisible] = useState(false);
+
+  const isAndroid = Platform.OS === "android";
+
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/");
+    }
+  };
+
+  const handleRequestPermission = async () => {
+    const res = await PermissionService.requestAllPermissions();
+    if (res.mediaGranted) {
+      setHasPermission(true);
+      scanStatuses();
+    } else {
+      Alert.alert(
+        "Permission Denied",
+        "Please enable storage or photos access in your device Settings to allow SnapDrop to scan WhatsApp statuses.",
+      );
+    }
+  };
+
+  const handleOpenWhatsApp = async () => {
+    try {
+      const canOpen = await Linking.canOpenURL("whatsapp://app");
+      if (canOpen) {
+        await Linking.openURL("whatsapp://app");
+      } else {
+        await Linking.openURL("https://api.whatsapp.com/");
+      }
+    } catch {
+      Alert.alert(
+        "Notice",
+        "Please open WhatsApp from your device home screen.",
+      );
+    }
+  };
 
   const scanStatuses = useCallback(async () => {
     setLoading(true);
     const found: WhatsAppStatusItem[] = [];
 
     try {
-      if (Platform.OS === "android") {
+      if (isAndroid) {
+        const granted = await PermissionService.checkPermissionsGranted();
+        setHasPermission(granted);
+        if (!granted) {
+          setLoading(false);
+          return;
+        }
+
         for (const dir of WHATSAPP_STATUS_DIRS) {
           try {
-            const dirInfo = await FileSystem.getInfoAsync(dir);
+            const dirUri = dir.startsWith("file://") ? dir : `file://${dir}`;
+            const dirInfo = await FileSystem.getInfoAsync(dirUri);
             if (dirInfo.exists && dirInfo.isDirectory) {
-              const files = await FileSystem.readDirectoryAsync(dir);
+              const files = await FileSystem.readDirectoryAsync(dirUri);
               for (const file of files) {
                 if (file.startsWith(".") || file === ".nomedia") continue;
                 const lower = file.toLowerCase();
@@ -89,9 +139,13 @@ export default function WhatsAppStatusScreen() {
                   lower.endsWith(".webp");
 
                 if (isVideo || isImage) {
-                  const fileUri = dir.endsWith("/")
-                    ? `${dir}${file}`
-                    : `${dir}/${file}`;
+                  const rawPath = dirUri.endsWith("/")
+                    ? `${dirUri}${file}`
+                    : `${dirUri}/${file}`;
+                  const fileUri = rawPath.startsWith("file://")
+                    ? rawPath
+                    : `file://${rawPath}`;
+
                   found.push({
                     id: file,
                     uri: fileUri,
@@ -112,7 +166,7 @@ export default function WhatsAppStatusScreen() {
       setStatuses(found);
       setLoading(false);
     }
-  }, []);
+  }, [isAndroid]);
 
   useEffect(() => {
     scanStatuses();
@@ -130,8 +184,34 @@ export default function WhatsAppStatusScreen() {
         return;
       }
 
-      await MediaLibrary.saveToLibraryAsync(item.uri);
-      Alert.alert("Saved!", "Status has been saved to your Photos / Gallery.");
+      let saved = false;
+      try {
+        const asset = await MediaLibrary.createAssetAsync(item.uri);
+        try {
+          await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
+        } catch {}
+        saved = true;
+      } catch {
+        try {
+          await MediaLibrary.saveToLibraryAsync(item.uri);
+          saved = true;
+        } catch (saveErr: any) {
+          throw new Error(
+            saveErr?.message || "Could not save status to gallery.",
+          );
+        }
+      }
+
+      if (saved) {
+        await NotificationService.notifyDownloadComplete(
+          item.filename,
+          item.uri,
+        );
+        Alert.alert(
+          "Saved! 🎉",
+          "Status has been saved to your Photos / Gallery in the SnapDrop album.",
+        );
+      }
     } catch (err: any) {
       Alert.alert("Save Failed", err?.message || "Could not save status file.");
     } finally {
@@ -146,7 +226,10 @@ export default function WhatsAppStatusScreen() {
         Alert.alert("Error", "Sharing is not supported on this device.");
         return;
       }
-      await Sharing.shareAsync(item.uri);
+      await Sharing.shareAsync(item.uri, {
+        mimeType: item.isVideo ? "video/mp4" : "image/jpeg",
+        dialogTitle: `Share ${item.filename}`,
+      });
     } catch (err: any) {
       Alert.alert("Share Failed", err?.message || "Could not share file.");
     }
@@ -166,7 +249,7 @@ export default function WhatsAppStatusScreen() {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={handleBack}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Ionicons name="arrow-back" size={24} color={Colors.text} />
@@ -192,30 +275,34 @@ export default function WhatsAppStatusScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Filter Tabs */}
-      <View style={styles.tabsContainer}>
-        {(["all", "video", "image"] as FilterType[]).map((tab) => {
-          const isActive = filter === tab;
-          const label =
-            tab === "all"
-              ? `All (${statuses.length})`
-              : tab === "video"
-                ? `Videos (${statuses.filter((s) => s.isVideo).length})`
-                : `Photos (${statuses.filter((s) => !s.isVideo).length})`;
+      {/* Filter Tabs (Shown when android & has statuses) */}
+      {isAndroid && (
+        <View style={styles.tabsContainer}>
+          {(["all", "video", "image"] as FilterType[]).map((tab) => {
+            const isActive = filter === tab;
+            const label =
+              tab === "all"
+                ? `All (${statuses.length})`
+                : tab === "video"
+                  ? `Videos (${statuses.filter((s) => s.isVideo).length})`
+                  : `Photos (${statuses.filter((s) => !s.isVideo).length})`;
 
-          return (
-            <TouchableOpacity
-              key={tab}
-              style={[styles.tabButton, isActive && styles.tabButtonActive]}
-              onPress={() => setFilter(tab)}
-            >
-              <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
-                {label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+            return (
+              <TouchableOpacity
+                key={tab}
+                style={[styles.tabButton, isActive && styles.tabButtonActive]}
+                onPress={() => setFilter(tab)}
+              >
+                <Text
+                  style={[styles.tabText, isActive && styles.tabTextActive]}
+                >
+                  {label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
 
       {/* Main Content Area */}
       {loading ? (
@@ -223,7 +310,86 @@ export default function WhatsAppStatusScreen() {
           <ActivityIndicator size="large" color={Colors.primary} />
           <Text style={styles.loadingText}>Scanning WhatsApp statuses...</Text>
         </View>
+      ) : !isAndroid ? (
+        /* iOS / Non-Android Notice */
+        <ScrollView
+          contentContainerStyle={styles.emptyContainer}
+          showsVerticalScrollIndicator={false}
+        >
+          <View
+            style={[
+              styles.emptyIconCircle,
+              { backgroundColor: "rgba(100, 116, 139, 0.15)" },
+            ]}
+          >
+            <Ionicons
+              name="logo-apple"
+              size={48}
+              color={Colors.textSecondary}
+            />
+          </View>
+          <Text style={styles.emptyTitle}>Android Only Feature</Text>
+          <Text style={styles.emptySubtitle}>
+            WhatsApp Status Saver is only available on Android. iOS application
+            sandboxing prevents third-party apps from accessing WhatsApp
+            temporary status files.
+          </Text>
+
+          <TouchableOpacity
+            style={[
+              styles.scanButton,
+              {
+                backgroundColor: Colors.backgroundElevated,
+                borderWidth: 1,
+                borderColor: Colors.border,
+              },
+            ]}
+            onPress={handleBack}
+          >
+            <Ionicons name="arrow-back" size={20} color={Colors.text} />
+            <Text style={[styles.scanButtonText, { color: Colors.text }]}>
+              Back to Downloads
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      ) : hasPermission === false ? (
+        /* Android Permission Denied State */
+        <ScrollView
+          contentContainerStyle={styles.emptyContainer}
+          showsVerticalScrollIndicator={false}
+        >
+          <View
+            style={[
+              styles.emptyIconCircle,
+              { backgroundColor: "rgba(234, 179, 8, 0.15)" },
+            ]}
+          >
+            <Ionicons
+              name="folder-open-outline"
+              size={48}
+              color={Colors.primary}
+            />
+          </View>
+          <Text style={styles.emptyTitle}>Storage Permission Required</Text>
+          <Text style={styles.emptySubtitle}>
+            SnapDrop requires storage permission to scan and display WhatsApp
+            statuses saved on your device.
+          </Text>
+
+          <TouchableOpacity
+            style={styles.scanButton}
+            onPress={handleRequestPermission}
+          >
+            <Ionicons
+              name="shield-checkmark"
+              size={20}
+              color={Colors.primaryText}
+            />
+            <Text style={styles.scanButtonText}>Grant Storage Permission</Text>
+          </TouchableOpacity>
+        </ScrollView>
       ) : filteredStatuses.length === 0 ? (
+        /* Empty status folder state */
         <ScrollView
           contentContainerStyle={styles.emptyContainer}
           showsVerticalScrollIndicator={false}
@@ -233,25 +399,36 @@ export default function WhatsAppStatusScreen() {
           </View>
           <Text style={styles.emptyTitle}>No Recent Statuses Found</Text>
           <Text style={styles.emptySubtitle}>
-            WhatsApp saves statuses temporarily after you view them.
+            WhatsApp saves statuses temporarily after you view them in WhatsApp.
           </Text>
 
           <View style={styles.guideBox}>
             <Text style={styles.guideStep}>1. Open WhatsApp</Text>
             <Text style={styles.guideStep}>
-              2. View statuses of your friends / contacts
+              2. View status updates of your contacts
             </Text>
             <Text style={styles.guideStep}>
-              3. Return here and tap "Refresh"
+              3. Return here and tap "Scan Again"
             </Text>
           </View>
 
-          <TouchableOpacity style={styles.scanButton} onPress={scanStatuses}>
-            <Ionicons name="refresh" size={20} color={Colors.primaryText} />
-            <Text style={styles.scanButtonText}>Scan Again</Text>
-          </TouchableOpacity>
+          <View style={styles.emptyActionRow}>
+            <TouchableOpacity
+              style={styles.openWhatsAppButton}
+              onPress={handleOpenWhatsApp}
+            >
+              <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
+              <Text style={styles.openWhatsAppButtonText}>Open WhatsApp</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.scanButton} onPress={scanStatuses}>
+              <Ionicons name="refresh" size={20} color={Colors.primaryText} />
+              <Text style={styles.scanButtonText}>Scan Again</Text>
+            </TouchableOpacity>
+          </View>
         </ScrollView>
       ) : (
+        /* Status Media Grid */
         <ScrollView
           contentContainerStyle={styles.gridContent}
           showsVerticalScrollIndicator={false}
@@ -263,7 +440,6 @@ export default function WhatsAppStatusScreen() {
                   style={styles.cardMediaContainer}
                   onPress={() => {
                     setPreviewItem(item);
-                    setIsPlayerVisible(true);
                   }}
                   activeOpacity={0.8}
                 >
@@ -429,7 +605,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 32,
-    paddingTop: 60,
+    paddingTop: 50,
   },
   emptyIconCircle: {
     width: 88,
@@ -469,23 +645,42 @@ const styles = StyleSheet.create({
     marginVertical: 4,
     fontWeight: "500",
   },
+  emptyActionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  openWhatsAppButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#25D366",
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderRadius: 24,
+  },
+  openWhatsAppButtonText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
   scanButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     backgroundColor: Colors.primary,
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     paddingVertical: 12,
     borderRadius: 24,
   },
   scanButtonText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "700",
     color: Colors.primaryText,
   },
   gridContent: {
     paddingHorizontal: HORIZONTAL_PADDING,
-    paddingBottom: 40,
+    paddingBottom: 100,
   },
   gridRow: {
     flexDirection: "row",

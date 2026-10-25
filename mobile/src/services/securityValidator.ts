@@ -46,6 +46,8 @@ const SUPPORTED_PLATFORM_DOMAINS = [
   /^pin\.it$/i,
   /(^|\.)reddit\.com$/i,
   /^redd\.it$/i,
+  /(^|\.)threads\.net$/i,
+  /(^|\.)linkedin\.com$/i,
 ];
 
 export const SecurityValidator = {
@@ -109,7 +111,8 @@ export const SecurityValidator = {
       if (pattern.test(hostname)) {
         return {
           isValid: false,
-          error: "Requests to private or internal network addresses are blocked.",
+          error:
+            "Requests to private or internal network addresses are blocked.",
         };
       }
     }
@@ -204,8 +207,10 @@ export const SecurityValidator = {
           const chr2 = ((enc2 & 15) << 4) | (enc3 >> 2);
           const chr3 = ((enc3 & 3) << 6) | enc4;
           if (enc1 >= 0 && enc2 >= 0) asciiHeader += String.fromCharCode(chr1);
-          if (enc3 >= 0 && enc3 !== 64) asciiHeader += String.fromCharCode(chr2);
-          if (enc4 >= 0 && enc4 !== 64) asciiHeader += String.fromCharCode(chr3);
+          if (enc3 >= 0 && enc3 !== 64)
+            asciiHeader += String.fromCharCode(chr2);
+          if (enc4 >= 0 && enc4 !== 64)
+            asciiHeader += String.fromCharCode(chr3);
         }
       }
     } catch {
@@ -219,8 +224,8 @@ export const SecurityValidator = {
       lower.includes("<html") ||
       lower.includes("<body") ||
       lower.includes("<head") ||
-      lower.includes("{\"detail\":") ||
-      lower.includes("{\"error\":") ||
+      lower.includes('{"detail":') ||
+      lower.includes('{"error":') ||
       lower.includes("502 bad gateway")
     ) {
       return {
@@ -231,14 +236,24 @@ export const SecurityValidator = {
 
     // 2. Validate MP4: Contains "ftyp" in bytes 4..12
     if (expectedType === "video") {
-      if (asciiHeader.includes("ftyp") || asciiHeader.includes("moov") || asciiHeader.includes("mdat")) {
+      if (
+        asciiHeader.includes("ftyp") ||
+        asciiHeader.includes("moov") ||
+        asciiHeader.includes("mdat")
+      ) {
         return { isValid: true, detectedType: "mp4" };
       }
       // WebM video
-      if (asciiHeader.startsWith("\x1A\x45\xDF\xA3") || base64Header.startsWith("GkXf")) {
+      if (
+        asciiHeader.startsWith("\x1A\x45\xDF\xA3") ||
+        base64Header.startsWith("GkXf")
+      ) {
         return { isValid: true, detectedType: "webm" };
       }
-      return { isValid: false, error: "Downloaded file is not a valid video stream." };
+      return {
+        isValid: false,
+        error: "Downloaded file is not a valid video stream.",
+      };
     }
 
     // 3. Validate Audio: MP3 starts with ID3 header or MPEG sync word (0xFF 0xFB/F3/F2)
@@ -257,7 +272,10 @@ export const SecurityValidator = {
       if (asciiHeader.includes("ftyp")) {
         return { isValid: true, detectedType: "m4a" };
       }
-      return { isValid: false, error: "Downloaded file is not a valid audio format." };
+      return {
+        isValid: false,
+        error: "Downloaded file is not a valid audio format.",
+      };
     }
 
     // 4. Validate Image: JPEG, PNG, WebP
@@ -274,7 +292,10 @@ export const SecurityValidator = {
       if (asciiHeader.startsWith("RIFF") && asciiHeader.includes("WEBP")) {
         return { isValid: true, detectedType: "webp" };
       }
-      return { isValid: false, error: "Downloaded file is not a valid image format." };
+      return {
+        isValid: false,
+        error: "Downloaded file is not a valid image format.",
+      };
     }
 
     return { isValid: true };

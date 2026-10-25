@@ -1,10 +1,16 @@
 import os
+import sys
 import re
 import shutil
 import json
 from typing import Dict, Any, List, Optional
 import httpx
 import yt_dlp
+
+backend_dir = os.path.dirname(os.path.abspath(__file__))
+if backend_dir not in sys.path:
+    sys.path.insert(0, backend_dir)
+
 from security import is_safe_url
 
 import time

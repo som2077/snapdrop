@@ -51,6 +51,9 @@ export const NotificationService = {
           body: `"${displayTitle}" saved to Gallery.`,
           data: { fileUri },
           sound: true,
+          ...(Platform.OS === "android"
+            ? { channelId: "snapdrop_downloads" }
+            : {}),
         },
         trigger: null, // immediate delivery
       });
@@ -77,6 +80,9 @@ export const NotificationService = {
             ? `"${displayTitle}": ${reason}`
             : `Could not complete download for "${displayTitle}".`,
           sound: false,
+          ...(Platform.OS === "android"
+            ? { channelId: "snapdrop_downloads" }
+            : {}),
         },
         trigger: null,
       });
