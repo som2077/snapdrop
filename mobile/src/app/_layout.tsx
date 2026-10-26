@@ -58,12 +58,16 @@ export default function RootLayout() {
           name="whatsapp"
           options={{
             href: null,
+            tabBarStyle: { display: "none" },
+            tabBarItemStyle: { display: "none" },
           }}
         />
         <Tabs.Screen
           name="share"
           options={{
             href: null,
+            tabBarStyle: { display: "none" },
+            tabBarItemStyle: { display: "none" },
           }}
         />
       </Tabs>

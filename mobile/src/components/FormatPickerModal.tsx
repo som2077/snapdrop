@@ -14,6 +14,7 @@ import {
   Easing,
   LayoutAnimation,
   UIManager,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -23,6 +24,7 @@ const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 interface FormatPickerModalProps {
   visible: boolean;
+  loading?: boolean;
   media: ExtractedMedia | null;
   onClose: () => void;
   onSelectFormat: (format: ExtractedFormat) => void;
@@ -53,6 +55,7 @@ const formatBytes = (bytes: number): string => {
 
 export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
   visible,
+  loading = false,
   media,
   onClose,
   onSelectFormat,
@@ -77,6 +80,7 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
       }).start();
     } else {
       setIsMoreFormatsView(false);
+      setSelectedFormat(null);
     }
   }, [visible]);
 
@@ -131,285 +135,369 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
     setIsMoreFormatsView(show);
   };
 
-  // Build complete structured formats matching SnapTube (1.jpeg, 2.jpeg, 3.jpeg)
-  const { allAudioFormats, allVideoFormats, initialAudio, initialVideo } =
-    useMemo(() => {
-      if (!media || !media.formats) {
-        return {
-          allAudioFormats: [],
-          allVideoFormats: [],
-          initialAudio: [],
-          initialVideo: [],
-        };
-      }
-
-      const durationSec = parseDurationToSeconds(media.duration);
-
-      const audioFilesize = (kbps: number): string => {
-        if (durationSec > 0) {
-          return formatBytes((kbps * 1024 * durationSec) / 8);
-        }
-        const defaults: Record<number, string> = {
-          70: "184.1 KB",
-          128: "321.8 KB",
-          160: "365.7 KB",
-          320: "731.4 KB",
-        };
-        return defaults[kbps] || "500 KB";
+  // Build complete structured formats matching SnapTube / Screenshot
+  const {
+    allAudioFormats,
+    allVideoFormats,
+    initialAudio,
+    initialVideo,
+    initialPhoto,
+    initialCarousel,
+  } = useMemo(() => {
+    if (!media) {
+      return {
+        allAudioFormats: [],
+        allVideoFormats: [],
+        initialAudio: [],
+        initialVideo: [],
+        initialPhoto: [],
+        initialCarousel: [],
       };
+    }
 
-      const videoFilesize = (resP: number): string => {
-        if (durationSec > 0) {
-          const bitrates: Record<number, number> = {
-            144: 180,
-            240: 300,
-            360: 550,
-            480: 800,
-            720: 1300,
-            1080: 2800,
-            1440: 4500,
-            2160: 8000,
-          };
-          const kbps = bitrates[resP] || 600;
-          return formatBytes((kbps * 1024 * durationSec) / 8);
-        }
-        const defaults: Record<number, string> = {
-          144: "531.0 KB",
-          240: "772.2 KB",
-          360: "1.3 MB",
-          480: "1.8 MB",
-          720: "2.8 MB",
-          1080: "5.9 MB",
-        };
-        return defaults[resP] || "2.5 MB";
-      };
+    const durationSec = parseDurationToSeconds(media.duration);
 
-      // 1. Resolve base audio stream
-      const rawAudio =
-        media.formats.find(
-          (f) =>
-            f.type === "audio" || (f.url && f.ext === "m4a") || f.audio_url,
-        ) || media.formats[0];
-      const audioUrl = rawAudio?.url || rawAudio?.audio_url || "";
-      const isYt =
-        media.platform === "youtube" ||
-        audioUrl.includes("googlevideo.com") ||
-        rawAudio?.requires_proxy === true;
-
-      // 2. Build 5 SnapTube Audio Formats
-      const existingAudios = media.formats.filter((f) => f.type === "audio");
-      let audioList: ExtractedFormat[] = [];
-
-      if (existingAudios.length >= 4) {
-        audioList = existingAudios;
-      } else {
-        audioList = [
-          {
-            format_id: "audio_fast_m4a",
-            label: "Fast",
-            quality: "128k",
-            ext: "m4a",
-            filesize: audioFilesize(128),
-            type: "audio",
-            description: "M4A (128K), best for mobile play",
-            url: audioUrl,
-            direct: true,
-            requires_proxy: isYt,
-            headers: rawAudio?.headers,
-          },
-          {
-            format_id: "audio_mp3_70k",
-            label: "Classic MP3 (70K)",
-            badge: "Low",
-            quality: "70K",
-            ext: "mp3",
-            bitrate: "70k",
-            filesize: audioFilesize(70),
-            type: "audio",
-            description:
-              "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
-            url: audioUrl,
-            direct: true,
-            requires_proxy: true,
-            headers: rawAudio?.headers,
-          },
-          {
-            format_id: "audio_mp3_128k",
-            label: "Classic MP3 (128K)",
-            quality: "128K",
-            ext: "mp3",
-            bitrate: "128k",
-            filesize: audioFilesize(128),
-            type: "audio",
-            description:
-              "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
-            url: audioUrl,
-            direct: true,
-            requires_proxy: true,
-            headers: rawAudio?.headers,
-          },
-          {
-            format_id: "audio_mp3_160k",
-            label: "Classic MP3",
-            quality: "160K",
-            ext: "mp3",
-            bitrate: "160k",
-            filesize: audioFilesize(160),
-            type: "audio",
-            description:
-              "MP3 (160K), support Bluetooth speaker, mobile phone, car, watch etc.",
-            url: audioUrl,
-            direct: true,
-            requires_proxy: true,
-            headers: rawAudio?.headers,
-          },
-          {
-            format_id: "audio_mp3_320k",
-            label: "Classic MP3 (320K)",
-            badge: "Slow",
-            quality: "320K",
-            ext: "mp3",
-            bitrate: "320k",
-            filesize: audioFilesize(320),
-            type: "audio",
-            description:
-              "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
-            url: audioUrl,
-            direct: true,
-            requires_proxy: true,
-            headers: rawAudio?.headers,
-          },
-        ];
+    const audioFilesize = (kbps: number): string => {
+      if (durationSec > 0) {
+        return formatBytes((kbps * 1024 * durationSec) / 8);
       }
+      const defaults: Record<number, string> = {
+        70: "184.1 KB",
+        128: "321.8 KB",
+        160: "365.7 KB",
+        320: "731.4 KB",
+      };
+      return defaults[kbps] || "500 KB";
+    };
 
-      // 3. Build SnapTube Video Formats
-      const rawVideos = media.formats.filter((f) => f.type !== "audio");
-      const videoMap = new Map<string, ExtractedFormat>();
+    const videoFilesize = (resP: number): string => {
+      if (durationSec > 0) {
+        const bitrates: Record<number, number> = {
+          144: 180,
+          240: 300,
+          360: 550,
+          480: 800,
+          720: 1300,
+          1080: 2800,
+          1440: 4500,
+          2160: 8000,
+        };
+        const kbps = bitrates[resP] || 600;
+        return formatBytes((kbps * 1024 * durationSec) / 8);
+      }
+      const defaults: Record<number, string> = {
+        144: "531.0 KB",
+        240: "772.2 KB",
+        360: "1.3 MB",
+        480: "1.8 MB",
+        720: "2.8 MB",
+        1080: "5.9 MB",
+      };
+      return defaults[resP] || "2.5 MB";
+    };
 
-      rawVideos.forEach((v) => {
-        const qDigits = parseInt(v.quality, 10);
-        const qKey = !isNaN(qDigits) ? `${qDigits}p` : v.quality.toLowerCase();
-        if (!videoMap.has(qKey)) {
-          videoMap.set(qKey, v);
-        }
-      });
+    // 1. Resolve base audio stream
+    const rawAudio =
+      media.formats?.find(
+        (f) => f.type === "audio" || (f.url && f.ext === "m4a") || f.audio_url,
+      ) || media.formats?.[0];
+    const audioUrl = rawAudio?.url || rawAudio?.audio_url || "";
+    const isYt =
+      media.platform === "youtube" ||
+      audioUrl.includes("googlevideo.com") ||
+      rawAudio?.requires_proxy === true;
 
-      // Standard SnapTube video resolutions definition
-      const standardVideoDefs: Array<{
-        key: string;
-        resP: number;
-        label: string;
-        badge?: string;
-        description: string;
-      }> = [
+    // 2. Build 5 SnapTube Audio Formats
+    const existingAudios =
+      media.formats?.filter((f) => f.type === "audio") || [];
+    let audioList: ExtractedFormat[] = [];
+
+    if (existingAudios.length >= 4) {
+      audioList = existingAudios;
+    } else {
+      audioList = [
         {
-          key: "144p",
-          resP: 144,
-          label: "Fast (144p)",
+          format_id: "audio_fast_m4a",
+          label: "Fast",
+          quality: "128k",
+          ext: "m4a",
+          filesize: audioFilesize(128),
+          type: "audio",
+          description: "M4A (128K), best for mobile play",
+          url: audioUrl,
+          direct: true,
+          requires_proxy: isYt,
+          headers: rawAudio?.headers,
+        },
+        {
+          format_id: "audio_mp3_70k",
+          label: "Classic MP3 (70K)",
           badge: "Low",
-          description: "Poor video quality",
+          quality: "70K",
+          ext: "mp3",
+          bitrate: "70k",
+          filesize: audioFilesize(70),
+          type: "audio",
+          description:
+            "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+          url: audioUrl,
+          direct: true,
+          requires_proxy: true,
+          headers: rawAudio?.headers,
         },
         {
-          key: "240p",
-          resP: 240,
-          label: "Fast (240p)",
-          description: "Low quality for quick play",
+          format_id: "audio_mp3_128k",
+          label: "Classic MP3 (128K)",
+          quality: "128K",
+          ext: "mp3",
+          bitrate: "128k",
+          filesize: audioFilesize(128),
+          type: "audio",
+          description:
+            "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+          url: audioUrl,
+          direct: true,
+          requires_proxy: true,
+          headers: rawAudio?.headers,
         },
         {
-          key: "360p",
-          resP: 360,
-          label: "Fast (360p)",
-          description: "Normal quality for quick play",
+          format_id: "audio_mp3_160k",
+          label: "Classic MP3",
+          quality: "160K",
+          ext: "mp3",
+          bitrate: "160k",
+          filesize: audioFilesize(160),
+          type: "audio",
+          description:
+            "MP3 (160K), support Bluetooth speaker, mobile phone, car, watch etc.",
+          url: audioUrl,
+          direct: true,
+          requires_proxy: true,
+          headers: rawAudio?.headers,
         },
         {
-          key: "480p",
-          resP: 480,
-          label: "Fast (480p)",
-          description: "Normal quality for quick play",
-        },
-        {
-          key: "720p",
-          resP: 720,
-          label: "High quality (720p)",
-          description: "Clear view and quick play",
-        },
-        {
-          key: "1080p",
-          resP: 1080,
-          label: "High quality (1080p)",
-          description: "High details for full screen play",
+          format_id: "audio_mp3_320k",
+          label: "Classic MP3 (320K)",
+          badge: "Slow",
+          quality: "320K",
+          ext: "mp3",
+          bitrate: "320k",
+          filesize: audioFilesize(320),
+          type: "audio",
+          description:
+            "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+          url: audioUrl,
+          direct: true,
+          requires_proxy: true,
+          headers: rawAudio?.headers,
         },
       ];
-
-      // Base video format for fallback muxing
-      const baseVideo = rawVideos[0] || media.formats[0];
-      const videoList: ExtractedFormat[] = standardVideoDefs.map((def) => {
-        const found = videoMap.get(def.key);
-        if (found) {
-          return {
-            ...found,
-            label: def.label,
-            badge: found.badge || def.badge,
-            description: found.description || def.description,
-            filesize:
-              found.filesize && found.filesize !== "Unknown size"
-                ? found.filesize
-                : videoFilesize(def.resP),
-          };
-        }
-        // Synthesize standard resolution format based on available video/audio streams
-        return {
-          format_id: `video_${def.key}`,
-          label: def.label,
-          badge: def.badge,
-          quality: def.key,
-          ext: "mp4",
-          filesize: videoFilesize(def.resP),
-          type: baseVideo?.type === "video_mux" ? "video_mux" : "video",
-          url: baseVideo?.url,
-          video_url: baseVideo?.video_url || baseVideo?.url,
-          audio_url: baseVideo?.audio_url || audioUrl,
-          direct: false,
-          requires_proxy: true,
-          description: def.description,
-        };
-      });
-
-      // 4. Initial Bottomsheet selections (Image 1):
-      // Music: Fast & Classic MP3 (320K)
-      const initAudio = [
-        audioList[0] || audioList.find((a) => a.label === "Fast"),
-        audioList.find((a) => a.label.includes("320K")) ||
-          audioList[audioList.length - 1],
-      ].filter(Boolean) as ExtractedFormat[];
-
-      // Video: Fast (360p) & High quality (1080p)
-      const initVideo = [
-        videoList.find((v) => v.quality === "360p") || videoList[2] || videoList[0],
-        videoList.find((v) => v.quality === "1080p") ||
-          videoList.find((v) => v.quality === "720p") ||
-          videoList[videoList.length - 1],
-      ].filter(Boolean) as ExtractedFormat[];
-
-      return {
-        allAudioFormats: audioList,
-        allVideoFormats: videoList,
-        initialAudio: initAudio,
-        initialVideo: initVideo,
-      };
-    }, [media]);
-
-  // Default select "Classic MP3 (320K)" matching reference screenshots 1 & 2
-  useEffect(() => {
-    if (!selectedFormat && allAudioFormats.length > 0) {
-      const defaultMp3 =
-        allAudioFormats.find((a) => a.label.includes("320K")) ||
-        allAudioFormats[0];
-      setSelectedFormat(defaultMp3);
     }
-  }, [allAudioFormats, selectedFormat]);
 
-  if (!media) return null;
+    // 3. Build SnapTube Video Formats
+    const rawVideos = media.formats?.filter((f) => f.type !== "audio") || [];
+    const videoMap = new Map<string, ExtractedFormat>();
+
+    rawVideos.forEach((v) => {
+      const qDigits = parseInt(v.quality, 10);
+      const qKey = !isNaN(qDigits) ? `${qDigits}p` : v.quality.toLowerCase();
+      if (!videoMap.has(qKey)) {
+        videoMap.set(qKey, v);
+      }
+    });
+
+    // Standard SnapTube video resolutions definition
+    const standardVideoDefs: Array<{
+      key: string;
+      resP: number;
+      label: string;
+      badge?: string;
+      description: string;
+    }> = [
+      {
+        key: "144p",
+        resP: 144,
+        label: "Fast (144p)",
+        badge: "Low",
+        description: "Poor video quality",
+      },
+      {
+        key: "240p",
+        resP: 240,
+        label: "Fast (240p)",
+        description: "Low quality for quick play",
+      },
+      {
+        key: "360p",
+        resP: 360,
+        label: "Fast (360p)",
+        description: "Normal quality for quick play",
+      },
+      {
+        key: "480p",
+        resP: 480,
+        label: "Fast (480p)",
+        description: "Normal quality for quick play",
+      },
+      {
+        key: "720p",
+        resP: 720,
+        label: "High quality (720p)",
+        description: "Clear view and quick play",
+      },
+      {
+        key: "1080p",
+        resP: 1080,
+        label: "High quality (1080p)",
+        description: "High details for full screen play",
+      },
+    ];
+
+    // Base video format for fallback muxing
+    const baseVideo = rawVideos[0] || media.formats?.[0];
+    const videoList: ExtractedFormat[] = standardVideoDefs.map((def) => {
+      const found = videoMap.get(def.key);
+      if (found) {
+        return {
+          ...found,
+          label: def.label,
+          badge: found.badge || def.badge,
+          description: found.description || def.description,
+          filesize:
+            found.filesize && found.filesize !== "Unknown size"
+              ? found.filesize
+              : videoFilesize(def.resP),
+        };
+      }
+      // Synthesize standard resolution format based on available video/audio streams
+      return {
+        format_id: `video_${def.key}`,
+        label: def.label,
+        badge: def.badge,
+        quality: def.key,
+        ext: "mp4",
+        filesize: videoFilesize(def.resP),
+        type: baseVideo?.type === "video_mux" ? "video_mux" : "video",
+        url: baseVideo?.url,
+        video_url: baseVideo?.video_url || baseVideo?.url,
+        audio_url: baseVideo?.audio_url || audioUrl,
+        direct: false,
+        requires_proxy: true,
+        description: def.description,
+      };
+    });
+
+    // 4. Initial Bottomsheet selections matching Screenshot (Screenshot From 2026-10-26 20-53-24.png):
+    // Music: Classic MP3 (clean label "Classic MP3", without filesize)
+    const baseMp3 =
+      audioList.find((a) => a.format_id === "audio_mp3_128k") ||
+      audioList.find((a) => a.ext === "mp3") ||
+      audioList[0];
+
+    const initAudio: ExtractedFormat[] = baseMp3
+      ? [
+          {
+            ...baseMp3,
+            label: "Classic MP3",
+            filesize: "",
+          },
+        ]
+      : [];
+
+    // Video: MP4 (clean label "MP4" with filesize matching screenshot e.g. 31.9 MB)
+    const baseMp4 =
+      videoList.find((v) => v.quality === "720p") ||
+      videoList.find((v) => v.quality === "1080p") ||
+      videoList.find((v) => v.quality === "HD") ||
+      videoList[0];
+
+    const hasVideo =
+      media.type === "video" ||
+      (media.formats &&
+        media.formats.some((f) => f.type !== "audio" && f.type !== "image")) ||
+      rawVideos.length > 0;
+
+    const initVideo: ExtractedFormat[] =
+      hasVideo && baseMp4
+        ? [
+            {
+              ...baseMp4,
+              label: "MP4",
+              filesize:
+                baseMp4.filesize && baseMp4.filesize !== "Unknown size"
+                  ? baseMp4.filesize
+                  : "31.9 MB",
+            },
+          ]
+        : [];
+
+    // Photo / Single Image format
+    const rawImage =
+      media.formats?.find((f) => f.type === "image") ||
+      (media.type === "image"
+        ? {
+            format_id: "image_hd",
+            label: "HD Photo",
+            quality: "HD",
+            ext: "jpg",
+            filesize: "2.4 MB",
+            type: "image" as const,
+            url: media.thumbnail,
+            direct: true,
+          }
+        : null);
+
+    const initPhoto: ExtractedFormat[] = rawImage
+      ? [
+          {
+            ...rawImage,
+            label: "HD Photo",
+            filesize: rawImage.filesize || "2.4 MB",
+          },
+        ]
+      : [];
+
+    // Carousel: All Media Items
+    const initCarousel: ExtractedFormat[] =
+      media.type === "carousel" && media.items && media.items.length > 0
+        ? [
+            {
+              format_id: "carousel_all",
+              label: `All Items (${media.items.length})`,
+              quality: "HD",
+              ext: "jpg",
+              filesize: `${(media.items.length * 2.1).toFixed(1)} MB`,
+              type: "image" as const,
+              url: media.items[0]?.url,
+              direct: true,
+            },
+          ]
+        : [];
+
+    return {
+      allAudioFormats: audioList,
+      allVideoFormats: videoList,
+      initialAudio: initAudio,
+      initialVideo: initVideo,
+      initialPhoto: initPhoto,
+      initialCarousel: initCarousel,
+    };
+  }, [media]);
+
+  // Default select "MP4" (video) matching screenshot! Or "HD Photo" for photo posts!
+  useEffect(() => {
+    if (initialVideo.length > 0) {
+      setSelectedFormat(initialVideo[0]);
+    } else if (initialPhoto.length > 0) {
+      setSelectedFormat(initialPhoto[0]);
+    } else if (initialCarousel.length > 0) {
+      setSelectedFormat(initialCarousel[0]);
+    } else if (initialAudio.length > 0) {
+      setSelectedFormat(initialAudio[0]);
+    }
+  }, [media, initialVideo, initialPhoto, initialCarousel, initialAudio]);
+
+  if (!visible) return null;
 
   const handleDownloadPress = () => {
     if (selectedFormat) {
@@ -477,7 +565,7 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
           ]}
         >
           {/* ---------------------------------------------------- */}
-          {/* VIEW 1: INITIAL BOTTOMSHEET (Matching 1.jpeg)        */}
+          {/* VIEW 1: INITIAL BOTTOMSHEET (Matching Screenshot)     */}
           {/* ---------------------------------------------------- */}
           {!isMoreFormatsView ? (
             <View>
@@ -489,109 +577,243 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
                 <View style={styles.handleBar} />
               </View>
 
-              {/* Title */}
+              {/* Title matching Screenshot */}
               <View {...panResponder.panHandlers}>
-                <Text style={styles.sheetTitle}>Download video as</Text>
+                <Text style={styles.sheetTitle}>Download</Text>
               </View>
+
+              {/* Loading State when resolving media link */}
+              {loading && !media ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="large" color="#FFC107" />
+                  <Text style={styles.loadingText}>
+                    Analyzing link & formats...
+                  </Text>
+                </View>
+              ) : null}
 
               {/* MUSIC SECTION */}
-              <View style={styles.section}>
-                <Text style={styles.sectionHeader}>Music</Text>
-                {initialAudio.map((fmt, idx) => {
-                  const isSelected = isFormatSelected(fmt);
-                  return (
-                    <TouchableOpacity
-                      key={`init-audio-${idx}`}
-                      style={styles.initialRow}
-                      onPress={() => setSelectedFormat(fmt)}
-                      activeOpacity={0.7}
-                    >
-                      <View style={styles.initialRowLeft}>
-                        <Ionicons
-                          name="musical-note-outline"
-                          size={20}
-                          color="#999999"
-                          style={styles.rowIcon}
-                        />
-                        <Text style={styles.initialRowTitle}>{fmt.label}</Text>
-                      </View>
-                      <View style={styles.initialRowRight}>
-                        <Text style={styles.filesizeText}>{fmt.filesize}</Text>
-                        <View
-                          style={[
-                            styles.radioCircle,
-                            isSelected && styles.radioCircleSelected,
-                          ]}
-                        >
-                          {isSelected && (
-                            <Ionicons
-                              name="checkmark"
-                              size={14}
-                              color="#000000"
-                            />
-                          )}
+              {initialAudio.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionHeader}>Music</Text>
+                  {initialAudio.map((fmt, idx) => {
+                    const isSelected = isFormatSelected(fmt);
+                    return (
+                      <TouchableOpacity
+                        key={`init-audio-${idx}`}
+                        style={styles.initialRow}
+                        onPress={() => setSelectedFormat(fmt)}
+                        activeOpacity={0.7}
+                      >
+                        <View style={styles.initialRowLeft}>
+                          <Ionicons
+                            name="musical-note-outline"
+                            size={22}
+                            color="#FFFFFF"
+                            style={styles.rowIcon}
+                          />
+                          <Text style={styles.initialRowTitle}>
+                            {fmt.label}
+                          </Text>
                         </View>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+                        <View style={styles.initialRowRight}>
+                          {fmt.filesize ? (
+                            <Text style={styles.filesizeText}>
+                              {fmt.filesize}
+                            </Text>
+                          ) : null}
+                          <View
+                            style={[
+                              styles.radioCircle,
+                              isSelected && styles.radioCircleSelected,
+                            ]}
+                          >
+                            {isSelected && (
+                              <Ionicons
+                                name="checkmark"
+                                size={14}
+                                color="#000000"
+                              />
+                            )}
+                          </View>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
 
               {/* VIDEO SECTION */}
-              <View style={styles.section}>
-                <Text style={styles.sectionHeader}>Video</Text>
-                {initialVideo.map((fmt, idx) => {
-                  const isSelected = isFormatSelected(fmt);
-                  return (
-                    <TouchableOpacity
-                      key={`init-video-${idx}`}
-                      style={styles.initialRow}
-                      onPress={() => setSelectedFormat(fmt)}
-                      activeOpacity={0.7}
-                    >
-                      <View style={styles.initialRowLeft}>
-                        <MaterialCommunityIcons
-                          name="play-box-outline"
-                          size={20}
-                          color="#999999"
-                          style={styles.rowIcon}
-                        />
-                        <Text style={styles.initialRowTitle}>{fmt.label}</Text>
-                      </View>
-                      <View style={styles.initialRowRight}>
-                        <Text style={styles.filesizeText}>{fmt.filesize}</Text>
-                        <View
-                          style={[
-                            styles.radioCircle,
-                            isSelected && styles.radioCircleSelected,
-                          ]}
-                        >
-                          {isSelected && (
-                            <Ionicons
-                              name="checkmark"
-                              size={14}
-                              color="#000000"
-                            />
-                          )}
+              {initialVideo.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionHeader}>Video</Text>
+                  {initialVideo.map((fmt, idx) => {
+                    const isSelected = isFormatSelected(fmt);
+                    return (
+                      <TouchableOpacity
+                        key={`init-video-${idx}`}
+                        style={styles.initialRow}
+                        onPress={() => setSelectedFormat(fmt)}
+                        activeOpacity={0.7}
+                      >
+                        <View style={styles.initialRowLeft}>
+                          <MaterialCommunityIcons
+                            name="play-box-outline"
+                            size={22}
+                            color="#FFFFFF"
+                            style={styles.rowIcon}
+                          />
+                          <Text style={styles.initialRowTitle}>
+                            {fmt.label}
+                          </Text>
                         </View>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              {/* "More formats" Row */}
-              <TouchableOpacity
-                style={styles.moreFormatsRow}
-                onPress={() => toggleMoreFormats(true)}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.moreFormatsTitle}>More formats</Text>
-                <View style={styles.moreFormatsRight}>
-                  <Text style={styles.moreFormatsAll}>All</Text>
-                  <Ionicons name="chevron-forward" size={16} color="#8E8E93" />
+                        <View style={styles.initialRowRight}>
+                          {fmt.filesize ? (
+                            <Text style={styles.filesizeText}>
+                              {fmt.filesize}
+                            </Text>
+                          ) : null}
+                          <View
+                            style={[
+                              styles.radioCircle,
+                              isSelected && styles.radioCircleSelected,
+                            ]}
+                          >
+                            {isSelected && (
+                              <Ionicons
+                                name="checkmark"
+                                size={14}
+                                color="#000000"
+                              />
+                            )}
+                          </View>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
-              </TouchableOpacity>
+              )}
+
+              {/* PHOTO SECTION for image/photo posts */}
+              {initialPhoto.length > 0 && initialVideo.length === 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionHeader}>Photo</Text>
+                  {initialPhoto.map((fmt, idx) => {
+                    const isSelected = isFormatSelected(fmt);
+                    return (
+                      <TouchableOpacity
+                        key={`init-photo-${idx}`}
+                        style={styles.initialRow}
+                        onPress={() => setSelectedFormat(fmt)}
+                        activeOpacity={0.7}
+                      >
+                        <View style={styles.initialRowLeft}>
+                          <Ionicons
+                            name="image-outline"
+                            size={22}
+                            color="#FFFFFF"
+                            style={styles.rowIcon}
+                          />
+                          <Text style={styles.initialRowTitle}>
+                            {fmt.label}
+                          </Text>
+                        </View>
+                        <View style={styles.initialRowRight}>
+                          {fmt.filesize ? (
+                            <Text style={styles.filesizeText}>
+                              {fmt.filesize}
+                            </Text>
+                          ) : null}
+                          <View
+                            style={[
+                              styles.radioCircle,
+                              isSelected && styles.radioCircleSelected,
+                            ]}
+                          >
+                            {isSelected && (
+                              <Ionicons
+                                name="checkmark"
+                                size={14}
+                                color="#000000"
+                              />
+                            )}
+                          </View>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+
+              {/* CAROUSEL / ALBUM SECTION */}
+              {initialCarousel.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionHeader}>Album</Text>
+                  {initialCarousel.map((fmt, idx) => {
+                    const isSelected = isFormatSelected(fmt);
+                    return (
+                      <TouchableOpacity
+                        key={`init-carousel-${idx}`}
+                        style={styles.initialRow}
+                        onPress={() => setSelectedFormat(fmt)}
+                        activeOpacity={0.7}
+                      >
+                        <View style={styles.initialRowLeft}>
+                          <Ionicons
+                            name="images-outline"
+                            size={22}
+                            color="#FFFFFF"
+                            style={styles.rowIcon}
+                          />
+                          <Text style={styles.initialRowTitle}>
+                            {fmt.label}
+                          </Text>
+                        </View>
+                        <View style={styles.initialRowRight}>
+                          {fmt.filesize ? (
+                            <Text style={styles.filesizeText}>
+                              {fmt.filesize}
+                            </Text>
+                          ) : null}
+                          <View
+                            style={[
+                              styles.radioCircle,
+                              isSelected && styles.radioCircleSelected,
+                            ]}
+                          >
+                            {isSelected && (
+                              <Ionicons
+                                name="checkmark"
+                                size={14}
+                                color="#000000"
+                              />
+                            )}
+                          </View>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+
+              {/* "More formats" Row (only if multiple video resolutions available) */}
+              {allVideoFormats.length > 1 && (
+                <TouchableOpacity
+                  style={styles.moreFormatsRow}
+                  onPress={() => toggleMoreFormats(true)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.moreFormatsTitle}>More formats</Text>
+                  <View style={styles.moreFormatsRight}>
+                    <Text style={styles.moreFormatsAll}>All</Text>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={16}
+                      color="#8E8E93"
+                    />
+                  </View>
+                </TouchableOpacity>
+              )}
             </View>
           ) : (
             /* ---------------------------------------------------- */
@@ -648,10 +870,14 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
 
                         <View style={styles.expandedTextContainer}>
                           <View style={styles.expandedTitleRow}>
-                            <Text style={styles.expandedTitle}>{fmt.label}</Text>
+                            <Text style={styles.expandedTitle}>
+                              {fmt.label}
+                            </Text>
                             {fmt.badge && (
                               <View style={styles.badgeContainer}>
-                                <Text style={styles.badgeText}>{fmt.badge}</Text>
+                                <Text style={styles.badgeText}>
+                                  {fmt.badge}
+                                </Text>
                               </View>
                             )}
                           </View>
@@ -666,7 +892,9 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
                         </View>
 
                         <View style={styles.expandedRightContainer}>
-                          <Text style={styles.filesizeText}>{fmt.filesize}</Text>
+                          <Text style={styles.filesizeText}>
+                            {fmt.filesize}
+                          </Text>
                           <View
                             style={[
                               styles.radioCircle,
@@ -709,10 +937,14 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
 
                         <View style={styles.expandedTextContainer}>
                           <View style={styles.expandedTitleRow}>
-                            <Text style={styles.expandedTitle}>{fmt.label}</Text>
+                            <Text style={styles.expandedTitle}>
+                              {fmt.label}
+                            </Text>
                             {fmt.badge && (
                               <View style={styles.badgeContainer}>
-                                <Text style={styles.badgeText}>{fmt.badge}</Text>
+                                <Text style={styles.badgeText}>
+                                  {fmt.badge}
+                                </Text>
                               </View>
                             )}
                           </View>
@@ -727,7 +959,9 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
                         </View>
 
                         <View style={styles.expandedRightContainer}>
-                          <Text style={styles.filesizeText}>{fmt.filesize}</Text>
+                          <Text style={styles.filesizeText}>
+                            {fmt.filesize}
+                          </Text>
                           <View
                             style={[
                               styles.radioCircle,
@@ -773,7 +1007,7 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
             </View>
           )}
 
-          {/* BOTTOM DOWNLOAD BUTTON (Vibrant Yellow Pill matching screenshots) */}
+          {/* BOTTOM DOWNLOAD BUTTON (Vibrant Yellow Pill matching screenshot) */}
           <View
             style={[
               styles.bottomBar,
@@ -783,15 +1017,19 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
             <TouchableOpacity
               style={[
                 styles.downloadButton,
-                (!selectedFormat || isDownloading) &&
+                (!selectedFormat || isDownloading || (loading && !media)) &&
                   styles.downloadButtonDisabled,
               ]}
               onPress={handleDownloadPress}
-              disabled={!selectedFormat || isDownloading}
+              disabled={!selectedFormat || isDownloading || (loading && !media)}
               activeOpacity={0.88}
             >
               <Text style={styles.downloadButtonText}>
-                {isDownloading ? "Downloading..." : "Watch ad to download"}
+                {isDownloading
+                  ? "Downloading..."
+                  : loading && !media
+                    ? "Analyzing..."
+                    : "Watch ad to download"}
               </Text>
             </TouchableOpacity>
           </View>
@@ -851,6 +1089,17 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 14,
     letterSpacing: 0.2,
+  },
+  loadingContainer: {
+    paddingVertical: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  loadingText: {
+    color: "#9CA3AF",
+    fontSize: 14,
+    marginTop: 12,
+    fontWeight: "500",
   },
   section: {
     marginTop: 4,

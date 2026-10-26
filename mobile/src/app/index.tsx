@@ -421,6 +421,7 @@ export default function DownloaderScreen() {
     // Navigate to home so the result card & format modal are visible
     setCurrentView("home");
     setUrl(cleanUrl);
+    setFormatModalVisible(true);
     handleFetch(cleanUrl);
   };
 
@@ -484,6 +485,7 @@ export default function DownloaderScreen() {
 
     setLoading(true);
     setMediaData(null);
+    setFormatModalVisible(true);
     setClipboardDetectedUrl(null);
     setSelectedCarouselIndices(new Set());
     setIsCarouselSelectMode(false);
@@ -498,10 +500,8 @@ export default function DownloaderScreen() {
         data?.formats?.length,
       );
       setMediaData(data);
-      if (data.type === "video") {
-        console.log("[SnapDrop] Opening FormatPickerModal!");
-        setFormatModalVisible(true);
-      }
+      // Open FormatPickerModal bottomsheet for all social media (video, photo, carousel, audio)
+      setFormatModalVisible(true);
     } catch (error: any) {
       console.error("[SnapDrop] extractInfo error:", error);
       const msg = (error?.message || "").toLowerCase();
@@ -522,11 +522,13 @@ export default function DownloaderScreen() {
           toFetch.includes("pin.it") ||
           toFetch.includes("pinterest.com"))
       ) {
+        setFormatModalVisible(false);
         setFallbackUrl(toFetch);
         setShowFallbackModal(true);
         return;
       }
 
+      setFormatModalVisible(false);
       Alert.alert(
         "Extraction Failed",
         error.message || "Could not fetch media information.",
@@ -556,6 +558,15 @@ export default function DownloaderScreen() {
     setCurrentDownloadTitle(mediaData.title);
 
     try {
+      if (format.type === "image" && mediaData.type === "image") {
+        await startDownloadSingleImage();
+        return;
+      }
+      if (format.type === "image" && mediaData.type === "carousel") {
+        await handleDownloadAllCarousel();
+        return;
+      }
+
       const downloadUrl = await ApiService.getDownloadUrl(
         format,
         mediaData.title,
@@ -1329,6 +1340,7 @@ export default function DownloaderScreen() {
         {/* Format Picker Modal */}
         <FormatPickerModal
           visible={formatModalVisible}
+          loading={loading}
           media={mediaData}
           onClose={() => {
             setFormatModalVisible(false);
@@ -1741,6 +1753,7 @@ export default function DownloaderScreen() {
       {/* Format Selection Bottom Sheet Modal */}
       <FormatPickerModal
         visible={formatModalVisible}
+        loading={loading}
         media={mediaData}
         onClose={() => {
           setFormatModalVisible(false);

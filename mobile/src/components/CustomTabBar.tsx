@@ -54,23 +54,44 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
   descriptors,
   navigation,
 }) => {
+  const currentRoute = state.routes[state.index];
+  const currentOptions = currentRoute
+    ? descriptors[currentRoute.key]?.options
+    : undefined;
+
+  // Hide tab bar if current active screen requests it (e.g. WhatsApp status screen or modals)
+  if (currentOptions?.tabBarStyle?.display === "none") {
+    return null;
+  }
+
+  // Strictly filter routes: only allow configured tabs (Download, Play, Settings)
+  const visibleRoutes = state.routes.filter((route) => {
+    // Only allow tabs defined in TAB_CONFIGS
+    if (!TAB_CONFIGS[route.name]) {
+      return false;
+    }
+
+    const { options } = descriptors[route.key] || {};
+
+    // Skip hidden routes
+    if ((options as any)?.href === null) {
+      return false;
+    }
+
+    if (options?.tabBarItemStyle?.display === "none") {
+      return false;
+    }
+
+    return true;
+  });
+
   return (
     <View style={styles.tabBarContainer}>
       <View style={styles.tabBarInner}>
-        {state.routes.map((route, index) => {
-          const { options } = descriptors[route.key];
-
-          // Skip hidden routes
-          if ((options as any).href === null) {
-            return null;
-          }
-
-          const isFocused = state.index === index;
-          const config = TAB_CONFIGS[route.name] || {
-            label: options.title || route.name,
-            activeIcon: "ellipse",
-            inactiveIcon: "ellipse-outline",
-          };
+        {visibleRoutes.map((route) => {
+          const { options } = descriptors[route.key] || {};
+          const isFocused = state.routes[state.index]?.key === route.key;
+          const config = TAB_CONFIGS[route.name];
 
           const onPress = () => {
             const event = navigation.emit({
@@ -96,7 +117,9 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
               key={route.key}
               accessibilityRole="button"
               accessibilityState={isFocused ? { selected: true } : {}}
-              accessibilityLabel={options.tabBarAccessibilityLabel}
+              accessibilityLabel={
+                options?.tabBarAccessibilityLabel || config.label
+              }
               onPress={onPress}
               onLongPress={onLongPress}
               style={styles.tabItem}
