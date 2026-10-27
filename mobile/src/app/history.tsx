@@ -822,10 +822,10 @@ const styles = StyleSheet.create({
     borderRadius: 7,
   },
   segmentItemActive: {
-    backgroundColor: "#2C2C2E",
+    backgroundColor: "#FFFFFF",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.25,
     shadowRadius: 2,
     elevation: 2,
   },
@@ -835,8 +835,8 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   segmentTextActive: {
-    fontWeight: "600",
-    color: "#FFFFFF",
+    fontWeight: "700",
+    color: "#000000",
   },
 
   // ------------------------------------
