@@ -18,8 +18,8 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import {
   StorageService,
   AppSettings,
@@ -41,28 +41,28 @@ const QUALITY_OPTIONS: QualityOption[] = [
   {
     id: "ask",
     label: "Ask Every Time",
-    badge: "DEFAULT",
+    badge: "Ask",
     badgeColor: "#8E8E93",
     desc: "Choose resolution and format each time you download",
   },
   {
     id: "1080p",
     label: "Best (1080p FHD)",
-    badge: "1080p",
+    badge: "1080p FHD",
     badgeColor: "#0A84FF",
     desc: "Full HD clarity with crisp video fidelity",
   },
   {
     id: "720p",
     label: "Standard (720p HD)",
-    badge: "720p",
+    badge: "720p HD",
     badgeColor: "#30D158",
     desc: "Balanced file size and fast download speed",
   },
   {
     id: "audio",
     label: "Audio Only (MP3)",
-    badge: "320K",
+    badge: "MP3 320K",
     badgeColor: "#BF5AF2",
     desc: "Extract clean audio track without video stream",
   },
@@ -71,7 +71,7 @@ const QUALITY_OPTIONS: QualityOption[] = [
 interface SupportedPlatform {
   name: string;
   tag: string;
-  icon: string;
+  icon: keyof typeof Ionicons.glyphMap;
   color: string;
   features: string;
 }
@@ -131,6 +131,7 @@ const PLATFORMS: SupportedPlatform[] = [
 type ActiveSheet = "none" | "quality" | "platforms" | "policy" | "server";
 
 export default function SettingsScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
   const [historyCount, setHistoryCount] = useState<number>(0);
@@ -140,7 +141,7 @@ export default function SettingsScreen() {
   const [testingServer, setTestingServer] = useState(false);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
 
-  // Hidden Easter Egg developer tap counter
+  // Hidden Easter Egg developer tap counter (5 taps on version)
   const devTapCountRef = useRef(0);
   const devTapTimerRef = useRef<any>(null);
 
@@ -202,22 +203,22 @@ export default function SettingsScreen() {
 
   const handleClearHistory = () => {
     if (historyCount === 0) {
-      Alert.alert("Library Empty", "There are no previous download records to clear.");
+      Alert.alert("Clean", "No previous download records to clear.");
       return;
     }
 
     Alert.alert(
-      "Clear Download Records",
-      `Are you sure you want to clear ${historyCount} download records? Media files already saved to your phone Photos / Gallery will remain safe.`,
+      "Clean Download Records",
+      `Are you sure you want to clean ${historyCount} download records? Downloaded media files saved to your phone Photos & Gallery will remain safe.`,
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Clear Records",
+          text: "Clean Now",
           style: "destructive",
           onPress: async () => {
             await StorageService.clearHistory();
             setHistoryCount(0);
-            Alert.alert("Cleared", "Download records have been reset.");
+            Alert.alert("Cleaned", "Download records have been reset.");
           },
         },
       ],
@@ -226,8 +227,8 @@ export default function SettingsScreen() {
 
   const handleResetSettings = () => {
     Alert.alert(
-      "Reset All Settings",
-      "Restore all preferences to default values?",
+      "Reset to Defaults",
+      "Restore all settings and preferences to default values?",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -314,22 +315,9 @@ export default function SettingsScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
-      {/* iOS Large Title Header */}
-      <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 20) + 10 }]}>
-        <View style={styles.headerTopRow}>
-          <Text style={styles.largeTitle}>Settings</Text>
-          <TouchableOpacity
-            style={styles.headerActionBtn}
-            onPress={() => setActiveSheet("platforms")}
-            activeOpacity={0.7}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <View style={styles.platformsPill}>
-              <Ionicons name="sparkles" size={13} color={Colors.primary} />
-              <Text style={styles.platformsPillText}>7 Platforms</Text>
-            </View>
-          </TouchableOpacity>
-        </View>
+      {/* Top Header: Simple Left-Aligned Title matching refence/1.jpeg */}
+      <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 20) + 12 }]}>
+        <Text style={styles.headerTitle}>Settings</Text>
       </View>
 
       <ScrollView
@@ -340,254 +328,248 @@ export default function SettingsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Apple ID Style Premium Hero Identity Card */}
-        <LinearGradient
-          colors={["#262629", "#1B1B1D"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroCard}
+        {/* ======================================================== */}
+        {/* SECTION 1: General */}
+        {/* ======================================================== */}
+        <Text style={styles.sectionHeader}>General</Text>
+
+        {/* 1. Download settings */}
+        <TouchableOpacity
+          style={styles.flatRow}
+          activeOpacity={0.7}
+          onPress={() => setActiveSheet("quality")}
         >
-          <View style={styles.heroTopRow}>
-            <Image
-              source={require("../../assets/images/icon.png")}
-              style={styles.heroAppIcon}
-              resizeMode="contain"
-            />
-            <View style={styles.heroTextCol}>
-              <View style={styles.heroTitleRow}>
-                <Text style={styles.heroTitle}>SnapDrop</Text>
-                <View style={styles.proPill}>
-                  <Text style={styles.proPillText}>PRO</Text>
-                </View>
-              </View>
-              <Text style={styles.heroSubtitle}>Universal Media Saver & Downloader</Text>
-              <View style={styles.statusRow}>
-                <View style={styles.statusDot} />
-                <Text style={styles.statusText}>Ad-Protected & Ready</Text>
-              </View>
-            </View>
+          <View style={styles.flatRowLeft}>
+            <Ionicons name="arrow-down-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Text style={styles.rowTitle}>Download settings</Text>
           </View>
-
-          {/* Quick Metrics Bar */}
-          <View style={styles.heroStatsDivider} />
-          <View style={styles.heroStatsRow}>
-            <View style={styles.statItem}>
-              <Text style={styles.statValue}>{historyCount}</Text>
-              <Text style={styles.statLabel}>Saved Files</Text>
-            </View>
-            <View style={styles.statSeparator} />
-            <View style={styles.statItem}>
-              <Text style={styles.statValue}>4K Ultra</Text>
-              <Text style={styles.statLabel}>Max Quality</Text>
-            </View>
-            <View style={styles.statSeparator} />
-            <View style={styles.statItem}>
-              <Text style={styles.statValue}>100%</Text>
-              <Text style={styles.statLabel}>Private</Text>
-            </View>
+          <View style={styles.flatRowRight}>
+            <Text style={styles.rightSubtext}>{currentQualityObj.badge}</Text>
+            <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
           </View>
-        </LinearGradient>
+        </TouchableOpacity>
 
-        {/* Section 1: DOWNLOAD PREFERENCES */}
-        <Text style={styles.sectionHeader}>DOWNLOAD PREFERENCES</Text>
-        <View style={styles.groupedCard}>
-          {/* Preferred Quality Row */}
-          <TouchableOpacity
-            style={styles.tableRow}
-            onPress={() => setActiveSheet("quality")}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemOrange }]}>
-              <Ionicons name="film" size={17} color="#FFFFFF" />
-            </View>
-            <View style={styles.rowContent}>
-              <Text style={styles.rowTitle}>Default Quality</Text>
-              <Text style={styles.rowSub}>Auto-select resolution on link fetch</Text>
-            </View>
-            <View style={styles.detailPill}>
-              <Text style={styles.detailPillText}>{currentQualityObj.badge}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} style={styles.chevron} />
-          </TouchableOpacity>
-
-          <View style={styles.rowDivider} />
-
-          {/* Save to Photos Gallery */}
-          <View style={styles.tableRow}>
-            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemGreen }]}>
-              <Ionicons name="images" size={17} color="#FFFFFF" />
-            </View>
-            <View style={styles.rowContent}>
-              <Text style={styles.rowTitle}>Save to Photos</Text>
-              <Text style={styles.rowSub}>Auto-export files to device Gallery (DCIM)</Text>
-            </View>
-            <Switch
-              value={settings.saveToGallery}
-              onValueChange={toggleGallery}
-              thumbColor={Platform.OS === "android" ? (settings.saveToGallery ? "#000000" : "#8E8E93") : "#FFFFFF"}
-              trackColor={{
-                false: "#3A3A3C",
-                true: Colors.primary,
-              }}
-              ios_backgroundColor="#3A3A3C"
-            />
+        {/* 2. Save to Gallery */}
+        <View style={styles.flatRow}>
+          <View style={styles.flatRowLeft}>
+            <Ionicons name="images-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Text style={styles.rowTitle}>Save to Gallery</Text>
           </View>
-
-          <View style={styles.rowDivider} />
-
-          {/* Clipboard Auto-detect */}
-          <View style={styles.tableRow}>
-            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemIndigo }]}>
-              <Ionicons name="clipboard" size={17} color="#FFFFFF" />
-            </View>
-            <View style={styles.rowContent}>
-              <Text style={styles.rowTitle}>Clipboard Detection</Text>
-              <Text style={styles.rowSub}>Prompt to download copied video links</Text>
-            </View>
-            <Switch
-              value={settings.autoDetectClipboard}
-              onValueChange={toggleClipboard}
-              thumbColor={Platform.OS === "android" ? (settings.autoDetectClipboard ? "#000000" : "#8E8E93") : "#FFFFFF"}
-              trackColor={{
-                false: "#3A3A3C",
-                true: Colors.primary,
-              }}
-              ios_backgroundColor="#3A3A3C"
-            />
-          </View>
+          <Switch
+            value={settings.saveToGallery}
+            onValueChange={toggleGallery}
+            thumbColor={Platform.OS === "android" ? (settings.saveToGallery ? "#000000" : "#8E8E93") : "#FFFFFF"}
+            trackColor={{
+              false: "#3A3A3C",
+              true: Colors.primary,
+            }}
+            ios_backgroundColor="#3A3A3C"
+          />
         </View>
 
-        {/* Section 2: DATA & STORAGE */}
-        <Text style={styles.sectionHeader}>DATA & STORAGE</Text>
-        <View style={styles.groupedCard}>
-          <TouchableOpacity
-            style={styles.tableRow}
-            onPress={handleClearHistory}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemRed }]}>
-              <Ionicons name="trash" size={17} color="#FFFFFF" />
-            </View>
-            <View style={styles.rowContent}>
-              <Text style={[styles.rowTitle, { color: Colors.danger }]}>Clear Download Records</Text>
-              <Text style={styles.rowSub}>
-                {historyCount > 0 ? `${historyCount} items in library • Photos safe` : "No download history"}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} style={styles.chevron} />
-          </TouchableOpacity>
+        {/* 3. Auto-detect copied links */}
+        <View style={styles.flatRow}>
+          <View style={styles.flatRowLeft}>
+            <Ionicons name="link-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Text style={styles.rowTitle}>Auto-detect copied links</Text>
+          </View>
+          <Switch
+            value={settings.autoDetectClipboard}
+            onValueChange={toggleClipboard}
+            thumbColor={Platform.OS === "android" ? (settings.autoDetectClipboard ? "#000000" : "#8E8E93") : "#FFFFFF"}
+            trackColor={{
+              false: "#3A3A3C",
+              true: Colors.primary,
+            }}
+            ios_backgroundColor="#3A3A3C"
+          />
         </View>
 
-        {/* Section 3: ABOUT & SUPPORT */}
-        <Text style={styles.sectionHeader}>ABOUT & SUPPORT</Text>
-        <View style={styles.groupedCard}>
-          {/* Supported Sites */}
-          <TouchableOpacity
-            style={styles.tableRow}
-            onPress={() => setActiveSheet("platforms")}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemPink }]}>
-              <Ionicons name="globe" size={17} color="#FFFFFF" />
-            </View>
-            <View style={styles.rowContent}>
-              <Text style={styles.rowTitle}>Supported Sites</Text>
-              <Text style={styles.rowSub}>YouTube, Instagram, TikTok, Facebook, X, & more</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} style={styles.chevron} />
-          </TouchableOpacity>
+        {/* ======================================================== */}
+        {/* SECTION 2: Download tools */}
+        {/* ======================================================== */}
+        <Text style={styles.sectionHeader}>Download tools</Text>
 
-          <View style={styles.rowDivider} />
+        {/* 1. WhatsApp status saver */}
+        <TouchableOpacity
+          style={styles.flatRow}
+          activeOpacity={0.7}
+          onPress={() => router.push("/whatsapp")}
+        >
+          <View style={styles.flatRowLeft}>
+            <Ionicons name="logo-whatsapp" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Text style={styles.rowTitle}>WhatsApp status saver</Text>
+          </View>
+          <View style={styles.flatRowRight}>
+            <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
+          </View>
+        </TouchableOpacity>
 
-          {/* Privacy & Fair-Use */}
-          <TouchableOpacity
-            style={styles.tableRow}
-            onPress={() => setActiveSheet("policy")}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemBlue }]}>
-              <Ionicons name="shield-checkmark" size={17} color="#FFFFFF" />
-            </View>
-            <View style={styles.rowContent}>
-              <Text style={styles.rowTitle}>Privacy & Fair-Use</Text>
-              <Text style={styles.rowSub}>Terms for personal backups & offline storage</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} style={styles.chevron} />
-          </TouchableOpacity>
+        {/* 2. Offline library */}
+        <TouchableOpacity
+          style={styles.flatRow}
+          activeOpacity={0.7}
+          onPress={() => router.push("/history")}
+        >
+          <View style={styles.flatRowLeft}>
+            <Ionicons name="folder-open-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Text style={styles.rowTitle}>Offline library</Text>
+          </View>
+          <View style={styles.flatRowRight}>
+            <Text style={styles.rightSubtext}>{historyCount} files</Text>
+            <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
+          </View>
+        </TouchableOpacity>
 
-          <View style={styles.rowDivider} />
+        {/* ======================================================== */}
+        {/* SECTION 3: Phone clean (Storage & Cleanup) */}
+        {/* Matches Yellow Pill Badge in refence/1.jpeg */}
+        {/* ======================================================== */}
+        <Text style={styles.sectionHeader}>Phone clean</Text>
 
-          {/* Reset Settings */}
-          <TouchableOpacity
-            style={styles.tableRow}
-            onPress={handleResetSettings}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.iconSquircle, { backgroundColor: "#3A3A3C" }]}>
-              <Ionicons name="refresh" size={17} color={Colors.primary} />
-            </View>
-            <View style={styles.rowContent}>
-              <Text style={styles.rowTitle}>Reset to Defaults</Text>
-              <Text style={styles.rowSub}>Restore factory configurations</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} style={styles.chevron} />
-          </TouchableOpacity>
-        </View>
+        {/* 1. Junk clean (Clear Download History) */}
+        <TouchableOpacity
+          style={styles.flatRow}
+          activeOpacity={0.7}
+          onPress={handleClearHistory}
+        >
+          <View style={styles.flatRowLeft}>
+            <Ionicons name="trash-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Text style={styles.rowTitle}>Junk clean</Text>
+          </View>
+          <View style={styles.yellowPillBadge}>
+            <Ionicons name="trash" size={13} color="#000000" />
+            <Text style={styles.yellowPillText}>
+              {historyCount > 0 ? `${historyCount} items` : "Clean"}
+            </Text>
+          </View>
+        </TouchableOpacity>
 
-        {/* Section 4: DEVELOPER (Secret Easter Egg - Unlocked via 5 Taps) */}
+        {/* 2. Storage location */}
+        <TouchableOpacity
+          style={styles.flatRow}
+          activeOpacity={0.7}
+          onPress={() => {
+            Alert.alert(
+              "Storage Location",
+              "Downloaded videos and audio tracks are saved directly to your phone's DCIM & Photos gallery.",
+            );
+          }}
+        >
+          <View style={styles.flatRowLeft}>
+            <Ionicons name="phone-portrait-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Text style={styles.rowTitle}>Storage location</Text>
+          </View>
+          <View style={styles.flatRowRight}>
+            <Text style={styles.rightSubtext}>DCIM / Photos</Text>
+            <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
+          </View>
+        </TouchableOpacity>
+
+        {/* ======================================================== */}
+        {/* SECTION 4: About */}
+        {/* ======================================================== */}
+        <Text style={styles.sectionHeader}>About</Text>
+
+        {/* 1. Supported platforms */}
+        <TouchableOpacity
+          style={styles.flatRow}
+          activeOpacity={0.7}
+          onPress={() => setActiveSheet("platforms")}
+        >
+          <View style={styles.flatRowLeft}>
+            <Ionicons name="globe-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Text style={styles.rowTitle}>Supported platforms</Text>
+          </View>
+          <View style={styles.flatRowRight}>
+            <Text style={styles.rightSubtext}>7 sites</Text>
+            <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
+          </View>
+        </TouchableOpacity>
+
+        {/* 2. Fair-Use & Privacy guidelines */}
+        <TouchableOpacity
+          style={styles.flatRow}
+          activeOpacity={0.7}
+          onPress={() => setActiveSheet("policy")}
+        >
+          <View style={styles.flatRowLeft}>
+            <Ionicons name="shield-checkmark-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Text style={styles.rowTitle}>Fair-Use & Privacy</Text>
+          </View>
+          <View style={styles.flatRowRight}>
+            <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
+          </View>
+        </TouchableOpacity>
+
+        {/* 3. Reset to defaults */}
+        <TouchableOpacity
+          style={styles.flatRow}
+          activeOpacity={0.7}
+          onPress={handleResetSettings}
+        >
+          <View style={styles.flatRowLeft}>
+            <Ionicons name="refresh-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Text style={styles.rowTitle}>Reset to defaults</Text>
+          </View>
+          <View style={styles.flatRowRight}>
+            <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
+          </View>
+        </TouchableOpacity>
+
+        {/* ======================================================== */}
+        {/* SECTION 5: DEVELOPER (Secret Easter Egg - Unlocked via 5 Taps) */}
+        {/* ======================================================== */}
         {devModeEnabled && (
           <>
             <Text style={[styles.sectionHeader, { color: Colors.primary }]}>
-              DEVELOPER: SERVER & ENGINE ⚡
+              Developer Engine ⚡
             </Text>
-            <View style={[styles.groupedCard, { borderColor: "rgba(255, 193, 7, 0.3)" }]}>
-              <TouchableOpacity
-                style={styles.tableRow}
-                onPress={() => setActiveSheet("server")}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.iconSquircle, { backgroundColor: Colors.systemTeal }]}>
-                  <Ionicons name="server" size={17} color="#FFFFFF" />
-                </View>
-                <View style={styles.rowContent}>
-                  <Text style={styles.rowTitle}>Backend Server Host</Text>
-                  <Text style={styles.rowSub} numberOfLines={1}>
-                    {backendUrl}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} style={styles.chevron} />
-              </TouchableOpacity>
 
-              <View style={styles.rowDivider} />
+            <TouchableOpacity
+              style={styles.flatRow}
+              activeOpacity={0.7}
+              onPress={() => setActiveSheet("server")}
+            >
+              <View style={styles.flatRowLeft}>
+                <Ionicons name="server-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+                <Text style={styles.rowTitle}>Backend server host</Text>
+              </View>
+              <View style={styles.flatRowRight}>
+                <Text style={[styles.rightSubtext, { maxWidth: 120 }]} numberOfLines={1}>
+                  {backendUrl ? backendUrl.replace(/^https?:\/\//, "") : "Default"}
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
+              </View>
+            </TouchableOpacity>
 
-              <TouchableOpacity
-                style={styles.tableRow}
-                onPress={testServerConnection}
-                disabled={testingServer}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.iconSquircle, { backgroundColor: Colors.systemGreen }]}>
-                  <Ionicons name="pulse" size={17} color="#FFFFFF" />
-                </View>
-                <View style={styles.rowContent}>
-                  <Text style={styles.rowTitle}>Test Connection</Text>
-                  <Text style={styles.rowSub}>Ping engine health check endpoint</Text>
-                </View>
+            <TouchableOpacity
+              style={styles.flatRow}
+              activeOpacity={0.7}
+              onPress={testServerConnection}
+              disabled={testingServer}
+            >
+              <View style={styles.flatRowLeft}>
+                <Ionicons name="pulse-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+                <Text style={styles.rowTitle}>Test connection</Text>
+              </View>
+              <View style={styles.flatRowRight}>
                 {testingServer ? (
                   <ActivityIndicator size="small" color={Colors.primary} />
                 ) : (
-                  <View style={styles.pingBadge}>
-                    <Text style={styles.pingBadgeText}>
+                  <View style={styles.pingPill}>
+                    <Text style={styles.pingPillText}>
                       {latencyMs ? `${latencyMs}ms` : "Ping"}
                     </Text>
                   </View>
                 )}
-              </TouchableOpacity>
-            </View>
+                <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
+              </View>
+            </TouchableOpacity>
           </>
         )}
 
-        {/* Branding Footer with 5-tap Developer Trigger */}
+        {/* Clean Minimalist App Footer with 5-tap Easter Egg */}
         <View style={styles.footerContainer}>
           <Image
             source={require("../../assets/images/icon.png")}
@@ -652,14 +634,14 @@ export default function SettingsScreen() {
             {activeSheet === "quality" && (
               <View>
                 <View style={styles.sheetHeader}>
-                  <Text style={styles.sheetHeaderTitle}>Default Quality</Text>
+                  <Text style={styles.sheetHeaderTitle}>Download Settings</Text>
                   <TouchableOpacity onPress={() => closeSheet()} style={styles.sheetDoneBtn}>
                     <Text style={styles.sheetDoneText}>Done</Text>
                   </TouchableOpacity>
                 </View>
 
                 <Text style={styles.sheetDescription}>
-                  Select your default resolution preference. 4K and highest available formats will always remain selectable in the format picker.
+                  Select your default resolution preference. Higher resolutions like 4K and 2K remain selectable in download options.
                 </Text>
 
                 <View style={styles.qualityList}>
@@ -717,7 +699,7 @@ export default function SettingsScreen() {
                 </View>
 
                 <Text style={styles.sheetDescription}>
-                  SnapDrop automatically resolves video and image links from all major platforms:
+                  SnapDrop seamlessly parses video and audio media across all major networks:
                 </Text>
 
                 <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
@@ -757,7 +739,7 @@ export default function SettingsScreen() {
                       <View style={{ flex: 1 }}>
                         <Text style={styles.policyHeading}>100% Private & No Accounts</Text>
                         <Text style={styles.policyText}>
-                          SnapDrop does not require user accounts, passwords, or tracking. Downloads happen directly between your device and verified content CDNs.
+                          SnapDrop does not require accounts, sign-ins, or telemetry. Media downloads occur directly between your device and verified content CDNs.
                         </Text>
                       </View>
                     </View>
@@ -767,7 +749,7 @@ export default function SettingsScreen() {
                       <View style={{ flex: 1 }}>
                         <Text style={styles.policyHeading}>Local Storage Only</Text>
                         <Text style={styles.policyText}>
-                          Your downloaded media files are stored locally on your device storage (DCIM / Photos folder). Nothing is retained or indexed on our servers.
+                          Downloaded media files are stored locally on your device storage (DCIM / Photos folder). Nothing is retained or indexed on external servers.
                         </Text>
                       </View>
                     </View>
@@ -844,263 +826,131 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: Colors.background, // Deep Dark #171717 matching refence/1.jpeg
   },
   headerContainer: {
     paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingBottom: 14,
     backgroundColor: Colors.background,
   },
-  headerTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  largeTitle: {
-    fontSize: 34,
+  headerTitle: {
+    fontSize: 26,
     fontWeight: "700",
-    color: Colors.text,
-    letterSpacing: -0.6,
-  },
-  headerActionBtn: {
-    padding: 2,
-  },
-  platformsPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: "rgba(255, 193, 7, 0.12)",
-    borderColor: "rgba(255, 193, 7, 0.28)",
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
-  },
-  platformsPillText: {
-    color: Colors.primary,
-    fontSize: 12,
-    fontWeight: "600",
+    color: "#FFFFFF",
+    letterSpacing: -0.4,
   },
   scroll: {
     flex: 1,
   },
   content: {
-    paddingHorizontal: 16,
     paddingTop: 4,
   },
 
-  // Premium Hero Profile Card
-  heroCard: {
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    marginBottom: 20,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 4,
+  // Flat Minimalist Section Header from refence/1.jpeg
+  sectionHeader: {
+    fontSize: 13.5,
+    fontWeight: "500",
+    color: "#7E7E82",
+    paddingHorizontal: 20,
+    marginTop: 22,
+    marginBottom: 6,
   },
-  heroTopRow: {
+
+  // Flat Row without Card Container or Boxes matching refence/1.jpeg
+  flatRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 15,
+    minHeight: 52,
   },
-  heroAppIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.12)",
-    marginRight: 14,
-  },
-  heroTextCol: {
+  flatRowLeft: {
+    flexDirection: "row",
+    alignItems: "center",
     flex: 1,
+    paddingRight: 12,
   },
-  heroTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
+  rowIcon: {
+    width: 24,
+    textAlign: "center",
+    marginRight: 18,
   },
-  heroTitle: {
-    fontSize: 19,
-    fontWeight: "700",
+  rowTitle: {
+    fontSize: 16,
     color: "#FFFFFF",
-    letterSpacing: -0.3,
+    fontWeight: "400",
+    letterSpacing: -0.2,
   },
-  proPill: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  proPillText: {
-    color: "#000000",
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 0.6,
-  },
-  heroSubtitle: {
-    fontSize: 12.5,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-  statusRow: {
+  flatRowRight: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    marginTop: 4,
   },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: Colors.systemGreen,
-  },
-  statusText: {
-    fontSize: 11.5,
-    fontWeight: "500",
-    color: Colors.systemGreen,
-  },
-  heroStatsDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
-    marginVertical: 12,
-  },
-  heroStatsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-  },
-  statItem: {
-    alignItems: "center",
-    flex: 1,
-  },
-  statValue: {
+  rightSubtext: {
     fontSize: 14,
-    fontWeight: "700",
-    color: "#FFFFFF",
-  },
-  statLabel: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-  statSeparator: {
-    width: 1,
-    height: 20,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
-  },
-
-  // Grouped iOS Cards
-  sectionHeader: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: Colors.textSecondary,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    marginBottom: 8,
-    marginLeft: 6,
-  },
-  groupedCard: {
-    backgroundColor: Colors.backgroundCard,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
-    overflow: "hidden",
-    marginBottom: 22,
-  },
-  tableRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 13,
-    paddingHorizontal: 16,
-    minHeight: 56,
-  },
-  iconSquircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 14,
-  },
-  rowContent: {
-    flex: 1,
-    marginRight: 10,
-  },
-  rowTitle: {
-    fontSize: 15.5,
-    fontWeight: "500",
-    color: "#FFFFFF",
-    letterSpacing: -0.2,
-  },
-  rowSub: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    marginTop: 2,
-    lineHeight: 16,
-  },
-  detailPill: {
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    marginRight: 6,
-  },
-  detailPillText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: Colors.textSecondary,
+    color: "#7E7E82",
   },
   chevron: {
     marginLeft: 2,
   },
-  rowDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: "rgba(255, 255, 255, 0.06)",
-    marginLeft: 62,
+
+  // Yellow Badge Pill matching "932.4 MB" in refence/1.jpeg
+  yellowPillBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFC107",
+    paddingHorizontal: 12,
+    paddingVertical: 4.5,
+    borderRadius: 16,
+    gap: 5,
   },
-  pingBadge: {
+  yellowPillText: {
+    color: "#000000",
+    fontSize: 12.5,
+    fontWeight: "700",
+  },
+
+  // Developer Ping Pill
+  pingPill: {
     backgroundColor: "rgba(48, 209, 88, 0.15)",
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
   },
-  pingBadgeText: {
+  pingPillText: {
     color: Colors.systemGreen,
     fontSize: 12,
-    fontWeight: "700",
+    fontWeight: "600",
   },
 
   // App Footer
   footerContainer: {
     alignItems: "center",
-    marginTop: 18,
+    marginTop: 36,
     marginBottom: 20,
   },
   appIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
     marginBottom: 8,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
+    opacity: 0.9,
   },
   appName: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "700",
-    color: Colors.text,
+    color: "#FFFFFF",
     letterSpacing: -0.2,
   },
   versionLabel: {
-    fontSize: 12.5,
-    color: Colors.textSecondary,
-    marginTop: 2,
+    fontSize: 12,
+    color: "#7E7E82",
+    marginTop: 3,
   },
   copyrightLabel: {
     fontSize: 11,
-    color: Colors.textMuted,
+    color: "#555558",
     marginTop: 4,
   },
 
