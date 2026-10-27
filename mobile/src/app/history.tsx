@@ -418,57 +418,60 @@ export default function HistoryScreen() {
         backgroundColor="#000000"
       />
 
-      {/* iOS Large Title Header & Segmented Filter Bar */}
+      {/* Snaptube Style Top Bar & Category Tabs */}
       <View
         style={[
           styles.header,
-          { paddingTop: Math.max(insets.top, 20) + 12 },
+          { paddingTop: Math.max(insets.top, 16) + 10 },
         ]}
       >
         <View style={styles.headerTopRow}>
-          <View>
-            <Text style={styles.largeTitle}>Library</Text>
+          <View style={styles.titleCol}>
+            <Text style={styles.headerTitle}>Library</Text>
             <Text style={styles.headerSubtitle}>
               {history.length} {history.length === 1 ? "saved file" : "saved files"}
             </Text>
           </View>
           {history.length > 0 && (
             <TouchableOpacity
-              style={styles.headerRightAction}
+              style={styles.headerTrashBtn}
               onPress={handleClearAll}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Ionicons name="trash-outline" size={20} color={Colors.textSecondary} />
+              <Ionicons name="trash-outline" size={19} color="#8E8E93" />
             </TouchableOpacity>
           )}
         </View>
 
-        {/* iOS Segmented Control */}
-        <View style={styles.segmentedControl}>
+        {/* Snaptube Style Tab Bar with yellow active indicator */}
+        <View style={styles.tabBarContainer}>
           {CATEGORY_TABS.map((tab) => {
             const isActive = filterType === tab.id;
             return (
               <TouchableOpacity
                 key={tab.id}
                 onPress={() => setFilterType(tab.id)}
-                style={[
-                  styles.segmentItem,
-                  isActive && styles.segmentItemActive,
-                ]}
-                activeOpacity={0.8}
+                style={styles.tabBtn}
+                activeOpacity={0.7}
               >
                 <Text
                   style={[
-                    styles.segmentText,
-                    isActive && styles.segmentTextActive,
+                    styles.tabLabel,
+                    isActive && styles.tabLabelActive,
                   ]}
                 >
                   {tab.label}
                 </Text>
+                {isActive ? (
+                  <View style={styles.tabActiveIndicator} />
+                ) : (
+                  <View style={styles.tabInactiveSpacer} />
+                )}
               </TouchableOpacity>
             );
           })}
         </View>
+        <View style={styles.tabDivider} />
       </View>
 
       {/* Masonry / Staggered 2-Column Grid or Empty State */}
@@ -770,70 +773,71 @@ const styles = StyleSheet.create({
   },
 
   // ------------------------------------
-  // Top Header (Apple HIG Large Title & Segmented Control)
+  // Top Header (Snaptube Reference Style)
   // ------------------------------------
   header: {
     backgroundColor: Colors.background,
-    paddingHorizontal: 16,
-    paddingBottom: 12,
+    paddingHorizontal: 20,
+    paddingBottom: 2,
   },
   headerTopRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 12,
+    marginBottom: 6,
   },
-  largeTitle: {
-    fontSize: 34,
-    fontWeight: "700",
-    color: Colors.text,
-    letterSpacing: -0.6,
-  },
-  headerSubtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: 2,
-    fontWeight: "400",
-  },
-  headerRightAction: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.backgroundCard,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.border,
-  },
-  segmentedControl: {
-    flexDirection: "row",
-    backgroundColor: "rgba(120, 120, 128, 0.2)",
-    borderRadius: 9,
-    padding: 2,
-  },
-  segmentItem: {
+  titleCol: {
     flex: 1,
-    paddingVertical: 7,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 7,
   },
-  segmentItemActive: {
-    backgroundColor: "#2C2C2E",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.35,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  segmentText: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: Colors.textSecondary,
-  },
-  segmentTextActive: {
+  headerTitle: {
+    fontSize: 20,
     fontWeight: "600",
     color: "#FFFFFF",
+    letterSpacing: -0.1,
+  },
+  headerSubtitle: {
+    fontSize: 12,
+    color: "#8E8E93",
+    marginTop: 2,
+  },
+  headerTrashBtn: {
+    padding: 6,
+  },
+  tabBarContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 24,
+    marginTop: 6,
+  },
+  tabBtn: {
+    alignItems: "center",
+    paddingVertical: 6,
+  },
+  tabLabel: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: "#8E8E93",
+  },
+  tabLabelActive: {
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  tabActiveIndicator: {
+    width: 22,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: "#FFC107",
+    marginTop: 6,
+  },
+  tabInactiveSpacer: {
+    height: 3,
+    marginTop: 6,
+  },
+  tabDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    marginTop: 0,
+    marginBottom: 8,
   },
 
   // ------------------------------------
@@ -903,24 +907,24 @@ const styles = StyleSheet.create({
   cardTypeBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(0, 0, 0, 0.65)",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
+    backgroundColor: "rgba(0, 0, 0, 0.60)",
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 10,
   },
   cardTypeBadgeText: {
     color: "#FFFFFF",
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: "700",
   },
   qualityPill: {
-    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    backgroundColor: "#FFC107",
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 8,
+    borderRadius: 6,
   },
   qualityPillText: {
-    color: Colors.primary,
+    color: "#000000",
     fontSize: 10,
     fontWeight: "800",
   },
@@ -930,13 +934,13 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(239, 68, 68, 0.25)",
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 8,
+    borderRadius: 6,
     borderWidth: 1,
     borderColor: "rgba(239, 68, 68, 0.5)",
   },
   fileMissingBadgeText: {
     color: "#F87171",
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: "800",
   },
 
@@ -952,9 +956,9 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   cardPlayCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: "rgba(0, 0, 0, 0.45)",
     borderWidth: 1.5,
     borderColor: "rgba(255, 255, 255, 0.4)",
@@ -968,16 +972,16 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: 12,
-    paddingBottom: 10,
-    paddingTop: 36,
+    paddingHorizontal: 10,
+    paddingBottom: 8,
+    paddingTop: 32,
     zIndex: 3,
   },
   cardTitle: {
     color: "#FFFFFF",
-    fontSize: 12.5,
-    fontWeight: "700",
-    lineHeight: 17,
+    fontSize: 12,
+    fontWeight: "600",
+    lineHeight: 16,
     textShadowColor: "rgba(0, 0, 0, 0.75)",
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
@@ -986,12 +990,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 4,
+    marginTop: 3,
   },
   cardMetaText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10.5,
-    fontWeight: "600",
+    fontWeight: "500",
     flex: 1,
   },
   cardMenuIcon: {
@@ -999,7 +1003,7 @@ const styles = StyleSheet.create({
   },
 
   // ------------------------------------
-  // Empty State (Apple HIG Empty Canvas)
+  // Empty State (Snaptube Reference Clean Canvas)
   // ------------------------------------
   emptyContainer: {
     alignItems: "center",
@@ -1009,102 +1013,64 @@ const styles = StyleSheet.create({
     width: SCREEN_WIDTH - HORIZONTAL_PADDING * 2,
   },
   emptyIconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: Colors.primaryMuted,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: "rgba(255, 193, 7, 0.12)",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 20,
+    marginBottom: 16,
     borderWidth: 1,
-    borderColor: Colors.primaryGlow,
+    borderColor: "rgba(255, 193, 7, 0.25)",
   },
   emptyTitle: {
-    color: Colors.text,
-    fontSize: 20,
-    fontWeight: "700",
-    marginBottom: 8,
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "600",
+    marginBottom: 6,
     textAlign: "center",
-    letterSpacing: -0.3,
+    letterSpacing: -0.1,
   },
   emptySubtitle: {
-    color: Colors.textSecondary,
-    fontSize: 14,
+    color: "#8E8E93",
+    fontSize: 12.5,
     textAlign: "center",
-    marginBottom: 24,
-    lineHeight: 20,
+    marginBottom: 20,
+    lineHeight: 18,
+    maxWidth: 260,
   },
   emptyCtaButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 22,
-    paddingVertical: 12,
-    borderRadius: 24,
+    gap: 6,
+    backgroundColor: "#FFC107",
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 20,
   },
   emptyCtaText: {
-    color: Colors.primaryText,
-    fontSize: 15,
-    fontWeight: "600",
+    color: "#000000",
+    fontSize: 13.5,
+    fontWeight: "700",
   },
 
   // ------------------------------------
-  // Action Menu Bottom Sheet (Apple Action Sheet)
+  // Action Menu Bottom Sheet
   // ------------------------------------
-  modalRoot: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  menuBackdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0, 0, 0, 0.65)",
-  },
-  menuBackdropDismiss: {
-    flex: 1,
-  },
-  actionMenuCard: {
-    backgroundColor: Colors.backgroundCard,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.border,
-    borderBottomWidth: 0,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -6 },
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    elevation: 20,
-  },
-  sheetHandleContainer: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingTop: 8,
-    paddingBottom: 12,
-    width: "100%",
-  },
-  sheetHandle: {
-    width: 40,
-    height: 4.5,
-    borderRadius: 2.5,
-    backgroundColor: "rgba(255, 255, 255, 0.28)",
-  },
   actionMenuHeader: {
     flexDirection: "row",
     alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255, 255, 255, 0.06)",
-    paddingBottom: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(255, 255, 255, 0.08)",
+    paddingBottom: 12,
     marginBottom: 8,
     gap: 12,
   },
   mediaIconBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1122,19 +1088,19 @@ const styles = StyleSheet.create({
   },
   actionMenuTitle: {
     color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "700",
-    letterSpacing: -0.2,
+    fontSize: 14.5,
+    fontWeight: "600",
+    letterSpacing: -0.1,
   },
   metaRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 3,
+    marginTop: 2,
   },
   actionMenuSubtitle: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "500",
   },
   metaDot: {
     color: "#64748B",
@@ -1144,27 +1110,28 @@ const styles = StyleSheet.create({
   actionMenuItem: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 11,
-    paddingHorizontal: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
     borderRadius: 12,
     gap: 12,
+    minHeight: 48,
   },
   actionIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 9,
     alignItems: "center",
     justifyContent: "center",
   },
   actionMenuItemDestructive: {
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.06)",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(255, 255, 255, 0.08)",
     marginTop: 4,
     paddingTop: 12,
   },
   actionMenuItemText: {
     color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "600",
+    fontSize: 14,
+    fontWeight: "400",
   },
 });
