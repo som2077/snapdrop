@@ -15,7 +15,6 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import {
   StorageService,
@@ -129,10 +128,8 @@ const PLATFORMS: SupportedPlatform[] = [
 type ActiveSheet = "none" | "quality" | "platforms" | "policy" | "server";
 
 export default function SettingsScreen() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
-  const [historyCount, setHistoryCount] = useState<number>(0);
   const [backendUrl, setBackendUrl] = useState(defaultSettings.backendUrl);
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>("none");
   const [devModeEnabled, setDevModeEnabled] = useState(false);
@@ -151,9 +148,6 @@ export default function SettingsScreen() {
     const s = await StorageService.getSettings();
     setSettings(s);
     setBackendUrl(s.backendUrl || defaultSettings.backendUrl);
-    const history = await StorageService.getHistory();
-    const cleanHistory = history.filter((x) => !x.id.startsWith("sample_"));
-    setHistoryCount(cleanHistory.length);
   };
 
   const handleSelectQuality = async (qualityId: string) => {
@@ -170,30 +164,6 @@ export default function SettingsScreen() {
   const toggleGallery = async (val: boolean) => {
     setSettings((prev) => ({ ...prev, saveToGallery: val }));
     await StorageService.saveSettings({ saveToGallery: val });
-  };
-
-  const handleClearHistory = () => {
-    if (historyCount === 0) {
-      Alert.alert("Clean", "No previous download records to clear.");
-      return;
-    }
-
-    Alert.alert(
-      "Clean Download Records",
-      `Are you sure you want to clean ${historyCount} download records? Downloaded media files saved to your phone Photos & Gallery will remain safe.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Clean Now",
-          style: "destructive",
-          onPress: async () => {
-            await StorageService.clearHistory();
-            setHistoryCount(0);
-            Alert.alert("Cleaned", "Download records have been reset.");
-          },
-        },
-      ],
-    );
   };
 
   const handleResetSettings = () => {
@@ -358,88 +328,7 @@ export default function SettingsScreen() {
         </View>
 
         {/* ======================================================== */}
-        {/* SECTION 2: Download tools */}
-        {/* ======================================================== */}
-        <Text style={styles.sectionHeader}>Download tools</Text>
-
-        {/* 1. WhatsApp status saver */}
-        <TouchableOpacity
-          style={styles.flatRow}
-          activeOpacity={0.7}
-          onPress={() => router.push("/whatsapp")}
-        >
-          <View style={styles.flatRowLeft}>
-            <Ionicons name="logo-whatsapp" size={22} color="#FFFFFF" style={styles.rowIcon} />
-            <Text style={styles.rowTitle}>WhatsApp status saver</Text>
-          </View>
-          <View style={styles.flatRowRight}>
-            <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
-          </View>
-        </TouchableOpacity>
-
-        {/* 2. Offline library */}
-        <TouchableOpacity
-          style={styles.flatRow}
-          activeOpacity={0.7}
-          onPress={() => router.push("/history")}
-        >
-          <View style={styles.flatRowLeft}>
-            <Ionicons name="folder-open-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
-            <Text style={styles.rowTitle}>Offline library</Text>
-          </View>
-          <View style={styles.flatRowRight}>
-            <Text style={styles.rightSubtext}>{historyCount} files</Text>
-            <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
-          </View>
-        </TouchableOpacity>
-
-        {/* ======================================================== */}
-        {/* SECTION 3: Phone clean (Storage & Cleanup) */}
-        {/* Matches Yellow Pill Badge in refence/1.jpeg */}
-        {/* ======================================================== */}
-        <Text style={styles.sectionHeader}>Phone clean</Text>
-
-        {/* 1. Junk clean (Clear Download History) */}
-        <TouchableOpacity
-          style={styles.flatRow}
-          activeOpacity={0.7}
-          onPress={handleClearHistory}
-        >
-          <View style={styles.flatRowLeft}>
-            <Ionicons name="trash-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
-            <Text style={styles.rowTitle}>Junk clean</Text>
-          </View>
-          <View style={styles.yellowPillBadge}>
-            <Ionicons name="trash" size={13} color="#000000" />
-            <Text style={styles.yellowPillText}>
-              {historyCount > 0 ? `${historyCount} items` : "Clean"}
-            </Text>
-          </View>
-        </TouchableOpacity>
-
-        {/* 2. Storage location */}
-        <TouchableOpacity
-          style={styles.flatRow}
-          activeOpacity={0.7}
-          onPress={() => {
-            Alert.alert(
-              "Storage Location",
-              "Downloaded videos and audio tracks are saved directly to your phone's DCIM & Photos gallery.",
-            );
-          }}
-        >
-          <View style={styles.flatRowLeft}>
-            <Ionicons name="phone-portrait-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
-            <Text style={styles.rowTitle}>Storage location</Text>
-          </View>
-          <View style={styles.flatRowRight}>
-            <Text style={styles.rightSubtext}>DCIM / Photos</Text>
-            <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
-          </View>
-        </TouchableOpacity>
-
-        {/* ======================================================== */}
-        {/* SECTION 4: About */}
+        {/* SECTION 2: About */}
         {/* ======================================================== */}
         <Text style={styles.sectionHeader}>About</Text>
 
@@ -490,7 +379,7 @@ export default function SettingsScreen() {
         </TouchableOpacity>
 
         {/* ======================================================== */}
-        {/* SECTION 5: DEVELOPER (Secret Easter Egg - Unlocked via 5 Taps) */}
+        {/* SECTION 3: DEVELOPER (Secret Easter Egg - Unlocked via 5 Taps) */}
         {/* ======================================================== */}
         {devModeEnabled && (
           <>
@@ -812,22 +701,6 @@ const styles = StyleSheet.create({
   },
   chevron: {
     marginLeft: 2,
-  },
-
-  // Yellow Badge Pill matching "932.4 MB" in refence/1.jpeg
-  yellowPillBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFC107",
-    paddingHorizontal: 12,
-    paddingVertical: 4.5,
-    borderRadius: 16,
-    gap: 5,
-  },
-  yellowPillText: {
-    color: "#000000",
-    fontSize: 12.5,
-    fontWeight: "700",
   },
 
   // Developer Ping Pill
