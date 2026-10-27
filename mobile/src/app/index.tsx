@@ -29,6 +29,7 @@ import { DownloadManager } from "../services/downloadManager";
 import { StorageService, SiteItem } from "../services/storage";
 import { FormatPickerModal } from "../components/FormatPickerModal";
 import { WebViewExtractorModal } from "../components/WebViewExtractorModal";
+import { SocialBrowserModal } from "../components/SocialBrowserModal";
 import { AppBottomSheet } from "../components/AppBottomSheet";
 import { SecurityValidator } from "../services/securityValidator";
 import { AdService } from "../services/adService";
@@ -148,6 +149,26 @@ export default function DownloaderScreen() {
   const [isAddSiteModalVisible, setIsAddSiteModalVisible] = useState(false);
   const [newSiteTitle, setNewSiteTitle] = useState("");
   const [newSiteUrl, setNewSiteUrl] = useState("");
+
+  // In-App Social Media Browser state
+  const [browserModalVisible, setBrowserModalVisible] = useState(false);
+  const [browserTargetUrl, setBrowserTargetUrl] = useState("");
+  const [browserSiteTitle, setBrowserSiteTitle] = useState("");
+  const [browserSiteColor, setBrowserSiteColor] = useState("");
+
+  const handleOpenSocialSite = (site: SiteItem) => {
+    if (
+      site.id === "whatsapp" ||
+      site.url.includes("whatsapp#status")
+    ) {
+      router.push("/whatsapp");
+      return;
+    }
+    setBrowserTargetUrl(site.url);
+    setBrowserSiteTitle(site.name);
+    setBrowserSiteColor(site.color || Colors.primary);
+    setBrowserModalVisible(true);
+  };
 
   const closeAddSiteSheet = (callback?: () => void) => {
     setIsAddSiteModalVisible(false);
@@ -925,15 +946,7 @@ export default function DownloaderScreen() {
                 style={styles.siteListItem}
                 onPress={() => {
                   if (!isEditSitesMode) {
-                    if (
-                      site.id === "whatsapp" ||
-                      site.url.includes("whatsapp#status")
-                    ) {
-                      router.push("/whatsapp");
-                      return;
-                    }
-                    setUrl(site.url);
-                    setCurrentView("search");
+                    handleOpenSocialSite(site);
                   }
                 }}
                 activeOpacity={0.7}
@@ -1203,15 +1216,7 @@ export default function DownloaderScreen() {
                     key={site.id}
                     style={styles.viewSiteCircleItem}
                     onPress={() => {
-                      if (
-                        site.id === "whatsapp" ||
-                        site.url.includes("whatsapp#status")
-                      ) {
-                        router.push("/whatsapp");
-                        return;
-                      }
-                      setUrl(site.url);
-                      handleFetch(site.url);
+                      handleOpenSocialSite(site);
                     }}
                     activeOpacity={0.7}
                   >
@@ -1380,15 +1385,7 @@ export default function DownloaderScreen() {
                   key={site.id}
                   style={styles.quickPlatformItem}
                   onPress={() => {
-                    if (
-                      site.id === "whatsapp" ||
-                      site.url.includes("whatsapp#status")
-                    ) {
-                      router.push("/whatsapp");
-                    } else {
-                      setUrl(site.url);
-                      setCurrentView("search");
-                    }
+                    handleOpenSocialSite(site);
                   }}
                   activeOpacity={0.75}
                 >
@@ -1769,6 +1766,19 @@ export default function DownloaderScreen() {
         }}
         onError={(errMsg) => {
           Alert.alert("Extraction Failed", errMsg);
+        }}
+      />
+
+      {/* In-App Social Media Browser Modal */}
+      <SocialBrowserModal
+        visible={browserModalVisible}
+        initialUrl={browserTargetUrl}
+        siteTitle={browserSiteTitle}
+        siteColor={browserSiteColor}
+        onClose={() => setBrowserModalVisible(false)}
+        onDownloadUrl={(detectedUrl) => {
+          setUrl(detectedUrl);
+          handleFetch(detectedUrl);
         }}
       />
     </View>
