@@ -2,76 +2,153 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   Switch,
   StyleSheet,
   Alert,
   ScrollView,
-  ActivityIndicator,
   Platform,
   StatusBar,
   Image,
   Modal,
   Animated,
-  PanResponder,
   Easing,
   Dimensions,
+  TextInput,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import {
   StorageService,
   AppSettings,
   defaultSettings,
-  DownloadItem,
 } from "../services/storage";
-import { ApiService } from "../services/api";
 import { Colors } from "../theme/colors";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
-const QUALITY_OPTIONS = [
-  { id: "ask", label: "Ask Every Time", desc: "Select quality per download" },
-  { id: "1080p", label: "Best Available (1080p HD)", desc: "Highest visual fidelity" },
-  { id: "720p", label: "Standard (720p HD)", desc: "Balanced file size & speed" },
-  { id: "audio", label: "Audio Only (320Kbps)", desc: "Extract MP3/M4A sound track" },
+interface QualityOption {
+  id: string;
+  label: string;
+  badge: string;
+  badgeColor: string;
+  desc: string;
+}
+
+const QUALITY_OPTIONS: QualityOption[] = [
+  {
+    id: "ask",
+    label: "Ask Every Time",
+    badge: "DEFAULT",
+    badgeColor: "#8E8E93",
+    desc: "Choose resolution and format each time you download",
+  },
+  {
+    id: "1080p",
+    label: "Best (1080p FHD)",
+    badge: "1080p",
+    badgeColor: "#0A84FF",
+    desc: "Full HD clarity with crisp video fidelity",
+  },
+  {
+    id: "720p",
+    label: "Standard (720p HD)",
+    badge: "720p",
+    badgeColor: "#30D158",
+    desc: "Balanced file size and fast download speed",
+  },
+  {
+    id: "audio",
+    label: "Audio Only (MP3)",
+    badge: "320K",
+    badgeColor: "#BF5AF2",
+    desc: "Extract clean audio track without video stream",
+  },
 ];
 
-const SUPPORTED_PLATFORMS = [
-  { name: "YouTube", tag: "Videos, Shorts, Audio", icon: "logo-youtube", color: "#FF0000" },
-  { name: "Instagram", tag: "Reels, Posts, Carousels, Audio", icon: "logo-instagram", color: "#E1306C" },
-  { name: "Facebook", tag: "Watch Videos, Reels", icon: "logo-facebook", color: "#1877F2" },
-  { name: "TikTok", tag: "HD Videos without watermark", icon: "logo-tiktok", color: "#000000" },
-  { name: "Twitter / X", tag: "Posts, Clips, Threads", icon: "logo-twitter", color: "#1DA1F2" },
-  { name: "WhatsApp", tag: "Status Video & Photo Saver", icon: "logo-whatsapp", color: "#25D366" },
-  { name: "Pinterest", tag: "Pins, Videos, High-Res Photos", icon: "pin", color: "#BD081C" },
+interface SupportedPlatform {
+  name: string;
+  tag: string;
+  icon: string;
+  color: string;
+  features: string;
+}
+
+const PLATFORMS: SupportedPlatform[] = [
+  {
+    name: "YouTube",
+    tag: "Videos, Shorts, Music",
+    icon: "logo-youtube",
+    color: "#FF0000",
+    features: "Up to 4K 60fps & 320kbps MP3 audio",
+  },
+  {
+    name: "Instagram",
+    tag: "Reels, Posts, Carousels",
+    icon: "logo-instagram",
+    color: "#E1306C",
+    features: "Full album carousel and high-res photos",
+  },
+  {
+    name: "TikTok",
+    tag: "HD Videos & Sounds",
+    icon: "logo-tiktok",
+    color: "#000000",
+    features: "Clean watermark-free video downloads",
+  },
+  {
+    name: "Facebook",
+    tag: "Watch Videos & Reels",
+    icon: "logo-facebook",
+    color: "#1877F2",
+    features: "HD public posts and group clips",
+  },
+  {
+    name: "Twitter / X",
+    tag: "Clips & GIF Videos",
+    icon: "logo-twitter",
+    color: "#1DA1F2",
+    features: "High-framerate MP4 direct streams",
+  },
+  {
+    name: "WhatsApp",
+    tag: "Status Saver",
+    icon: "logo-whatsapp",
+    color: "#25D366",
+    features: "Instant save for video and photo statuses",
+  },
+  {
+    name: "Pinterest",
+    tag: "Pins & Photo Albums",
+    icon: "pin",
+    color: "#BD081C",
+    features: "Original resolution image & video pins",
+  },
 ];
 
-type ActiveSheet = "none" | "server" | "quality" | "platforms" | "policy";
+type ActiveSheet = "none" | "quality" | "platforms" | "policy" | "server";
 
 export default function SettingsScreen() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
-  const [backendUrl, setBackendUrl] = useState(defaultSettings.backendUrl);
   const [historyCount, setHistoryCount] = useState<number>(0);
-  const [testing, setTesting] = useState(false);
-  const [serverStatus, setServerStatus] = useState<"checking" | "online" | "offline">("checking");
-  const [latencyMs, setLatencyMs] = useState<number | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [backendUrl, setBackendUrl] = useState(defaultSettings.backendUrl);
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>("none");
   const [devModeEnabled, setDevModeEnabled] = useState(false);
+  const [testingServer, setTestingServer] = useState(false);
+  const [latencyMs, setLatencyMs] = useState<number | null>(null);
+
+  // Hidden Easter Egg developer tap counter
   const devTapCountRef = useRef(0);
   const devTapTimerRef = useRef<any>(null);
 
-  // Sheet Animation
+  // Sheet presentation animation
   const sheetPanY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
 
   useEffect(() => {
     loadSettings();
-    testServerConnection(false);
   }, []);
 
   useEffect(() => {
@@ -101,66 +178,10 @@ export default function SettingsScreen() {
   const loadSettings = async () => {
     const s = await StorageService.getSettings();
     setSettings(s);
-    setBackendUrl(s.backendUrl);
+    setBackendUrl(s.backendUrl || defaultSettings.backendUrl);
     const history = await StorageService.getHistory();
     const cleanHistory = history.filter((x) => !x.id.startsWith("sample_"));
     setHistoryCount(cleanHistory.length);
-  };
-
-  const testServerConnection = async (showAlert = false) => {
-    setTesting(true);
-    setServerStatus("checking");
-    const startTime = Date.now();
-    try {
-      const cleanUrl = backendUrl.replace(/\/+$/, "");
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-      const resp = await fetch(`${cleanUrl}/api/health`, {
-        method: "GET",
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-      const elapsed = Date.now() - startTime;
-      const data = await resp.json().catch(() => ({}));
-
-      if (resp.ok && (data.status === "ok" || data.status === "healthy" || resp.status === 200)) {
-        setServerStatus("online");
-        setLatencyMs(elapsed);
-        if (showAlert) {
-          Alert.alert(
-            "Connection Successful",
-            `Connected to yt-dlp extraction engine.\nLatency: ${elapsed} ms\nHost: ${cleanUrl}`,
-          );
-        }
-      } else {
-        setServerStatus("offline");
-        setLatencyMs(null);
-        if (showAlert) {
-          Alert.alert("Server Error", "Server responded with an unexpected status code.");
-        }
-      }
-    } catch {
-      setServerStatus("offline");
-      setLatencyMs(null);
-      if (showAlert) {
-        Alert.alert(
-          "Connection Failed",
-          `Could not reach ${backendUrl}.\nEnsure the server is running and accessible.`,
-        );
-      }
-    } finally {
-      setTesting(false);
-    }
-  };
-
-  const handleSaveUrl = async (newUrl = backendUrl) => {
-    const clean = newUrl.trim().replace(/\/+$/, "");
-    setBackendUrl(clean);
-    setSettings((prev) => ({ ...prev, backendUrl: clean }));
-    await StorageService.saveSettings({ backendUrl: clean });
-    closeSheet(() => {
-      testServerConnection(true);
-    });
   };
 
   const handleSelectQuality = async (qualityId: string) => {
@@ -180,9 +201,14 @@ export default function SettingsScreen() {
   };
 
   const handleClearHistory = () => {
+    if (historyCount === 0) {
+      Alert.alert("Library Empty", "There are no previous download records to clear.");
+      return;
+    }
+
     Alert.alert(
-      "Clear Download History",
-      "Are you sure you want to remove all download records? Media files already saved to your device Photos / Gallery will not be deleted.",
+      "Clear Download Records",
+      `Are you sure you want to clear ${historyCount} download records? Media files already saved to your phone Photos / Gallery will remain safe.`,
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -201,7 +227,7 @@ export default function SettingsScreen() {
   const handleResetSettings = () => {
     Alert.alert(
       "Reset All Settings",
-      "Restore all settings to original factory defaults?",
+      "Restore all preferences to default values?",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -211,7 +237,7 @@ export default function SettingsScreen() {
             await StorageService.saveSettings(defaultSettings);
             setSettings(defaultSettings);
             setBackendUrl(defaultSettings.backendUrl);
-            Alert.alert("Reset", "Settings have been restored to defaults.");
+            Alert.alert("Reset Complete", "Settings have been restored to defaults.");
           },
         },
       ],
@@ -227,10 +253,10 @@ export default function SettingsScreen() {
       setDevModeEnabled((prev) => {
         const next = !prev;
         Alert.alert(
-          next ? "Developer Mode Active" : "Developer Mode Off",
+          next ? "Developer Mode Active ⚡" : "Developer Mode Off",
           next
-            ? "Advanced backend server host settings are now visible."
-            : "Backend server settings have been hidden.",
+            ? "Advanced backend server host settings are now unlocked at the bottom of settings."
+            : "Developer server settings have been hidden.",
         );
         return next;
       });
@@ -241,62 +267,68 @@ export default function SettingsScreen() {
     }
   };
 
-  // Filter items if search is active
-  const q = searchQuery.toLowerCase().trim();
-  const showServer = devModeEnabled && (!q || q.includes("server") || q.includes("backend") || q.includes("network") || q.includes("host") || q.includes("url"));
-  const showDownloads = !q || q.includes("download") || q.includes("photo") || q.includes("gallery") || q.includes("clipboard") || q.includes("quality") || q.includes("auto");
-  const showStorage = !q || q.includes("storage") || q.includes("data") || q.includes("history") || q.includes("clear") || q.includes("cache") || q.includes("library");
-  const showAbout = !q || q.includes("about") || q.includes("platform") || q.includes("policy") || q.includes("copyright") || q.includes("fair") || q.includes("reset");
-
-  const currentQualityLabel = useMemo(() => {
-    const found = QUALITY_OPTIONS.find((o) => o.id === (settings.preferredQuality || "ask"));
-    return found ? found.label.split(" ")[0] : "Ask";
-  }, [settings.preferredQuality]);
-
-  const shortBackendUrl = useMemo(() => {
+  const testServerConnection = async () => {
+    setTestingServer(true);
+    const start = Date.now();
     try {
-      const u = new URL(backendUrl);
-      return u.hostname;
-    } catch {
-      return backendUrl.replace(/^https?:\/\//, "").split("/")[0] || "Custom Server";
+      const cleanUrl = backendUrl.replace(/\/+$/, "");
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const res = await fetch(`${cleanUrl}/api/health`, {
+        method: "GET",
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      const elapsed = Date.now() - start;
+      if (res.ok) {
+        setLatencyMs(elapsed);
+        Alert.alert("Server Connected! ✅", `Latency: ${elapsed}ms\nHost: ${cleanUrl}`);
+      } else {
+        Alert.alert("Server Responded", `HTTP Status: ${res.status}`);
+      }
+    } catch (err: any) {
+      Alert.alert("Connection Failed", `Could not reach ${backendUrl}.`);
+    } finally {
+      setTestingServer(false);
     }
-  }, [backendUrl]);
+  };
+
+  const handleSaveBackendUrl = async (newUrl: string) => {
+    const clean = newUrl.trim().replace(/\/+$/, "");
+    setBackendUrl(clean);
+    setSettings((prev) => ({ ...prev, backendUrl: clean }));
+    await StorageService.saveSettings({ backendUrl: clean });
+    closeSheet(() => {
+      testServerConnection();
+    });
+  };
+
+  const currentQualityObj = useMemo(() => {
+    return (
+      QUALITY_OPTIONS.find((o) => o.id === (settings.preferredQuality || "ask")) ||
+      QUALITY_OPTIONS[0]
+    );
+  }, [settings.preferredQuality]);
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
-      {/* iOS Large Title Navigation Header */}
-      <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 20) + 12 }]}>
+      {/* iOS Large Title Header */}
+      <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 20) + 10 }]}>
         <View style={styles.headerTopRow}>
           <Text style={styles.largeTitle}>Settings</Text>
           <TouchableOpacity
-            style={styles.headerIconButton}
+            style={styles.headerActionBtn}
             onPress={() => setActiveSheet("platforms")}
+            activeOpacity={0.7}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Ionicons name="sparkles" size={22} color={Colors.primary} />
+            <View style={styles.platformsPill}>
+              <Ionicons name="sparkles" size={13} color={Colors.primary} />
+              <Text style={styles.platformsPillText}>7 Platforms</Text>
+            </View>
           </TouchableOpacity>
-        </View>
-
-        {/* iOS Search Bar inside Settings */}
-        <View style={styles.searchBarBox}>
-          <Ionicons name="search" size={16} color={Colors.textSecondary} style={{ marginRight: 8 }} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search Settings"
-            placeholderTextColor={Colors.textMuted}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            autoCapitalize="none"
-            autoCorrect={false}
-            clearButtonMode="while-editing"
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery("")} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons name="close-circle" size={16} color={Colors.textMuted} />
-            </TouchableOpacity>
-          )}
         </View>
       </View>
 
@@ -308,9 +340,14 @@ export default function SettingsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Identity Card */}
-        {!searchQuery && (
-          <View style={styles.heroCard}>
+        {/* Apple ID Style Premium Hero Identity Card */}
+        <LinearGradient
+          colors={["#262629", "#1B1B1D"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.heroCard}
+        >
+          <View style={styles.heroTopRow}>
             <Image
               source={require("../../assets/images/icon.png")}
               style={styles.heroAppIcon}
@@ -320,52 +357,213 @@ export default function SettingsScreen() {
               <View style={styles.heroTitleRow}>
                 <Text style={styles.heroTitle}>SnapDrop</Text>
                 <View style={styles.proPill}>
-                  <Text style={styles.proPillText}>ACTIVE</Text>
+                  <Text style={styles.proPillText}>PRO</Text>
                 </View>
               </View>
-              <Text style={styles.heroSubtitle}>Universal Social Media Downloader</Text>
-              <View style={styles.heroStatusRow}>
-                <View style={[styles.statusDot, styles.statusDotOnline]} />
-                <Text style={styles.heroStatusText}>Offline Saver Ready</Text>
+              <Text style={styles.heroSubtitle}>Universal Media Saver & Downloader</Text>
+              <View style={styles.statusRow}>
+                <View style={styles.statusDot} />
+                <Text style={styles.statusText}>Ad-Protected & Ready</Text>
               </View>
             </View>
-            {devModeEnabled && (
-              <TouchableOpacity onPress={() => setActiveSheet("server")}>
-                <Ionicons name="settings-outline" size={20} color={Colors.primary} />
-              </TouchableOpacity>
-            )}
           </View>
-        )}
 
-        {/* Section 1: Developer Server & Engine */}
-        {showServer && (
+          {/* Quick Metrics Bar */}
+          <View style={styles.heroStatsDivider} />
+          <View style={styles.heroStatsRow}>
+            <View style={styles.statItem}>
+              <Text style={styles.statValue}>{historyCount}</Text>
+              <Text style={styles.statLabel}>Saved Files</Text>
+            </View>
+            <View style={styles.statSeparator} />
+            <View style={styles.statItem}>
+              <Text style={styles.statValue}>4K Ultra</Text>
+              <Text style={styles.statLabel}>Max Quality</Text>
+            </View>
+            <View style={styles.statSeparator} />
+            <View style={styles.statItem}>
+              <Text style={styles.statValue}>100%</Text>
+              <Text style={styles.statLabel}>Private</Text>
+            </View>
+          </View>
+        </LinearGradient>
+
+        {/* Section 1: DOWNLOAD PREFERENCES */}
+        <Text style={styles.sectionHeader}>DOWNLOAD PREFERENCES</Text>
+        <View style={styles.groupedCard}>
+          {/* Preferred Quality Row */}
+          <TouchableOpacity
+            style={styles.tableRow}
+            onPress={() => setActiveSheet("quality")}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemOrange }]}>
+              <Ionicons name="film" size={17} color="#FFFFFF" />
+            </View>
+            <View style={styles.rowContent}>
+              <Text style={styles.rowTitle}>Default Quality</Text>
+              <Text style={styles.rowSub}>Auto-select resolution on link fetch</Text>
+            </View>
+            <View style={styles.detailPill}>
+              <Text style={styles.detailPillText}>{currentQualityObj.badge}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} style={styles.chevron} />
+          </TouchableOpacity>
+
+          <View style={styles.rowDivider} />
+
+          {/* Save to Photos Gallery */}
+          <View style={styles.tableRow}>
+            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemGreen }]}>
+              <Ionicons name="images" size={17} color="#FFFFFF" />
+            </View>
+            <View style={styles.rowContent}>
+              <Text style={styles.rowTitle}>Save to Photos</Text>
+              <Text style={styles.rowSub}>Auto-export files to device Gallery (DCIM)</Text>
+            </View>
+            <Switch
+              value={settings.saveToGallery}
+              onValueChange={toggleGallery}
+              thumbColor={Platform.OS === "android" ? (settings.saveToGallery ? "#000000" : "#8E8E93") : "#FFFFFF"}
+              trackColor={{
+                false: "#3A3A3C",
+                true: Colors.primary,
+              }}
+              ios_backgroundColor="#3A3A3C"
+            />
+          </View>
+
+          <View style={styles.rowDivider} />
+
+          {/* Clipboard Auto-detect */}
+          <View style={styles.tableRow}>
+            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemIndigo }]}>
+              <Ionicons name="clipboard" size={17} color="#FFFFFF" />
+            </View>
+            <View style={styles.rowContent}>
+              <Text style={styles.rowTitle}>Clipboard Detection</Text>
+              <Text style={styles.rowSub}>Prompt to download copied video links</Text>
+            </View>
+            <Switch
+              value={settings.autoDetectClipboard}
+              onValueChange={toggleClipboard}
+              thumbColor={Platform.OS === "android" ? (settings.autoDetectClipboard ? "#000000" : "#8E8E93") : "#FFFFFF"}
+              trackColor={{
+                false: "#3A3A3C",
+                true: Colors.primary,
+              }}
+              ios_backgroundColor="#3A3A3C"
+            />
+          </View>
+        </View>
+
+        {/* Section 2: DATA & STORAGE */}
+        <Text style={styles.sectionHeader}>DATA & STORAGE</Text>
+        <View style={styles.groupedCard}>
+          <TouchableOpacity
+            style={styles.tableRow}
+            onPress={handleClearHistory}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemRed }]}>
+              <Ionicons name="trash" size={17} color="#FFFFFF" />
+            </View>
+            <View style={styles.rowContent}>
+              <Text style={[styles.rowTitle, { color: Colors.danger }]}>Clear Download Records</Text>
+              <Text style={styles.rowSub}>
+                {historyCount > 0 ? `${historyCount} items in library • Photos safe` : "No download history"}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} style={styles.chevron} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Section 3: ABOUT & SUPPORT */}
+        <Text style={styles.sectionHeader}>ABOUT & SUPPORT</Text>
+        <View style={styles.groupedCard}>
+          {/* Supported Sites */}
+          <TouchableOpacity
+            style={styles.tableRow}
+            onPress={() => setActiveSheet("platforms")}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemPink }]}>
+              <Ionicons name="globe" size={17} color="#FFFFFF" />
+            </View>
+            <View style={styles.rowContent}>
+              <Text style={styles.rowTitle}>Supported Sites</Text>
+              <Text style={styles.rowSub}>YouTube, Instagram, TikTok, Facebook, X, & more</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} style={styles.chevron} />
+          </TouchableOpacity>
+
+          <View style={styles.rowDivider} />
+
+          {/* Privacy & Fair-Use */}
+          <TouchableOpacity
+            style={styles.tableRow}
+            onPress={() => setActiveSheet("policy")}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemBlue }]}>
+              <Ionicons name="shield-checkmark" size={17} color="#FFFFFF" />
+            </View>
+            <View style={styles.rowContent}>
+              <Text style={styles.rowTitle}>Privacy & Fair-Use</Text>
+              <Text style={styles.rowSub}>Terms for personal backups & offline storage</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} style={styles.chevron} />
+          </TouchableOpacity>
+
+          <View style={styles.rowDivider} />
+
+          {/* Reset Settings */}
+          <TouchableOpacity
+            style={styles.tableRow}
+            onPress={handleResetSettings}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.iconSquircle, { backgroundColor: "#3A3A3C" }]}>
+              <Ionicons name="refresh" size={17} color={Colors.primary} />
+            </View>
+            <View style={styles.rowContent}>
+              <Text style={styles.rowTitle}>Reset to Defaults</Text>
+              <Text style={styles.rowSub}>Restore factory configurations</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} style={styles.chevron} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Section 4: DEVELOPER (Secret Easter Egg - Unlocked via 5 Taps) */}
+        {devModeEnabled && (
           <>
-            <Text style={styles.sectionHeader}>DEVELOPER: SERVER & ENGINE</Text>
-            <View style={styles.groupedCard}>
+            <Text style={[styles.sectionHeader, { color: Colors.primary }]}>
+              DEVELOPER: SERVER & ENGINE ⚡
+            </Text>
+            <View style={[styles.groupedCard, { borderColor: "rgba(255, 193, 7, 0.3)" }]}>
               <TouchableOpacity
                 style={styles.tableRow}
                 onPress={() => setActiveSheet("server")}
                 activeOpacity={0.7}
               >
-                <View style={[styles.iconSquircle, { backgroundColor: Colors.systemBlue }]}>
+                <View style={[styles.iconSquircle, { backgroundColor: Colors.systemTeal }]}>
                   <Ionicons name="server" size={17} color="#FFFFFF" />
                 </View>
                 <View style={styles.rowContent}>
-                  <Text style={styles.rowTitle}>Backend Server</Text>
-                  <Text style={styles.rowSub}>yt-dlp extraction host</Text>
+                  <Text style={styles.rowTitle}>Backend Server Host</Text>
+                  <Text style={styles.rowSub} numberOfLines={1}>
+                    {backendUrl}
+                  </Text>
                 </View>
-                <Text style={styles.detailText} numberOfLines={1}>
-                  {shortBackendUrl}
-                </Text>
-                <Ionicons name="chevron-forward" size={17} color={Colors.textMuted} style={styles.chevron} />
+                <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} style={styles.chevron} />
               </TouchableOpacity>
 
               <View style={styles.rowDivider} />
 
               <TouchableOpacity
                 style={styles.tableRow}
-                onPress={() => testServerConnection(true)}
-                disabled={testing}
+                onPress={testServerConnection}
+                disabled={testingServer}
                 activeOpacity={0.7}
               >
                 <View style={[styles.iconSquircle, { backgroundColor: Colors.systemGreen }]}>
@@ -373,182 +571,31 @@ export default function SettingsScreen() {
                 </View>
                 <View style={styles.rowContent}>
                   <Text style={styles.rowTitle}>Test Connection</Text>
-                  <Text style={styles.rowSub}>Ping engine & verify speed</Text>
+                  <Text style={styles.rowSub}>Ping engine health check endpoint</Text>
                 </View>
-                {testing ? (
+                {testingServer ? (
                   <ActivityIndicator size="small" color={Colors.primary} />
                 ) : (
                   <View style={styles.pingBadge}>
                     <Text style={styles.pingBadgeText}>
-                      {latencyMs ? `${latencyMs} ms` : "Ping"}
+                      {latencyMs ? `${latencyMs}ms` : "Ping"}
                     </Text>
                   </View>
                 )}
               </TouchableOpacity>
             </View>
-            <Text style={styles.sectionFooter}>
-              The backend engine uses yt-dlp and FFmpeg to parse media links and mux DASH audio/video streams in real-time.
-            </Text>
           </>
         )}
 
-        {/* Section 2: Downloads & Formats */}
-        {showDownloads && (
-          <>
-            <Text style={styles.sectionHeader}>DOWNLOADS & PREFERENCES</Text>
-            <View style={styles.groupedCard}>
-              <TouchableOpacity
-                style={styles.tableRow}
-                onPress={() => setActiveSheet("quality")}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.iconSquircle, { backgroundColor: Colors.systemOrange }]}>
-                  <Ionicons name="film" size={17} color="#FFFFFF" />
-                </View>
-                <View style={styles.rowContent}>
-                  <Text style={styles.rowTitle}>Preferred Quality</Text>
-                  <Text style={styles.rowSub}>Default format resolution</Text>
-                </View>
-                <Text style={styles.detailText}>{currentQualityLabel}</Text>
-                <Ionicons name="chevron-forward" size={17} color={Colors.textMuted} style={styles.chevron} />
-              </TouchableOpacity>
-
-              <View style={styles.rowDivider} />
-
-              <View style={styles.tableRow}>
-                <View style={[styles.iconSquircle, { backgroundColor: Colors.systemPurple }]}>
-                  <Ionicons name="images" size={17} color="#FFFFFF" />
-                </View>
-                <View style={styles.rowContent}>
-                  <Text style={styles.rowTitle}>Save to Photos</Text>
-                  <Text style={styles.rowSub}>Direct export to DCIM Gallery</Text>
-                </View>
-                <Switch
-                  value={settings.saveToGallery}
-                  onValueChange={toggleGallery}
-                  thumbColor={Platform.OS === "android" ? "#FFFFFF" : undefined}
-                  trackColor={{
-                    false: Colors.backgroundElevated,
-                    true: Colors.systemGreen,
-                  }}
-                />
-              </View>
-
-              <View style={styles.rowDivider} />
-
-              <View style={styles.tableRow}>
-                <View style={[styles.iconSquircle, { backgroundColor: Colors.systemIndigo }]}>
-                  <Ionicons name="clipboard" size={17} color="#FFFFFF" />
-                </View>
-                <View style={styles.rowContent}>
-                  <Text style={styles.rowTitle}>Auto-Detect Clipboard</Text>
-                  <Text style={styles.rowSub}>Prompt to fetch copied media links</Text>
-                </View>
-                <Switch
-                  value={settings.autoDetectClipboard}
-                  onValueChange={toggleClipboard}
-                  thumbColor={Platform.OS === "android" ? "#FFFFFF" : undefined}
-                  trackColor={{
-                    false: Colors.backgroundElevated,
-                    true: Colors.systemGreen,
-                  }}
-                />
-              </View>
-            </View>
-            <Text style={styles.sectionFooter}>
-              When enabled, SnapDrop automatically parses copied social links upon opening and saves completed downloads to your device photo library.
-            </Text>
-          </>
-        )}
-
-        {/* Section 3: Storage & Data */}
-        {showStorage && (
-          <>
-            <Text style={styles.sectionHeader}>STORAGE & DATA</Text>
-            <View style={styles.groupedCard}>
-              <TouchableOpacity
-                style={styles.tableRow}
-                onPress={handleClearHistory}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.iconSquircle, { backgroundColor: Colors.systemRed }]}>
-                  <Ionicons name="trash" size={17} color="#FFFFFF" />
-                </View>
-                <View style={styles.rowContent}>
-                  <Text style={[styles.rowTitle, { color: Colors.danger }]}>Clear Download Records</Text>
-                  <Text style={styles.rowSub}>Reset list of previous downloads ({historyCount} items)</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={17} color={Colors.textMuted} style={styles.chevron} />
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.sectionFooter}>
-              Clearing history records only wipes the in-app list; media files saved in your phone Gallery remain untouched.
-            </Text>
-          </>
-        )}
-
-        {/* Section 4: About & Guidelines */}
-        {showAbout && (
-          <>
-            <Text style={styles.sectionHeader}>ABOUT & SUPPORT</Text>
-            <View style={styles.groupedCard}>
-              <TouchableOpacity
-                style={styles.tableRow}
-                onPress={() => setActiveSheet("platforms")}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.iconSquircle, { backgroundColor: Colors.systemPink }]}>
-                  <Ionicons name="globe" size={17} color="#FFFFFF" />
-                </View>
-                <View style={styles.rowContent}>
-                  <Text style={styles.rowTitle}>Supported Platforms</Text>
-                  <Text style={styles.rowSub}>YouTube, Instagram, TikTok, Facebook, X</Text>
-                </View>
-                <Text style={styles.detailText}>7 Sites</Text>
-                <Ionicons name="chevron-forward" size={17} color={Colors.textMuted} style={styles.chevron} />
-              </TouchableOpacity>
-
-              <View style={styles.rowDivider} />
-
-              <TouchableOpacity
-                style={styles.tableRow}
-                onPress={() => setActiveSheet("policy")}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.iconSquircle, { backgroundColor: Colors.textSecondary }]}>
-                  <Ionicons name="shield-checkmark" size={17} color="#FFFFFF" />
-                </View>
-                <View style={styles.rowContent}>
-                  <Text style={styles.rowTitle}>Fair-Use Guidelines</Text>
-                  <Text style={styles.rowSub}>Educational & personal backup terms</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={17} color={Colors.textMuted} style={styles.chevron} />
-              </TouchableOpacity>
-
-              <View style={styles.rowDivider} />
-
-              <TouchableOpacity
-                style={styles.tableRow}
-                onPress={handleResetSettings}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.iconSquircle, { backgroundColor: Colors.primary }]}>
-                  <Ionicons name="refresh" size={17} color="#FFFFFF" />
-                </View>
-                <View style={styles.rowContent}>
-                  <Text style={styles.rowTitle}>Reset All Settings</Text>
-                  <Text style={styles.rowSub}>Restore factory defaults</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={17} color={Colors.textMuted} style={styles.chevron} />
-              </TouchableOpacity>
-            </View>
-          </>
-        )}
-
-        {/* App Footer Info */}
+        {/* Branding Footer with 5-tap Developer Trigger */}
         <View style={styles.footerContainer}>
+          <Image
+            source={require("../../assets/images/icon.png")}
+            style={styles.appIcon}
+            resizeMode="contain"
+          />
           <Text style={styles.appName}>SnapDrop</Text>
-          <TouchableOpacity activeOpacity={0.7} onPress={handleVersionTap}>
+          <TouchableOpacity activeOpacity={0.65} onPress={handleVersionTap}>
             <Text style={styles.versionLabel}>Version 1.0.0 (Build 42)</Text>
           </TouchableOpacity>
           <Text style={styles.copyrightLabel}>Download Anything. From Anywhere.</Text>
@@ -556,7 +603,7 @@ export default function SettingsScreen() {
       </ScrollView>
 
       {/* ======================================================== */}
-      {/* INTERACTIVE MODAL SHEETS (Native iOS Sheet Presentations) */}
+      {/* INTERACTIVE NATIVE BOTTOM SHEETS */}
       {/* ======================================================== */}
       <Modal
         visible={activeSheet !== "none"}
@@ -566,7 +613,7 @@ export default function SettingsScreen() {
         onRequestClose={() => closeSheet()}
       >
         <View style={styles.modalRoot}>
-          {/* Backdrop */}
+          {/* Animated Backdrop */}
           <Animated.View
             style={[
               styles.backdrop,
@@ -579,10 +626,14 @@ export default function SettingsScreen() {
               },
             ]}
           >
-            <TouchableOpacity style={styles.backdropDismiss} activeOpacity={1} onPress={() => closeSheet()} />
+            <TouchableOpacity
+              style={styles.backdropDismiss}
+              activeOpacity={1}
+              onPress={() => closeSheet()}
+            />
           </Animated.View>
 
-          {/* Sheet Card */}
+          {/* Sheet Container */}
           <Animated.View
             style={[
               styles.sheetCard,
@@ -592,102 +643,23 @@ export default function SettingsScreen() {
               },
             ]}
           >
-            {/* Grabber Handle */}
+            {/* Grab Handle */}
             <View style={styles.sheetHandleContainer}>
               <View style={styles.sheetHandle} />
             </View>
 
-            {/* 1. SERVER CONFIG SHEET */}
-            {activeSheet === "server" && (
-              <View>
-                <View style={styles.sheetHeader}>
-                  <Text style={styles.sheetHeaderTitle}>Backend Engine Host</Text>
-                  <TouchableOpacity onPress={() => closeSheet()} style={styles.sheetDoneBtn}>
-                    <Text style={styles.sheetDoneText}>Done</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <Text style={styles.sheetDescription}>
-                  Enter the URL where your Python yt-dlp & FFmpeg backend server is running.
-                </Text>
-
-                <View style={styles.sheetInputBox}>
-                  <Ionicons name="server-outline" size={18} color={Colors.primary} style={{ marginRight: 10 }} />
-                  <TextInput
-                    style={styles.sheetTextInput}
-                    value={backendUrl}
-                    onChangeText={setBackendUrl}
-                    placeholder="https://your-service.onrender.com"
-                    placeholderTextColor={Colors.textMuted}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                  />
-                  {backendUrl !== defaultSettings.backendUrl && (
-                    <TouchableOpacity onPress={() => setBackendUrl(defaultSettings.backendUrl)}>
-                      <Text style={styles.sheetResetBtn}>Reset</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                {/* Presets */}
-                <Text style={styles.presetLabel}>QUICK PRESETS</Text>
-                <View style={styles.presetRow}>
-                  <TouchableOpacity
-                    style={styles.presetBtn}
-                    onPress={() => setBackendUrl(defaultSettings.backendUrl)}
-                  >
-                    <Ionicons name="cloud" size={15} color={Colors.primary} />
-                    <Text style={styles.presetBtnText}>Render Cloud</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.presetBtn}
-                    onPress={() => setBackendUrl("http://127.0.0.1:8000")}
-                  >
-                    <Ionicons name="laptop" size={15} color={Colors.systemTeal} />
-                    <Text style={styles.presetBtnText}>Local Host (8000)</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Action Buttons */}
-                <View style={styles.sheetActionRow}>
-                  <TouchableOpacity
-                    style={styles.sheetTestBtn}
-                    onPress={() => testServerConnection(true)}
-                    disabled={testing}
-                  >
-                    {testing ? (
-                      <ActivityIndicator size="small" color={Colors.primary} />
-                    ) : (
-                      <>
-                        <Ionicons name="pulse" size={16} color={Colors.primary} />
-                        <Text style={styles.sheetTestText}>Test Latency</Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.sheetSaveBtn}
-                    onPress={() => handleSaveUrl(backendUrl)}
-                  >
-                    <Text style={styles.sheetSaveText}>Save Host</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-
-            {/* 2. QUALITY PICKER SHEET */}
+            {/* 1. QUALITY SELECTION SHEET */}
             {activeSheet === "quality" && (
               <View>
                 <View style={styles.sheetHeader}>
-                  <Text style={styles.sheetHeaderTitle}>Preferred Video Quality</Text>
+                  <Text style={styles.sheetHeaderTitle}>Default Quality</Text>
                   <TouchableOpacity onPress={() => closeSheet()} style={styles.sheetDoneBtn}>
                     <Text style={styles.sheetDoneText}>Done</Text>
                   </TouchableOpacity>
                 </View>
 
                 <Text style={styles.sheetDescription}>
-                  Choose your default resolution when extracting media streams:
+                  Select your default resolution preference. 4K and highest available formats will always remain selectable in the format picker.
                 </Text>
 
                 <View style={styles.qualityList}>
@@ -696,19 +668,37 @@ export default function SettingsScreen() {
                     return (
                       <TouchableOpacity
                         key={opt.id}
-                        style={styles.qualityRow}
+                        style={[
+                          styles.qualityRow,
+                          isSelected && styles.qualityRowSelected,
+                        ]}
                         onPress={() => handleSelectQuality(opt.id)}
                         activeOpacity={0.7}
                       >
-                        <View style={{ flex: 1, marginRight: 12 }}>
-                          <Text style={[styles.qualityRowTitle, isSelected && { color: Colors.primary }]}>
-                            {opt.label}
-                          </Text>
+                        <View style={styles.qualityRowLeft}>
+                          <View style={styles.qualityTitleRow}>
+                            <Text style={styles.qualityRowTitle}>{opt.label}</Text>
+                            <View
+                              style={[
+                                styles.qualityBadge,
+                                { backgroundColor: opt.badgeColor },
+                              ]}
+                            >
+                              <Text style={styles.qualityBadgeText}>{opt.badge}</Text>
+                            </View>
+                          </View>
                           <Text style={styles.qualityRowDesc}>{opt.desc}</Text>
                         </View>
-                        {isSelected && (
-                          <Ionicons name="checkmark-circle" size={22} color={Colors.primary} />
-                        )}
+                        <View
+                          style={[
+                            styles.radioCircle,
+                            isSelected && styles.radioCircleSelected,
+                          ]}
+                        >
+                          {isSelected && (
+                            <Ionicons name="checkmark" size={13} color="#000000" />
+                          )}
+                        </View>
                       </TouchableOpacity>
                     );
                   })}
@@ -716,7 +706,7 @@ export default function SettingsScreen() {
               </View>
             )}
 
-            {/* 3. SUPPORTED PLATFORMS SHEET */}
+            {/* 2. SUPPORTED PLATFORMS SHEET */}
             {activeSheet === "platforms" && (
               <View>
                 <View style={styles.sheetHeader}>
@@ -727,11 +717,11 @@ export default function SettingsScreen() {
                 </View>
 
                 <Text style={styles.sheetDescription}>
-                  SnapDrop features automatic link extraction, carousel parsing, and video audio muxing for:
+                  SnapDrop automatically resolves video and image links from all major platforms:
                 </Text>
 
-                <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
-                  {SUPPORTED_PLATFORMS.map((p, idx) => (
+                <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
+                  {PLATFORMS.map((p, idx) => (
                     <View key={idx} style={styles.platformRow}>
                       <View style={[styles.platformIconCircle, { backgroundColor: p.color }]}>
                         <Ionicons name={p.icon as any} size={18} color="#FFFFFF" />
@@ -739,35 +729,109 @@ export default function SettingsScreen() {
                       <View style={{ flex: 1 }}>
                         <Text style={styles.platformName}>{p.name}</Text>
                         <Text style={styles.platformTag}>{p.tag}</Text>
+                        <Text style={styles.platformFeatures}>{p.features}</Text>
                       </View>
-                      <Ionicons name="checkmark" size={16} color={Colors.systemGreen} />
+                      <View style={styles.supportedCheck}>
+                        <Ionicons name="checkmark-circle" size={18} color={Colors.systemGreen} />
+                      </View>
                     </View>
                   ))}
                 </ScrollView>
               </View>
             )}
 
-            {/* 4. POLICY / FAIR USE SHEET */}
+            {/* 3. PRIVACY & FAIR-USE POLICY SHEET */}
             {activeSheet === "policy" && (
               <View>
                 <View style={styles.sheetHeader}>
-                  <Text style={styles.sheetHeaderTitle}>Fair-Use Guidelines</Text>
+                  <Text style={styles.sheetHeaderTitle}>Privacy & Fair-Use</Text>
                   <TouchableOpacity onPress={() => closeSheet()} style={styles.sheetDoneBtn}>
                     <Text style={styles.sheetDoneText}>Done</Text>
                   </TouchableOpacity>
                 </View>
 
-                <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
-                  <Text style={styles.policyBodyText}>
-                    SnapDrop is engineered strictly for personal, educational, and backup purposes.
-                    {"\n\n"}
-                    1. <Text style={{ fontWeight: "700", color: Colors.text }}>Ownership & Authorization:</Text> You must only download media that you have authored, publicly made available by copyright holders under creative commons, or have explicit permission to preserve offline.
-                    {"\n\n"}
-                    2. <Text style={{ fontWeight: "700", color: Colors.text }}>Commercial Restrictions:</Text> Media downloaded with SnapDrop must not be resold, broadcasted, or redistributed without permission from original content creators.
-                    {"\n\n"}
-                    3. <Text style={{ fontWeight: "700", color: Colors.text }}>Platform Terms:</Text> Respect the terms of service of each social platform. SnapDrop does not circumvent DRM protections or access private/restricted posts.
-                  </Text>
+                <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
+                  <View style={styles.policyContent}>
+                    <View style={styles.policyBullet}>
+                      <Ionicons name="lock-closed-outline" size={18} color={Colors.primary} style={{ marginTop: 2 }} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.policyHeading}>100% Private & No Accounts</Text>
+                        <Text style={styles.policyText}>
+                          SnapDrop does not require user accounts, passwords, or tracking. Downloads happen directly between your device and verified content CDNs.
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.policyBullet}>
+                      <Ionicons name="folder-outline" size={18} color={Colors.systemGreen} style={{ marginTop: 2 }} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.policyHeading}>Local Storage Only</Text>
+                        <Text style={styles.policyText}>
+                          Your downloaded media files are stored locally on your device storage (DCIM / Photos folder). Nothing is retained or indexed on our servers.
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.policyBullet}>
+                      <Ionicons name="scale-outline" size={18} color={Colors.systemOrange} style={{ marginTop: 2 }} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.policyHeading}>Fair-Use Guidelines</Text>
+                        <Text style={styles.policyText}>
+                          This utility is intended for personal backups, archiving, and educational offline playback of publicly accessible media that you have permission to view.
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
                 </ScrollView>
+              </View>
+            )}
+
+            {/* 4. DEVELOPER SERVER SHEET */}
+            {activeSheet === "server" && (
+              <View>
+                <View style={styles.sheetHeader}>
+                  <Text style={styles.sheetHeaderTitle}>Backend Engine Host</Text>
+                  <TouchableOpacity onPress={() => closeSheet()} style={styles.sheetDoneBtn}>
+                    <Text style={styles.sheetDoneText}>Done</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={styles.sheetDescription}>
+                  Configure custom yt-dlp & FFmpeg backend server for developer testing:
+                </Text>
+
+                <View style={styles.serverInputRow}>
+                  <TextInput
+                    style={styles.serverInput}
+                    value={backendUrl}
+                    onChangeText={setBackendUrl}
+                    placeholder="https://your-service.onrender.com"
+                    placeholderTextColor={Colors.textMuted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  <TouchableOpacity
+                    style={styles.saveBtn}
+                    onPress={() => handleSaveBackendUrl(backendUrl)}
+                  >
+                    <Text style={styles.saveBtnText}>Save</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.presetRow}>
+                  <TouchableOpacity
+                    style={styles.presetChip}
+                    onPress={() => handleSaveBackendUrl(defaultSettings.backendUrl)}
+                  >
+                    <Text style={styles.presetChipText}>Render Cloud (Default)</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.presetChip}
+                    onPress={() => handleSaveBackendUrl("http://127.0.0.1:8000")}
+                  >
+                    <Text style={styles.presetChipText}>Localhost (Port 8000)</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             )}
           </Animated.View>
@@ -784,14 +848,13 @@ const styles = StyleSheet.create({
   },
   headerContainer: {
     paddingHorizontal: 20,
-    paddingBottom: 10,
+    paddingBottom: 12,
     backgroundColor: Colors.background,
   },
   headerTopRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 10,
   },
   largeTitle: {
     fontSize: 34,
@@ -799,53 +862,57 @@ const styles = StyleSheet.create({
     color: Colors.text,
     letterSpacing: -0.6,
   },
-  headerIconButton: {
-    padding: 6,
+  headerActionBtn: {
+    padding: 2,
   },
-  searchBarBox: {
+  platformsPill: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.backgroundCard,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 38,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.border,
+    gap: 5,
+    backgroundColor: "rgba(255, 193, 7, 0.12)",
+    borderColor: "rgba(255, 193, 7, 0.28)",
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
   },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: Colors.text,
-    paddingVertical: 4,
+  platformsPillText: {
+    color: Colors.primary,
+    fontSize: 12,
+    fontWeight: "600",
   },
   scroll: {
     flex: 1,
   },
   content: {
     paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingTop: 4,
   },
 
-  // ------------------------------------
-  // Apple ID / Hero Card Style
-  // ------------------------------------
+  // Premium Hero Profile Card
   heroCard: {
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    marginBottom: 20,
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  heroTopRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.backgroundCard,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.border,
   },
   heroAppIcon: {
     width: 52,
     height: 52,
-    borderRadius: 13,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.12)",
     marginRight: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.border,
   },
   heroTextCol: {
     flex: 1,
@@ -856,91 +923,106 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   heroTitle: {
-    fontSize: 17,
-    fontWeight: "600",
-    color: Colors.text,
+    fontSize: 19,
+    fontWeight: "700",
+    color: "#FFFFFF",
     letterSpacing: -0.3,
   },
   proPill: {
-    backgroundColor: Colors.primaryMuted,
-    paddingHorizontal: 6,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
   },
   proPillText: {
-    fontSize: 9.5,
-    fontWeight: "700",
-    color: Colors.primary,
-    letterSpacing: 0.5,
+    color: "#000000",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.6,
   },
   heroSubtitle: {
     fontSize: 12.5,
     color: Colors.textSecondary,
     marginTop: 2,
   },
-  heroStatusRow: {
+  statusRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 4,
     gap: 6,
+    marginTop: 4,
   },
   statusDot: {
     width: 7,
     height: 7,
     borderRadius: 3.5,
-  },
-  statusDotOnline: {
     backgroundColor: Colors.systemGreen,
-    shadowColor: Colors.systemGreen,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 4,
   },
-  statusDotChecking: {
-    backgroundColor: Colors.systemOrange,
-  },
-  statusDotOffline: {
-    backgroundColor: Colors.systemRed,
-  },
-  heroStatusText: {
+  statusText: {
     fontSize: 11.5,
-    color: Colors.textSecondary,
     fontWeight: "500",
+    color: Colors.systemGreen,
+  },
+  heroStatsDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    marginVertical: 12,
+  },
+  heroStatsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+  },
+  statItem: {
+    alignItems: "center",
+    flex: 1,
+  },
+  statValue: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  statLabel: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  statSeparator: {
+    width: 1,
+    height: 20,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
   },
 
-  // ------------------------------------
-  // Grouped Inset Table Views
-  // ------------------------------------
+  // Grouped iOS Cards
   sectionHeader: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: "600",
     color: Colors.textSecondary,
     letterSpacing: 0.8,
     textTransform: "uppercase",
-    marginLeft: 16,
-    marginBottom: 6,
-    marginTop: 22,
+    marginBottom: 8,
+    marginLeft: 6,
   },
   groupedCard: {
     backgroundColor: Colors.backgroundCard,
-    borderRadius: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.06)",
     overflow: "hidden",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.border,
+    marginBottom: 22,
   },
   tableRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 11,
+    paddingVertical: 13,
     paddingHorizontal: 16,
-    minHeight: 52,
+    minHeight: 56,
   },
   iconSquircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 7,
-    justifyContent: "center",
+    width: 32,
+    height: 32,
+    borderRadius: 9,
     alignItems: "center",
+    justifyContent: "center",
     marginRight: 14,
   },
   rowContent: {
@@ -950,122 +1032,119 @@ const styles = StyleSheet.create({
   rowTitle: {
     fontSize: 15.5,
     fontWeight: "500",
-    color: Colors.text,
+    color: "#FFFFFF",
     letterSpacing: -0.2,
   },
   rowSub: {
     fontSize: 12,
     color: Colors.textSecondary,
-    marginTop: 1.5,
+    marginTop: 2,
+    lineHeight: 16,
   },
-  detailText: {
-    fontSize: 14,
+  detailPill: {
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    marginRight: 6,
+  },
+  detailPillText: {
+    fontSize: 12,
+    fontWeight: "600",
     color: Colors.textSecondary,
-    marginRight: 4,
-    maxWidth: 130,
   },
   chevron: {
     marginLeft: 2,
   },
   rowDivider: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: Colors.divider,
-    marginLeft: 60,
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    marginLeft: 62,
   },
   pingBadge: {
-    backgroundColor: Colors.primaryMuted,
-    paddingHorizontal: 10,
+    backgroundColor: "rgba(48, 209, 88, 0.15)",
+    paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 10,
   },
   pingBadgeText: {
+    color: Colors.systemGreen,
     fontSize: 12,
-    fontWeight: "600",
-    color: Colors.primary,
-  },
-  sectionFooter: {
-    fontSize: 12,
-    color: Colors.textMuted,
-    lineHeight: 16,
-    marginTop: 6,
-    marginHorizontal: 16,
+    fontWeight: "700",
   },
 
-  // ------------------------------------
-  // App Info Footer
-  // ------------------------------------
+  // App Footer
   footerContainer: {
     alignItems: "center",
-    marginTop: 36,
-    marginBottom: 10,
+    marginTop: 18,
+    marginBottom: 20,
+  },
+  appIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
   },
   appName: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: Colors.textSecondary,
+    fontSize: 16,
+    fontWeight: "700",
+    color: Colors.text,
+    letterSpacing: -0.2,
   },
   versionLabel: {
-    fontSize: 12,
-    color: Colors.textMuted,
+    fontSize: 12.5,
+    color: Colors.textSecondary,
     marginTop: 2,
   },
   copyrightLabel: {
     fontSize: 11,
-    color: Colors.textDim,
+    color: Colors.textMuted,
     marginTop: 4,
   },
 
-  // ------------------------------------
-  // Interactive Modal Sheets (Apple Presentation)
-  // ------------------------------------
+  // Interactive Bottom Sheets
   modalRoot: {
     flex: 1,
     justifyContent: "flex-end",
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    backgroundColor: "rgba(0, 0, 0, 0.70)",
   },
   backdropDismiss: {
     flex: 1,
   },
   sheetCard: {
-    backgroundColor: Colors.backgroundCard,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    backgroundColor: "#1C1C1E",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 20,
-    paddingTop: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.border,
-    borderBottomWidth: 0,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -6 },
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    elevation: 20,
+    borderTopWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+    maxHeight: SCREEN_HEIGHT * 0.85,
   },
   sheetHandleContainer: {
     alignItems: "center",
-    justifyContent: "center",
-    paddingTop: 6,
-    paddingBottom: 12,
+    paddingVertical: 12,
   },
   sheetHandle: {
-    width: 36,
+    width: 38,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: "rgba(255, 255, 255, 0.28)",
+    backgroundColor: "rgba(255, 255, 255, 0.25)",
   },
   sheetHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 6,
+    marginBottom: 8,
   },
   sheetHeaderTitle: {
     fontSize: 18,
     fontWeight: "700",
-    color: Colors.text,
+    color: "#FFFFFF",
     letterSpacing: -0.3,
   },
   sheetDoneBtn: {
@@ -1073,9 +1152,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   sheetDoneText: {
-    fontSize: 16,
-    fontWeight: "600",
     color: Colors.primary,
+    fontSize: 15,
+    fontWeight: "600",
   },
   sheetDescription: {
     fontSize: 13,
@@ -1083,141 +1162,176 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     lineHeight: 18,
   },
-  sheetInputBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.backgroundElevated,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 48,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.border,
-    marginBottom: 14,
-  },
-  sheetTextInput: {
-    flex: 1,
-    fontSize: 14,
-    color: Colors.text,
-  },
-  sheetResetBtn: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: Colors.primary,
-    paddingHorizontal: 6,
-  },
-  presetLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: Colors.textMuted,
-    letterSpacing: 0.8,
-    marginBottom: 8,
-  },
-  presetRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginBottom: 20,
-  },
-  presetBtn: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    backgroundColor: Colors.backgroundElevated,
-    borderRadius: 10,
-    paddingVertical: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.border,
-  },
-  presetBtnText: {
-    fontSize: 12.5,
-    fontWeight: "500",
-    color: Colors.text,
-  },
-  sheetActionRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  sheetTestBtn: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: Colors.primaryMuted,
-  },
-  sheetTestText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: Colors.primary,
-  },
-  sheetSaveBtn: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: Colors.primary,
-  },
-  sheetSaveText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: Colors.primaryText,
-  },
+
+  // Quality Selection Rows
   qualityList: {
-    gap: 6,
+    gap: 8,
   },
   qualityRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: Colors.backgroundElevated,
-    borderRadius: 12,
-    paddingVertical: 12,
+    backgroundColor: "#252528",
+    paddingVertical: 14,
     paddingHorizontal: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.border,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.06)",
+  },
+  qualityRowSelected: {
+    borderColor: Colors.primary,
+    backgroundColor: "rgba(255, 193, 7, 0.08)",
+  },
+  qualityRowLeft: {
+    flex: 1,
+    marginRight: 12,
+  },
+  qualityTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   qualityRowTitle: {
     fontSize: 15,
     fontWeight: "600",
-    color: Colors.text,
+    color: "#FFFFFF",
+  },
+  qualityBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 4,
+  },
+  qualityBadgeText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#FFFFFF",
   },
   qualityRowDesc: {
     fontSize: 12,
     color: Colors.textSecondary,
-    marginTop: 2,
+    marginTop: 3,
   },
+  radioCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.3)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioCircleSelected: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+
+  // Supported Platforms List
   platformRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.divider,
+    borderBottomColor: "rgba(255, 255, 255, 0.07)",
     gap: 12,
   },
   platformIconCircle: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
   },
   platformName: {
-    fontSize: 14.5,
+    fontSize: 15,
     fontWeight: "600",
-    color: Colors.text,
+    color: "#FFFFFF",
   },
   platformTag: {
     fontSize: 11.5,
     color: Colors.textSecondary,
     marginTop: 1,
   },
-  policyBodyText: {
-    fontSize: 13,
+  platformFeatures: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    marginTop: 2,
+  },
+  supportedCheck: {
+    paddingRight: 4,
+  },
+
+  // Policy Sheet Content
+  policyContent: {
+    gap: 14,
+    paddingVertical: 6,
+  },
+  policyBullet: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    backgroundColor: "#252528",
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.06)",
+  },
+  policyHeading: {
+    fontSize: 14.5,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    marginBottom: 4,
+  },
+  policyText: {
+    fontSize: 12.5,
     color: Colors.textSecondary,
-    lineHeight: 19,
+    lineHeight: 18,
+  },
+
+  // Server Host Config
+  serverInputRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 14,
+  },
+  serverInput: {
+    flex: 1,
+    backgroundColor: "#252528",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.1)",
+    paddingHorizontal: 12,
+    height: 46,
+    color: "#FFFFFF",
+    fontSize: 13.5,
+  },
+  saveBtn: {
+    backgroundColor: Colors.primary,
+    borderRadius: 12,
+    paddingHorizontal: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  saveBtnText: {
+    color: "#000000",
+    fontWeight: "700",
+    fontSize: 14,
+  },
+  presetRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  presetChip: {
+    flex: 1,
+    backgroundColor: "#252528",
+    borderRadius: 10,
+    paddingVertical: 9,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.06)",
+  },
+  presetChipText: {
+    fontSize: 11.5,
+    color: Colors.textSecondary,
+    fontWeight: "500",
   },
 });
