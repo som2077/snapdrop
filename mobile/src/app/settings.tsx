@@ -62,6 +62,9 @@ export default function SettingsScreen() {
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>("none");
+  const [devModeEnabled, setDevModeEnabled] = useState(false);
+  const devTapCountRef = useRef(0);
+  const devTapTimerRef = useRef<any>(null);
 
   // Sheet Animation
   const sheetPanY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
@@ -215,9 +218,32 @@ export default function SettingsScreen() {
     );
   };
 
+  const handleVersionTap = () => {
+    devTapCountRef.current += 1;
+    if (devTapTimerRef.current) clearTimeout(devTapTimerRef.current);
+
+    if (devTapCountRef.current >= 5) {
+      devTapCountRef.current = 0;
+      setDevModeEnabled((prev) => {
+        const next = !prev;
+        Alert.alert(
+          next ? "Developer Mode Active" : "Developer Mode Off",
+          next
+            ? "Advanced backend server host settings are now visible."
+            : "Backend server settings have been hidden.",
+        );
+        return next;
+      });
+    } else {
+      devTapTimerRef.current = setTimeout(() => {
+        devTapCountRef.current = 0;
+      }, 2000);
+    }
+  };
+
   // Filter items if search is active
   const q = searchQuery.toLowerCase().trim();
-  const showServer = !q || q.includes("server") || q.includes("backend") || q.includes("network") || q.includes("host") || q.includes("url");
+  const showServer = devModeEnabled && (!q || q.includes("server") || q.includes("backend") || q.includes("network") || q.includes("host") || q.includes("url"));
   const showDownloads = !q || q.includes("download") || q.includes("photo") || q.includes("gallery") || q.includes("clipboard") || q.includes("quality") || q.includes("auto");
   const showStorage = !q || q.includes("storage") || q.includes("data") || q.includes("history") || q.includes("clear") || q.includes("cache") || q.includes("library");
   const showAbout = !q || q.includes("about") || q.includes("platform") || q.includes("policy") || q.includes("copyright") || q.includes("fair") || q.includes("reset");
@@ -282,13 +308,9 @@ export default function SettingsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Apple ID Style Identity Card */}
+        {/* Identity Card */}
         {!searchQuery && (
-          <TouchableOpacity
-            style={styles.heroCard}
-            onPress={() => setActiveSheet("server")}
-            activeOpacity={0.8}
-          >
+          <View style={styles.heroCard}>
             <Image
               source={require("../../assets/images/icon.png")}
               style={styles.heroAppIcon}
@@ -296,38 +318,29 @@ export default function SettingsScreen() {
             />
             <View style={styles.heroTextCol}>
               <View style={styles.heroTitleRow}>
-                <Text style={styles.heroTitle}>SnapDrop Pro</Text>
+                <Text style={styles.heroTitle}>SnapDrop</Text>
                 <View style={styles.proPill}>
-                  <Text style={styles.proPillText}>ENGINE</Text>
+                  <Text style={styles.proPillText}>ACTIVE</Text>
                 </View>
               </View>
               <Text style={styles.heroSubtitle}>Universal Social Media Downloader</Text>
               <View style={styles.heroStatusRow}>
-                <View
-                  style={[
-                    styles.statusDot,
-                    serverStatus === "online" && styles.statusDotOnline,
-                    serverStatus === "checking" && styles.statusDotChecking,
-                    serverStatus === "offline" && styles.statusDotOffline,
-                  ]}
-                />
-                <Text style={styles.heroStatusText}>
-                  {serverStatus === "online"
-                    ? `Server Online • ${latencyMs ?? 150} ms`
-                    : serverStatus === "checking"
-                      ? "Verifying Engine..."
-                      : "Server Disconnected"}
-                </Text>
+                <View style={[styles.statusDot, styles.statusDotOnline]} />
+                <Text style={styles.heroStatusText}>Offline Saver Ready</Text>
               </View>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
-          </TouchableOpacity>
+            {devModeEnabled && (
+              <TouchableOpacity onPress={() => setActiveSheet("server")}>
+                <Ionicons name="settings-outline" size={20} color={Colors.primary} />
+              </TouchableOpacity>
+            )}
+          </View>
         )}
 
-        {/* Section 1: Server & Network Engine */}
+        {/* Section 1: Developer Server & Engine */}
         {showServer && (
           <>
-            <Text style={styles.sectionHeader}>SERVER & ENGINE</Text>
+            <Text style={styles.sectionHeader}>DEVELOPER: SERVER & ENGINE</Text>
             <View style={styles.groupedCard}>
               <TouchableOpacity
                 style={styles.tableRow}
@@ -448,29 +461,11 @@ export default function SettingsScreen() {
           </>
         )}
 
-        {/* Section 3: Storage & Library */}
+        {/* Section 3: Storage & Data */}
         {showStorage && (
           <>
             <Text style={styles.sectionHeader}>STORAGE & DATA</Text>
             <View style={styles.groupedCard}>
-              <TouchableOpacity
-                style={styles.tableRow}
-                onPress={() => router.push("/history")}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.iconSquircle, { backgroundColor: Colors.systemTeal }]}>
-                  <Ionicons name="folder" size={17} color="#FFFFFF" />
-                </View>
-                <View style={styles.rowContent}>
-                  <Text style={styles.rowTitle}>Offline Media Library</Text>
-                  <Text style={styles.rowSub}>Saved songs, reels and photos</Text>
-                </View>
-                <Text style={styles.detailText}>{historyCount} items</Text>
-                <Ionicons name="chevron-forward" size={17} color={Colors.textMuted} style={styles.chevron} />
-              </TouchableOpacity>
-
-              <View style={styles.rowDivider} />
-
               <TouchableOpacity
                 style={styles.tableRow}
                 onPress={handleClearHistory}
@@ -481,13 +476,13 @@ export default function SettingsScreen() {
                 </View>
                 <View style={styles.rowContent}>
                   <Text style={[styles.rowTitle, { color: Colors.danger }]}>Clear Download Records</Text>
-                  <Text style={styles.rowSub}>Reset list of previous downloads</Text>
+                  <Text style={styles.rowSub}>Reset list of previous downloads ({historyCount} items)</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={17} color={Colors.textMuted} style={styles.chevron} />
               </TouchableOpacity>
             </View>
             <Text style={styles.sectionFooter}>
-              Clearing history records only wipes local download records; files already saved to your device Photos / Gallery will remain intact.
+              Clearing history records only wipes the in-app list; media files saved in your phone Gallery remain untouched.
             </Text>
           </>
         )}
@@ -550,11 +545,13 @@ export default function SettingsScreen() {
           </>
         )}
 
-        {/* Apple HIG Footer Info */}
+        {/* App Footer Info */}
         <View style={styles.footerContainer}>
-          <Text style={styles.appName}>SnapDrop for iOS</Text>
-          <Text style={styles.versionLabel}>Version 1.0.0 (Build 42)</Text>
-          <Text style={styles.copyrightLabel}>Engineered with Apple Human Interface Guidelines</Text>
+          <Text style={styles.appName}>SnapDrop</Text>
+          <TouchableOpacity activeOpacity={0.7} onPress={handleVersionTap}>
+            <Text style={styles.versionLabel}>Version 1.0.0 (Build 42)</Text>
+          </TouchableOpacity>
+          <Text style={styles.copyrightLabel}>Download Anything. From Anywhere.</Text>
         </View>
       </ScrollView>
 
