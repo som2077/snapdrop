@@ -11,6 +11,7 @@ import {
   Image,
   ActivityIndicator,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useEvent } from "expo";
@@ -39,6 +40,7 @@ const ImageViewerModal: React.FC<MediaPlayerModalProps> = ({
 }) => {
   if (!item) return null;
 
+  const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
 
   const handleShare = async () => {
@@ -112,7 +114,7 @@ const ImageViewerModal: React.FC<MediaPlayerModalProps> = ({
       transparent={false}
       onRequestClose={onClose}
     >
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingTop: Math.max(insets.top, 20) }]}>
         {/* Top Header Bar */}
         <View style={styles.header}>
           <TouchableOpacity onPress={onClose} style={styles.iconButton}>
@@ -228,6 +230,7 @@ const AudioVideoPlayerModal: React.FC<MediaPlayerModalProps> = ({
 }) => {
   if (!item) return null;
 
+  const insets = useSafeAreaInsets();
   const isAudio = item.mediaType === "audio";
 
   const player = useVideoPlayer(item.fileUri, (p) => {
@@ -284,7 +287,7 @@ const AudioVideoPlayerModal: React.FC<MediaPlayerModalProps> = ({
       transparent={false}
       onRequestClose={onClose}
     >
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingTop: Math.max(insets.top, 20) }]}>
         {/* Top Header Bar */}
         <View style={styles.header}>
           <TouchableOpacity onPress={onClose} style={styles.iconButton}>
@@ -464,7 +467,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
-    paddingTop: Platform.OS === "ios" ? 48 : 24,
   },
   header: {
     flexDirection: "row",

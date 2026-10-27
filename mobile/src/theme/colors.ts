@@ -1,61 +1,84 @@
+/**
+ * iOS Human Interface Guidelines (HIG) Color Tokens for SnapDrop
+ * Refined dark appearance with OLED black surfaces, elevated grouped cards,
+ * vibrant Apple System Accents, and accessible Dynamic Type contrast.
+ */
 export const Colors = {
-  // Backgrounds
-  background: "#0C0E12",
-  backgroundCard: "#131722",
-  backgroundElevated: "#1A202E",
-  backgroundInput: "#151923",
-  backgroundGlass: "rgba(21, 25, 35, 0.85)",
+  // Backgrounds - Apple HIG Layered Surfaces
+  background: "#000000", // System Background (OLED True Black)
+  backgroundCard: "#1C1C1E", // Secondary System Background (Grouped cards, sheets)
+  backgroundElevated: "#2C2C2E", // Tertiary System Background (Elevated cards, modals)
+  backgroundInput: "#1C1C1E", // Search & Input Field Fill
+  backgroundGlass: "rgba(28, 28, 30, 0.88)", // Frosted Acrylic/Vibrancy
+  backgroundSecondary: "#1C1C1E",
+  backgroundTertiary: "#2C2C2E",
+  backgroundQuaternary: "#3A3A3C",
+  systemFill: "rgba(120, 120, 128, 0.20)",
+  secondarySystemFill: "rgba(120, 120, 128, 0.16)",
+  tertiarySystemFill: "rgba(118, 118, 128, 0.12)",
 
-  // Primary Accent (Iconic Golden Amber)
-  primary: "#FFC107",
-  primaryHover: "#FFB300",
-  primaryActive: "#FFA000",
-  primaryText: "#0B0D13",
-  primaryMuted: "rgba(255, 193, 7, 0.12)",
-  primaryGlow: "rgba(255, 193, 7, 0.35)",
+  // Primary Accent (Signature Amber Gold #FF9F0A - Apple System Orange)
+  primary: "#FF9F0A",
+  primaryHover: "#F59300",
+  primaryActive: "#E08300",
+  primaryText: "#000000",
+  primaryMuted: "rgba(255, 159, 10, 0.15)",
+  primaryGlow: "rgba(255, 159, 10, 0.28)",
 
-  // Borders & Dividers
-  border: "#1F2637",
-  borderLight: "#2A334A",
-  borderActive: "#FFC107",
-  divider: "#161C2A",
+  // Apple System Palette
+  systemBlue: "#0A84FF",
+  systemGreen: "#30D158",
+  systemIndigo: "#5E5CE6",
+  systemOrange: "#FF9F0A",
+  systemPink: "#FF375F",
+  systemPurple: "#BF5AF2",
+  systemRed: "#FF453A",
+  systemTeal: "#64D2FF",
+  systemYellow: "#FFD60A",
 
-  // Typography
-  text: "#F8FAFC",
-  textSecondary: "#94A3B8",
-  textMuted: "#64748B",
-  textDim: "#475569",
+  // Borders & Hairline Dividers (Apple Separator Standard)
+  border: "rgba(255, 255, 255, 0.10)",
+  borderLight: "rgba(255, 255, 255, 0.06)",
+  borderActive: "#FF9F0A",
+  divider: "rgba(255, 255, 255, 0.08)",
+  separator: "rgba(84, 84, 88, 0.65)",
+
+  // Typography - Apple Dynamic Type Label Roles
+  text: "#FFFFFF", // Label (Primary Text)
+  textSecondary: "#8E8E93", // Secondary Label
+  textMuted: "#636366", // Tertiary Label
+  textDim: "#48484A", // Quaternary Label
 
   // Semantic
-  success: "#10B981",
-  warning: "#F59E0B",
-  danger: "#EF4444",
-  info: "#38BDF8",
+  success: "#30D158",
+  warning: "#FF9F0A",
+  danger: "#FF453A",
+  info: "#0A84FF",
 
-  // Badges & Categories
-  musicAccent: "#C084FC",
-  musicBg: "rgba(192, 132, 252, 0.15)",
-  videoAccent: "#38BDF8",
-  videoBg: "rgba(56, 189, 248, 0.15)",
-  photoAccent: "#FB7185",
-  photoBg: "rgba(251, 113, 133, 0.15)",
+  // Media Categories
+  musicAccent: "#BF5AF2",
+  musicBg: "rgba(191, 90, 242, 0.15)",
+  videoAccent: "#0A84FF",
+  videoBg: "rgba(10, 132, 255, 0.15)",
+  photoAccent: "#FF375F",
+  photoBg: "rgba(255, 55, 95, 0.15)",
 
   // Tag badges
-  tagLowBg: "#272F40",
-  tagLowText: "#94A3B8",
-  tagSlowBg: "rgba(239, 68, 68, 0.2)",
-  tagSlowText: "#F87171",
-  tagHqBg: "rgba(16, 185, 129, 0.2)",
-  tagHqText: "#34D399",
+  tagLowBg: "#2C2C2E",
+  tagLowText: "#8E8E93",
+  tagSlowBg: "rgba(255, 69, 58, 0.18)",
+  tagSlowText: "#FF453A",
+  tagHqBg: "rgba(48, 209, 88, 0.18)",
+  tagHqText: "#30D158",
 
-  // Navigation Bar (matching 234.jpeg & 2342.jpeg)
-  tabBarBg: "#0C0E12",
-  tabBarBorder: "#21262D",
-  tabActivePill: "#1F3A60",
-  tabActiveIcon: "#58A6FF",
-  tabActiveText: "#F0F6FC",
-  tabInactiveIcon: "#8B949E",
-  tabInactiveText: "#ffffff",
-  tabActive: "#58A6FF",
-  tabInactive: "#8B949E",
+  // iOS Navigation Bar & Tab Bar
+  tabBarBg: "rgba(18, 18, 20, 0.94)",
+  tabBarBorder: "rgba(255, 255, 255, 0.12)",
+  tabActivePill: "rgba(255, 159, 10, 0.18)",
+  tabActiveIcon: "#FF9F0A",
+  tabActiveText: "#FF9F0A",
+  tabInactiveIcon: "#8E8E93",
+  tabInactiveText: "#8E8E93",
+  tabActive: "#FF9F0A",
+  tabInactive: "#8E8E93",
 };

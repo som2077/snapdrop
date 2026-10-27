@@ -1029,7 +1029,9 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
                   ? "Downloading..."
                   : loading && !media
                     ? "Analyzing..."
-                    : "Watch ad to download"}
+                    : selectedFormat
+                      ? `Download ${selectedFormat.label}`
+                      : "Download"}
               </Text>
             </TouchableOpacity>
           </View>
@@ -1052,11 +1054,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheetContainer: {
-    backgroundColor: "#161616",
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.08)",
+    backgroundColor: "#1C1C1E",
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(255, 255, 255, 0.12)",
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: -8 },
     shadowOpacity: 0.65,
@@ -1155,8 +1157,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   radioCircleSelected: {
-    backgroundColor: "#FFCC00",
-    borderColor: "#FFCC00",
+    backgroundColor: "#FF9F0A",
+    borderColor: "#FF9F0A",
     borderWidth: 0,
   },
 
@@ -1277,17 +1279,17 @@ const styles = StyleSheet.create({
   bottomBar: {
     paddingHorizontal: 16,
     paddingTop: 12,
-    backgroundColor: "#161616",
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.06)",
+    backgroundColor: "#1C1C1E",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(255, 255, 255, 0.08)",
   },
   downloadButton: {
-    backgroundColor: "#FFCC00",
-    borderRadius: 26,
+    backgroundColor: "#FF9F0A",
+    borderRadius: 24,
     height: 50,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#FFCC00",
+    shadowColor: "#FF9F0A",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,

@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Platform,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "../theme/colors";
 
@@ -38,7 +39,7 @@ const TAB_CONFIGS: Record<string, TabConfig> = {
     inactiveIcon: "arrow-down-circle-outline",
   },
   history: {
-    label: "Play",
+    label: "Library",
     activeIcon: "play-circle",
     inactiveIcon: "play-circle-outline",
   },
@@ -54,6 +55,7 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
   descriptors,
   navigation,
 }) => {
+  const insets = useSafeAreaInsets();
   const currentRoute = state.routes[state.index];
   const currentOptions = currentRoute
     ? descriptors[currentRoute.key]?.options
@@ -64,20 +66,16 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
     return null;
   }
 
-  // Strictly filter routes: only allow configured tabs (Download, Play, Settings)
+  // Strictly filter routes: only allow configured tabs (Download, Library, Settings)
   const visibleRoutes = state.routes.filter((route) => {
-    // Only allow tabs defined in TAB_CONFIGS
     if (!TAB_CONFIGS[route.name]) {
       return false;
     }
 
     const { options } = descriptors[route.key] || {};
-
-    // Skip hidden routes
     if ((options as any)?.href === null) {
       return false;
     }
-
     if (options?.tabBarItemStyle?.display === "none") {
       return false;
     }
@@ -85,8 +83,10 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
     return true;
   });
 
+  const bottomInset = Math.max(insets.bottom, Platform.OS === "ios" ? 14 : 10);
+
   return (
-    <View style={styles.tabBarContainer}>
+    <View style={[styles.tabBarContainer, { paddingBottom: bottomInset }]}>
       <View style={styles.tabBarInner}>
         {visibleRoutes.map((route) => {
           const { options } = descriptors[route.key] || {};
@@ -123,23 +123,28 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
               onPress={onPress}
               onLongPress={onLongPress}
               style={styles.tabItem}
-              activeOpacity={0.7}
+              activeOpacity={0.75}
             >
-              {/* Capsule Pill Indicator matching 234.jpeg & 2342.jpeg */}
-              <View
-                style={[styles.pillContainer, isFocused && styles.activePill]}
-              >
+              {/* Apple HIG Tab Icon */}
+              <View style={styles.iconContainer}>
                 <Ionicons
                   name={isFocused ? config.activeIcon : config.inactiveIcon}
-                  size={23}
+                  size={24}
                   color={
-                    isFocused ? Colors.tabActiveIcon : Colors.tabInactiveIcon
+                    isFocused ? Colors.primary : Colors.textSecondary
                   }
                 />
               </View>
 
-              {/* Tab Label */}
-              <Text style={styles.tabLabel}>{config.label}</Text>
+              {/* Apple HIG Tab Label */}
+              <Text
+                style={[
+                  styles.tabLabel,
+                  isFocused ? styles.tabLabelActive : styles.tabLabelInactive,
+                ]}
+              >
+                {config.label}
+              </Text>
             </TouchableOpacity>
           );
         })}
@@ -151,38 +156,40 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
 const styles = StyleSheet.create({
   tabBarContainer: {
     backgroundColor: Colors.tabBarBg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.tabBarBorder,
     paddingTop: 8,
-    paddingBottom: Platform.OS === "ios" ? 34 : 34,
   },
   tabBarInner: {
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
-    paddingHorizontal: 8,
+    paddingHorizontal: 12,
   },
   tabItem: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
+    paddingVertical: 2,
   },
-  pillContainer: {
-    width: 62,
-    height: 32,
-    borderRadius: 16,
+  iconContainer: {
+    width: 32,
+    height: 28,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "transparent",
-  },
-  activePill: {
-    backgroundColor: Colors.tabActivePill, // Deep slate blue pill #1F3A60
-    borderRadius: 50,
   },
   tabLabel: {
-    fontSize: 12,
-    marginTop: 4,
+    fontSize: 10.5,
+    marginTop: 3,
     textAlign: "center",
-    letterSpacing: 0.2,
+    letterSpacing: 0.15,
+  },
+  tabLabelActive: {
+    fontWeight: "600",
+    color: Colors.primary,
+  },
+  tabLabelInactive: {
     fontWeight: "500",
-    color: Colors.tabInactiveText,
+    color: Colors.textSecondary,
   },
 });

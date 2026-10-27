@@ -47,10 +47,10 @@ interface CategoryTab {
 }
 
 const CATEGORY_TABS: CategoryTab[] = [
-  { id: "all", label: "#all" },
-  { id: "audio", label: "#music" },
-  { id: "video", label: "#video" },
-  { id: "image", label: "#image" },
+  { id: "all", label: "All" },
+  { id: "audio", label: "Music" },
+  { id: "video", label: "Videos" },
+  { id: "image", label: "Photos" },
 ];
 
 export default function HistoryScreen() {
@@ -486,27 +486,49 @@ export default function HistoryScreen() {
         backgroundColor="#000000"
       />
 
-      {/* Top Header matching homescreen_images/2342.png */}
-      <View style={styles.header}>
-        {/* Horizontal Category Tabs (#all, #music, #video, #image) */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabsContainer}
-        >
+      {/* iOS Large Title Header & Segmented Filter Bar */}
+      <View
+        style={[
+          styles.header,
+          { paddingTop: Math.max(insets.top, 20) + 12 },
+        ]}
+      >
+        <View style={styles.headerTopRow}>
+          <View>
+            <Text style={styles.largeTitle}>Library</Text>
+            <Text style={styles.headerSubtitle}>
+              {history.length} {history.length === 1 ? "saved file" : "saved files"}
+            </Text>
+          </View>
+          {history.length > 0 && (
+            <TouchableOpacity
+              style={styles.headerRightAction}
+              onPress={handleClearAll}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="trash-outline" size={20} color={Colors.textSecondary} />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* iOS Segmented Control */}
+        <View style={styles.segmentedControl}>
           {CATEGORY_TABS.map((tab) => {
             const isActive = filterType === tab.id;
             return (
               <TouchableOpacity
                 key={tab.id}
                 onPress={() => setFilterType(tab.id)}
-                style={styles.tabItem}
-                activeOpacity={0.7}
+                style={[
+                  styles.segmentItem,
+                  isActive && styles.segmentItemActive,
+                ]}
+                activeOpacity={0.8}
               >
                 <Text
                   style={[
-                    styles.tabItemText,
-                    isActive && styles.tabItemTextActive,
+                    styles.segmentText,
+                    isActive && styles.segmentTextActive,
                   ]}
                 >
                   {tab.label}
@@ -514,21 +536,10 @@ export default function HistoryScreen() {
               </TouchableOpacity>
             );
           })}
-        </ScrollView>
-
-        {/* Right Trash / Action Button */}
-        {history.length > 0 && (
-          <TouchableOpacity
-            style={styles.headerRightAction}
-            onPress={handleClearAll}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Ionicons name="trash-outline" size={20} color="#FFFFFF" />
-          </TouchableOpacity>
-        )}
+        </View>
       </View>
 
-      {/* Masonry / Asymmetrical Staggered 2-Column Grid or Screenshot 2 Empty State */}
+      {/* Masonry / Staggered 2-Column Grid or Empty State */}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
@@ -538,17 +549,27 @@ export default function HistoryScreen() {
       >
         {filteredItems.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Image
-              source={require("../../assets/images/empty_folder.png")}
-              style={styles.emptyIllustration}
-              resizeMode="contain"
-            />
-            <Text style={styles.emptyTitle}>There are no items here!</Text>
+            <View style={styles.emptyIconCircle}>
+              <Ionicons
+                name="albums-outline"
+                size={44}
+                color={Colors.primary}
+              />
+            </View>
+            <Text style={styles.emptyTitle}>No Downloads Yet</Text>
             <Text style={styles.emptySubtitle}>
               {filterType !== "all"
-                ? `No items found under ${CATEGORY_TABS.find((t) => t.id === filterType)?.label || filterType}`
-                : "Start adding your documents"}
+                ? `No ${CATEGORY_TABS.find((t) => t.id === filterType)?.label.toLowerCase()} found in your library.`
+                : "Videos, songs, and photos you download will appear here in your offline library."}
             </Text>
+            <TouchableOpacity
+              style={styles.emptyCtaButton}
+              onPress={() => router.push("/")}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="arrow-down-circle" size={18} color={Colors.primaryText} />
+              <Text style={styles.emptyCtaText}>Start Downloading</Text>
+            </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.columnsRow}>
@@ -854,43 +875,74 @@ export default function HistoryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0C0E12",
-    paddingTop: Platform.OS === "ios" ? 44 : StatusBar.currentHeight || 12,
+    backgroundColor: Colors.background,
   },
 
   // ------------------------------------
-  // Top Header (homescreen_images/2342.png)
+  // Top Header (Apple HIG Large Title & Segmented Control)
   // ------------------------------------
   header: {
+    backgroundColor: Colors.background,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+  },
+  headerTopRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    backgroundColor: "#0C0E12",
+    justifyContent: "space-between",
+    marginBottom: 12,
   },
-  tabsContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-    paddingRight: 12,
+  largeTitle: {
+    fontSize: 34,
+    fontWeight: "700",
+    color: Colors.text,
+    letterSpacing: -0.6,
   },
-  tabItem: {
-    paddingVertical: 6,
-    paddingHorizontal: 2,
-  },
-  tabItemText: {
-    color: "rgba(255, 255, 255, 0.55)",
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  tabItemTextActive: {
-    color: "#FFFFFF",
-    fontWeight: "800",
-    fontSize: 16,
+  headerSubtitle: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    marginTop: 2,
+    fontWeight: "400",
   },
   headerRightAction: {
-    padding: 6,
-    marginLeft: 6,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.backgroundCard,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.border,
+  },
+  segmentedControl: {
+    flexDirection: "row",
+    backgroundColor: "rgba(120, 120, 128, 0.2)",
+    borderRadius: 9,
+    padding: 2,
+  },
+  segmentItem: {
+    flex: 1,
+    paddingVertical: 7,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 7,
+  },
+  segmentItemActive: {
+    backgroundColor: "#2C2C2E",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.35,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  segmentText: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: Colors.textSecondary,
+  },
+  segmentTextActive: {
+    fontWeight: "600",
+    color: "#FFFFFF",
   },
 
   // ------------------------------------
@@ -1056,38 +1108,59 @@ const styles = StyleSheet.create({
   },
 
   // ------------------------------------
-  // Empty State
+  // Empty State (Apple HIG Empty Canvas)
   // ------------------------------------
   emptyContainer: {
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 24,
-    paddingHorizontal: 28,
+    paddingVertical: 56,
+    paddingHorizontal: 32,
     width: SCREEN_WIDTH - HORIZONTAL_PADDING * 2,
   },
-  emptyIllustration: {
-    width: 220,
-    height: 156,
+  emptyIconCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: Colors.primaryMuted,
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: 20,
+    borderWidth: 1,
+    borderColor: Colors.primaryGlow,
   },
   emptyTitle: {
-    color: "#FFFFFF",
+    color: Colors.text,
     fontSize: 20,
     fontWeight: "700",
-    marginBottom: 6,
+    marginBottom: 8,
     textAlign: "center",
-    letterSpacing: -0.2,
+    letterSpacing: -0.3,
   },
   emptySubtitle: {
-    color: "#94A3B8",
+    color: Colors.textSecondary,
     fontSize: 14,
     textAlign: "center",
-    marginBottom: 8,
+    marginBottom: 24,
     lineHeight: 20,
+  },
+  emptyCtaButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: 24,
+  },
+  emptyCtaText: {
+    color: Colors.primaryText,
+    fontSize: 15,
+    fontWeight: "600",
   },
 
   // ------------------------------------
-  // Action Menu Bottom Sheet (Industry Standard)
+  // Action Menu Bottom Sheet (Apple Action Sheet)
   // ------------------------------------
   modalRoot: {
     flex: 1,
@@ -1095,25 +1168,25 @@ const styles = StyleSheet.create({
   },
   menuBackdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0, 0, 0, 0.72)",
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
   },
   menuBackdropDismiss: {
     flex: 1,
   },
   actionMenuCard: {
-    backgroundColor: "#161922",
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    paddingHorizontal: 18,
+    backgroundColor: Colors.backgroundCard,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 16,
     paddingTop: 8,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.border,
     borderBottomWidth: 0,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: -8 },
-    shadowOpacity: 0.65,
-    shadowRadius: 18,
-    elevation: 25,
+    shadowOffset: { width: 0, height: -6 },
+    shadowOpacity: 0.5,
+    shadowRadius: 16,
+    elevation: 20,
   },
   sheetHandleContainer: {
     alignItems: "center",

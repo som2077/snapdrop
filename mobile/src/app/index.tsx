@@ -1397,12 +1397,12 @@ export default function DownloaderScreen() {
         {/* Spacer allowing the 3D angled app tiles to shine prominently */}
         <View style={styles.homeHeroSpacing} />
 
-        {/* Centered SnapDrop Title matching 1.jpeg layout */}
+        {/* Centered SnapDrop Title */}
         <View style={styles.snapdropTitleContainer}>
           <Text style={styles.snapdropTitle}>SnapDrop</Text>
         </View>
 
-        {/* Pill Search Bar matching 1.jpeg */}
+        {/* iOS Search & Paste Bar */}
         <View style={styles.searchBarWrapper}>
           <TouchableOpacity
             style={styles.homeSearchPill}
@@ -1410,18 +1410,82 @@ export default function DownloaderScreen() {
             activeOpacity={0.85}
           >
             <Ionicons
-              name="arrow-down"
-              size={20}
+              name="search"
+              size={18}
               color={Colors.textSecondary}
-              style={{ marginLeft: 20 }}
+              style={{ marginLeft: 16 }}
             />
-            <Text style={styles.homeSearchPlaceholder}>Search to download</Text>
+            <Text style={styles.homeSearchPlaceholder}>
+              Search or paste media link...
+            </Text>
 
-            {/* Circular Yellow Search Icon matching 1.jpeg */}
-            <View style={styles.homeSearchIconCircle}>
-              <Ionicons name="search" size={20} color="#000000" />
-            </View>
+            <TouchableOpacity
+              style={styles.homePasteBtn}
+              onPress={async () => {
+                const text = await Clipboard.getStringAsync();
+                if (text && text.trim()) {
+                  setUrl(text.trim());
+                  handleFetch(text.trim());
+                } else {
+                  setCurrentView("search");
+                }
+              }}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="clipboard-outline" size={14} color={Colors.primary} style={{ marginRight: 4 }} />
+              <Text style={styles.homePasteBtnText}>Paste</Text>
+            </TouchableOpacity>
           </TouchableOpacity>
+        </View>
+
+        {/* iOS Quick Platform Launchpad */}
+        <View style={styles.quickPlatformsContainer}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.quickPlatformsScroll}
+          >
+            {sites.map((site) => {
+              const iconSource = getSocialIcon(site);
+              return (
+                <TouchableOpacity
+                  key={site.id}
+                  style={styles.quickPlatformItem}
+                  onPress={() => {
+                    if (
+                      site.id === "whatsapp" ||
+                      site.url.includes("whatsapp#status")
+                    ) {
+                      router.push("/whatsapp");
+                    } else {
+                      setUrl(site.url);
+                      setCurrentView("search");
+                    }
+                  }}
+                  activeOpacity={0.75}
+                >
+                  <View style={styles.quickPlatformIconSquircle}>
+                    {iconSource ? (
+                      <Image
+                        source={iconSource}
+                        style={styles.quickPlatformIconImg}
+                        resizeMode="contain"
+                      />
+                    ) : (
+                      <Ionicons
+                        name="globe-outline"
+                        size={22}
+                        color="#FFFFFF"
+                      />
+                    )}
+                  </View>
+                  <Text style={styles.quickPlatformLabel} numberOfLines={1}>
+                    {site.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
         </View>
 
         {/* Clipboard Link Notification Banner */}
@@ -1786,7 +1850,7 @@ export default function DownloaderScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0D0E12",
+    backgroundColor: Colors.background,
   },
 
   // ------------------------------------
@@ -1820,24 +1884,24 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   snapdropTitle: {
-    fontSize: 42,
-    fontWeight: "900",
-    color: "#FFC000",
-    letterSpacing: 0.5,
+    fontSize: 38,
+    fontWeight: "800",
+    color: Colors.text,
+    letterSpacing: -0.6,
     textAlign: "center",
   },
   searchBarWrapper: {
     paddingHorizontal: 16,
-    marginTop: 6,
+    marginTop: 8,
   },
   homeSearchPill: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#000000",
-    height: 54,
-    borderRadius: 27,
-    borderWidth: 0.1,
-    borderColor: "#242B3B",
+    backgroundColor: Colors.backgroundCard,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.border,
     paddingRight: 6,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
@@ -1847,54 +1911,98 @@ const styles = StyleSheet.create({
   },
   homeSearchPlaceholder: {
     flex: 1,
-    color: "#64748B",
-    fontSize: 15,
-    marginLeft: 12,
+    color: Colors.textSecondary,
+    fontSize: 14.5,
+    marginLeft: 10,
+    fontWeight: "400",
   },
-  homeSearchIconCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: "#FFC000",
+  homePasteBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.primaryMuted,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 18,
+    marginRight: 4,
+  },
+  homePasteBtnText: {
+    color: Colors.primary,
+    fontSize: 12.5,
+    fontWeight: "600",
+  },
+  quickPlatformsContainer: {
+    marginTop: 18,
+  },
+  quickPlatformsScroll: {
+    paddingHorizontal: 16,
+    gap: 14,
+  },
+  quickPlatformItem: {
+    alignItems: "center",
+    width: 60,
+  },
+  quickPlatformIconSquircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 13,
+    backgroundColor: Colors.backgroundCard,
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.border,
+    marginBottom: 6,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  quickPlatformIconImg: {
+    width: 28,
+    height: 28,
+  },
+  quickPlatformLabel: {
+    color: Colors.textSecondary,
+    fontSize: 11,
+    fontWeight: "500",
+    textAlign: "center",
   },
 
   // ------------------------------------
-  // Active Search View (2.jpeg)
+  // Active Search View (Apple HIG Search View)
   // ------------------------------------
   activeSearchBarRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
-    paddingTop: Platform.OS === "ios" ? 44 : StatusBar.currentHeight || 12,
+    paddingHorizontal: 16,
+    paddingTop: Platform.OS === "ios" ? 48 : StatusBar.currentHeight || 16,
     paddingBottom: 12,
-    backgroundColor: "#0D0E12",
+    backgroundColor: Colors.background,
   },
   backBtn: {
-    padding: 8,
-    marginRight: 6,
+    padding: 6,
+    marginRight: 8,
   },
   activeSearchInputBox: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#000000",
-    borderRadius: 30,
+    backgroundColor: Colors.backgroundCard,
+    borderRadius: 24,
     paddingHorizontal: 14,
-    height: 48,
-    borderWidth: 1,
-    // borderColor: "#2A3348",
+    height: 46,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.border,
   },
   activeSearchInput: {
     flex: 1,
-    color: "#FFFFFF",
+    color: Colors.text,
     fontSize: 15,
     paddingVertical: 8,
   },
   clearSearchBtn: {
     padding: 4,
-    marginRight: 6,
+    marginRight: 4,
   },
   activeSearchSubmit: {
     padding: 6,
@@ -1908,10 +2016,12 @@ const styles = StyleSheet.create({
     marginBottom: 28,
   },
   sectionHeading: {
-    color: "#8B949E",
+    color: Colors.textSecondary,
     fontSize: 13,
     fontWeight: "600",
+    letterSpacing: 0.5,
     marginBottom: 12,
+    textTransform: "uppercase",
   },
   hotChipsRow: {
     flexDirection: "row",
@@ -1919,17 +2029,17 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   hotChip: {
-    backgroundColor: "#181E2C",
+    backgroundColor: Colors.backgroundCard,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#252F44",
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.border,
   },
   hotChipText: {
-    color: "#F0F6FC",
+    color: Colors.text,
     fontSize: 13,
-    fontWeight: "600",
+    fontWeight: "500",
   },
   viewSitesSection: {
     marginTop: 8,
@@ -2053,13 +2163,13 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   addSiteSheet: {
-    backgroundColor: "#161922",
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    backgroundColor: Colors.backgroundCard,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     paddingHorizontal: 20,
     paddingTop: 8,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.border,
     borderBottomWidth: 0,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: -8 },
@@ -2075,7 +2185,7 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   sheetHandle: {
-    width: 40,
+    width: 36,
     height: 4.5,
     borderRadius: 2.5,
     backgroundColor: "rgba(255, 255, 255, 0.28)",
@@ -2085,8 +2195,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255, 255, 255, 0.06)",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.divider,
   },
   addSiteHeaderTitleRow: {
     flexDirection: "row",
@@ -2097,12 +2207,12 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: "rgba(255, 204, 0, 0.15)",
+    backgroundColor: Colors.primaryMuted,
     alignItems: "center",
     justifyContent: "center",
   },
   addSiteSheetTitle: {
-    color: "#FFFFFF",
+    color: Colors.text,
     fontSize: 17,
     fontWeight: "700",
   },
@@ -2116,12 +2226,12 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#1F2432",
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#2D374D",
+    backgroundColor: Colors.backgroundElevated,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.border,
     paddingHorizontal: 12,
-    height: 50,
+    height: 48,
     position: "relative",
   },
   inputIcon: {
@@ -2129,7 +2239,7 @@ const styles = StyleSheet.create({
   },
   sheetTextInput: {
     flex: 1,
-    color: "#FFFFFF",
+    color: Colors.text,
     fontSize: 14,
     height: "100%",
   },
@@ -2138,14 +2248,14 @@ const styles = StyleSheet.create({
     right: 10,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(255, 204, 0, 0.15)",
+    backgroundColor: Colors.primaryMuted,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
     gap: 4,
   },
   pasteBtnText: {
-    color: "#FFCC00",
+    color: Colors.primary,
     fontSize: 12,
     fontWeight: "700",
   },
@@ -2160,32 +2270,32 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 48,
     borderRadius: 24,
-    backgroundColor: "#202534",
+    backgroundColor: Colors.backgroundElevated,
     alignItems: "center",
     justifyContent: "center",
   },
   sheetCancelBtnText: {
-    color: "#94A3B8",
+    color: Colors.textSecondary,
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: "600",
   },
   sheetSubmitBtn: {
     flex: 1.5,
     height: 48,
     borderRadius: 24,
-    backgroundColor: "#FFCC00",
+    backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#FFCC00",
+    shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 3,
   },
   sheetSubmitBtnText: {
-    color: "#000000",
+    color: Colors.primaryText,
     fontSize: 14,
-    fontWeight: "800",
+    fontWeight: "700",
     letterSpacing: 0.2,
   },
 
@@ -2196,54 +2306,50 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#151923",
+    backgroundColor: Colors.backgroundCard,
     marginHorizontal: 16,
-    marginTop: 10,
-    padding: 5,
-    borderTopLeftRadius: 14,
-    borderBottomLeftRadius: 14,
-    borderTopRightRadius: 28,
-    borderBottomRightRadius: 28,
-    borderWidth: 1,
-    borderColor: "#FFFFFF10",
+    marginTop: 12,
+    padding: 10,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.border,
   },
   clipboardLeft: {
     flexDirection: "row",
     alignItems: "center",
     flex: 1,
     marginRight: 10,
-    marginLeft: 15,
+    marginLeft: 4,
   },
   clipboardTitle: {
-    color: "#FFFFFF",
-    fontSize: 13,
-    fontWeight: "700",
+    color: Colors.text,
+    fontSize: 13.5,
+    fontWeight: "600",
   },
   clipboardUrl: {
-    color: "#64748B",
-    fontSize: 11,
+    color: Colors.textSecondary,
+    fontSize: 11.5,
     marginTop: 2,
   },
   clipboardFetchBtn: {
-    backgroundColor: "#FFC000",
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 32,
-    marginRight: 0.5,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderRadius: 20,
   },
   clipboardFetchText: {
-    color: "#0B0D13",
+    color: Colors.primaryText,
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   progressCard: {
-    backgroundColor: "#151923",
+    backgroundColor: Colors.backgroundCard,
     marginHorizontal: 16,
     marginTop: 16,
     padding: 16,
     borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#1F2637",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.border,
   },
   progressHeader: {
     flexDirection: "row",
@@ -2251,21 +2357,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   progressStatusLabel: {
-    color: "#FFC000",
-    fontSize: 10,
-    fontWeight: "800",
+    color: Colors.primary,
+    fontSize: 10.5,
+    fontWeight: "700",
     letterSpacing: 0.8,
   },
   progressTitle: {
-    color: "#FFFFFF",
+    color: Colors.text,
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: "600",
     marginTop: 2,
   },
   progressPercent: {
-    color: "#FFC000",
-    fontSize: 18,
-    fontWeight: "800",
+    color: Colors.primary,
+    fontSize: 17,
+    fontWeight: "700",
   },
   progressRightRow: {
     flexDirection: "row",
@@ -2276,16 +2382,16 @@ const styles = StyleSheet.create({
     padding: 2,
   },
   progressBarTrack: {
-    height: 6,
-    backgroundColor: "#1E2433",
-    borderRadius: 3,
+    height: 5,
+    backgroundColor: Colors.backgroundElevated,
+    borderRadius: 2.5,
     marginVertical: 12,
     overflow: "hidden",
   },
   progressBarFill: {
     height: "100%",
-    backgroundColor: "#FFC000",
-    borderRadius: 3,
+    backgroundColor: Colors.primary,
+    borderRadius: 2.5,
   },
   progressFooterRow: {
     flexDirection: "row",
@@ -2293,22 +2399,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   progressFooterText: {
-    color: "#64748B",
-    fontSize: 11,
+    color: Colors.textSecondary,
+    fontSize: 11.5,
   },
   cancelDownloadText: {
-    color: "#EF4444",
+    color: Colors.danger,
     fontSize: 12,
-    fontWeight: "700",
+    fontWeight: "600",
   },
   previewCard: {
-    backgroundColor: "#151923",
+    backgroundColor: Colors.backgroundCard,
     marginHorizontal: 16,
     marginTop: 20,
-    borderRadius: 18,
+    borderRadius: 16,
     overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "#1F2637",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.border,
   },
   previewThumbContainer: {
     width: "100%",
@@ -2325,7 +2431,7 @@ const styles = StyleSheet.create({
     bottom: 8,
     right: 8,
     backgroundColor: "rgba(0, 0, 0, 0.8)",
-    borderRadius: 4,
+    borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
@@ -2338,18 +2444,18 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   previewTitle: {
-    color: "#FFFFFF",
+    color: Colors.text,
     fontSize: 15,
-    fontWeight: "700",
+    fontWeight: "600",
     lineHeight: 20,
   },
   previewUploader: {
-    color: "#94A3B8",
+    color: Colors.textSecondary,
     fontSize: 12,
     marginTop: 4,
   },
   chooseFormatBtn: {
-    backgroundColor: "#FFC000",
+    backgroundColor: Colors.primary,
     borderRadius: 24,
     height: 48,
     flexDirection: "row",
@@ -2358,9 +2464,9 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   chooseFormatBtnText: {
-    color: "#0B0D13",
+    color: Colors.primaryText,
     fontSize: 14,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   carouselContainer: {
     marginTop: 14,

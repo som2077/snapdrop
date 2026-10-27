@@ -63,3 +63,10 @@ homescreen_images/
 # ─── Logs ────────────────────────────────────────────────────
 logs/
 *.log
+
+# ─── Agent Skills ─────────────────────────────────────────────
+.agents/
+.agent/
+skills/
+skills-lock.json
+

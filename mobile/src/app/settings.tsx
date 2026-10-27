@@ -13,6 +13,7 @@ import {
   StatusBar,
   Image,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import {
@@ -24,6 +25,7 @@ import { Colors } from "../theme/colors";
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
   const [backendUrl, setBackendUrl] = useState(defaultSettings.backendUrl);
   const [testing, setTesting] = useState(false);
@@ -40,7 +42,7 @@ export default function SettingsScreen() {
 
   const handleSaveUrl = async () => {
     await StorageService.saveSettings({ backendUrl });
-    Alert.alert("Saved! ✅", "Backend server URL updated successfully.");
+    Alert.alert("Saved", "Backend server URL updated successfully.");
   };
 
   const toggleClipboard = async (val: boolean) => {
@@ -61,7 +63,7 @@ export default function SettingsScreen() {
       const data = await resp.json();
       if (resp.ok && data.status === "ok") {
         Alert.alert(
-          "Connected! 🚀",
+          "Connected",
           `Successfully reached backend engine:\n${cleanUrl}`,
         );
       } else {
@@ -69,8 +71,8 @@ export default function SettingsScreen() {
       }
     } catch (e: any) {
       Alert.alert(
-        "Connection Failed ⚠️",
-        `Could not reach ${backendUrl}.\nMake sure your PC backend is running and 'adb reverse tcp:8000 tcp:8000' is executed.`,
+        "Connection Failed",
+        `Could not reach ${backendUrl}.\nEnsure the server is running and accessible.`,
       );
     } finally {
       setTesting(false);
@@ -78,209 +80,212 @@ export default function SettingsScreen() {
   };
 
   const handleClearAll = () => {
-    Alert.alert("Clear History", "Delete all download records from history?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Clear All",
-        style: "destructive",
-        onPress: async () => {
-          await StorageService.clearHistory();
-          Alert.alert("Cleared", "Download history has been reset.");
+    Alert.alert(
+      "Clear Download History",
+      "Are you sure you want to delete all download records from history? Downloaded media files in gallery will not be deleted.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Clear History",
+          style: "destructive",
+          onPress: async () => {
+            await StorageService.clearHistory();
+            Alert.alert("Cleared", "Download history has been reset.");
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* Top Navbar matching 2342.jpeg */}
-      <View style={styles.topHeaderNav}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Ionicons name="arrow-back" size={24} color={Colors.text} />
-        </TouchableOpacity>
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
-        <View style={styles.topHeaderTitles}>
-          <Text style={styles.topHeaderSubtitle}>SnapDrop</Text>
-          <Text style={styles.topHeaderMainTitle}>Settings</Text>
-        </View>
-
-        <View style={styles.topHeaderRight}>
+      {/* iOS Large Title Header */}
+      <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 20) + 12 }]}>
+        <View style={styles.headerTopRow}>
+          <Text style={styles.largeTitle}>Settings</Text>
           <TouchableOpacity
-            style={styles.topHeaderIconButton}
+            style={styles.infoButton}
             onPress={() =>
               Alert.alert(
-                "About SnapDrop ⚡",
-                "Universal Social Downloader with yt-dlp & FFmpeg real-time muxing engine.",
+                "SnapDrop",
+                "Universal Media Downloader & Player built for iOS and Android.\nVersion 1.0.0",
               )
             }
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <Ionicons
               name="information-circle-outline"
-              size={22}
-              color={Colors.text}
+              size={24}
+              color={Colors.primary}
             />
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Backend API Configuration */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeaderRow}>
-          <Ionicons
-            name="server-outline"
-            size={18}
-            color={Colors.primary}
-            style={{ marginRight: 8 }}
-          />
-          <Text style={styles.sectionHeader}>Backend Server Configuration</Text>
-        </View>
-        <Text style={styles.sectionDescription}>
-          The backend engine executes yt-dlp & FFmpeg to extract formats and mux
-          DASH audio/video. For USB Android debugging, use 127.0.0.1:8000 with
-          adb reverse.
-        </Text>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 24) + 40 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Section 1: Server Configuration */}
+        <Text style={styles.sectionHeader}>SERVER CONFIGURATION</Text>
+        <View style={styles.groupedCard}>
+          <View style={styles.tableRow}>
+            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemBlue }]}>
+              <Ionicons name="server" size={17} color="#FFFFFF" />
+            </View>
+            <View style={styles.rowContent}>
+              <Text style={styles.rowTitle}>Backend Server</Text>
+              <Text style={styles.rowSub}>yt-dlp & FFmpeg extraction engine</Text>
+            </View>
+          </View>
 
-        <View style={styles.inputRow}>
-          <TextInput
-            style={styles.input}
-            value={backendUrl}
-            onChangeText={setBackendUrl}
-            placeholder="https://snapdrop-yu8c.onrender.com"
-            placeholderTextColor={Colors.textMuted}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
+          <View style={styles.inputContainer}>
+            <TextInput
+              style={styles.urlInput}
+              value={backendUrl}
+              onChangeText={setBackendUrl}
+              placeholder="https://snapdrop-yu8c.onrender.com"
+              placeholderTextColor={Colors.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            {backendUrl !== defaultSettings.backendUrl && (
+              <TouchableOpacity
+                onPress={() => setBackendUrl(defaultSettings.backendUrl)}
+                style={styles.resetButton}
+              >
+                <Text style={styles.resetText}>Reset</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          <View style={styles.actionButtonsRow}>
+            <TouchableOpacity
+              style={styles.secondaryButton}
+              onPress={testConnection}
+              disabled={testing}
+              activeOpacity={0.7}
+            >
+              {testing ? (
+                <ActivityIndicator size="small" color={Colors.primary} />
+              ) : (
+                <>
+                  <Ionicons name="pulse-outline" size={16} color={Colors.primary} />
+                  <Text style={styles.secondaryButtonText}>Test Connection</Text>
+                </>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.primaryButton}
+              onPress={handleSaveUrl}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.primaryButtonText}>Save URL</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Section 2: General Preferences */}
+        <Text style={styles.sectionHeader}>PREFERENCES</Text>
+        <View style={styles.groupedCard}>
+          <View style={styles.tableRow}>
+            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemOrange }]}>
+              <Ionicons name="clipboard" size={17} color="#FFFFFF" />
+            </View>
+            <View style={styles.rowContent}>
+              <Text style={styles.rowTitle}>Auto-Detect Clipboard</Text>
+              <Text style={styles.rowSub}>Prompt to fetch when a supported link is copied</Text>
+            </View>
+            <Switch
+              value={settings.autoDetectClipboard}
+              onValueChange={toggleClipboard}
+              thumbColor={Platform.OS === "android" ? "#FFFFFF" : undefined}
+              trackColor={{
+                false: Colors.backgroundElevated,
+                true: Colors.systemGreen,
+              }}
+            />
+          </View>
+
+          <View style={styles.rowDivider} />
+
+          <View style={styles.tableRow}>
+            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemPurple }]}>
+              <Ionicons name="images" size={17} color="#FFFFFF" />
+            </View>
+            <View style={styles.rowContent}>
+              <Text style={styles.rowTitle}>Save to Photos / Gallery</Text>
+              <Text style={styles.rowSub}>Automatically store media in device gallery</Text>
+            </View>
+            <Switch
+              value={settings.saveToGallery}
+              onValueChange={toggleGallery}
+              thumbColor={Platform.OS === "android" ? "#FFFFFF" : undefined}
+              trackColor={{
+                false: Colors.backgroundElevated,
+                true: Colors.systemGreen,
+              }}
+            />
+          </View>
+        </View>
+
+        {/* Section 3: Data Management */}
+        <Text style={styles.sectionHeader}>DATA & STORAGE</Text>
+        <View style={styles.groupedCard}>
           <TouchableOpacity
-            style={styles.saveBtn}
-            onPress={handleSaveUrl}
-            activeOpacity={0.8}
+            style={styles.tableRow}
+            onPress={handleClearAll}
+            activeOpacity={0.7}
           >
-            <Text style={styles.saveBtnText}>Save</Text>
+            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemRed }]}>
+              <Ionicons name="trash" size={17} color="#FFFFFF" />
+            </View>
+            <View style={styles.rowContent}>
+              <Text style={[styles.rowTitle, { color: Colors.danger }]}>
+                Clear Download History
+              </Text>
+              <Text style={styles.rowSub}>Reset list of past downloads</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity
-          style={styles.testBtn}
-          onPress={testConnection}
-          disabled={testing}
-          activeOpacity={0.8}
-        >
-          {testing ? (
-            <ActivityIndicator color={Colors.primary} size="small" />
-          ) : (
-            <>
-              <Ionicons name="flash-outline" size={16} color={Colors.primary} />
-              <Text style={styles.testBtnText}>Test Server Connection</Text>
-            </>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      {/* Preferences */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeaderRow}>
-          <Ionicons
-            name="options-outline"
-            size={18}
-            color={Colors.primary}
-            style={{ marginRight: 8 }}
-          />
-          <Text style={styles.sectionHeader}>Preferences</Text>
-        </View>
-
-        <View style={styles.row}>
-          <View style={{ flex: 1, marginRight: 10 }}>
-            <Text style={styles.rowTitle}>Auto-detect Copied Links</Text>
-            <Text style={styles.rowSub}>
-              Prompts to fetch when opening the app with a media link
-            </Text>
+        {/* Section 4: Fair Use & Legal Policy */}
+        <Text style={styles.sectionHeader}>POLICY & GUIDELINES</Text>
+        <View style={styles.groupedCard}>
+          <View style={styles.policyRow}>
+            <View style={[styles.iconSquircle, { backgroundColor: Colors.systemIndigo }]}>
+              <Ionicons name="shield-checkmark" size={17} color="#FFFFFF" />
+            </View>
+            <View style={styles.rowContent}>
+              <Text style={styles.rowTitle}>Fair-Use Notice</Text>
+              <Text style={styles.policyText}>
+                SnapDrop is created for personal backups and offline viewing. Only download publicly accessible media that you own or have explicit permission to preserve. Respect copyright and platform terms.
+              </Text>
+            </View>
           </View>
-          <Switch
-            value={settings.autoDetectClipboard}
-            onValueChange={toggleClipboard}
-            thumbColor={
-              settings.autoDetectClipboard ? Colors.primary : Colors.textMuted
-            }
-            trackColor={{ false: Colors.border, true: Colors.primaryMuted }}
-          />
         </View>
 
-        <View style={[styles.row, { borderBottomWidth: 0 }]}>
-          <View style={{ flex: 1, marginRight: 10 }}>
-            <Text style={styles.rowTitle}>Save Directly to Phone Gallery</Text>
-            <Text style={styles.rowSub}>
-              Stores downloaded media into DCIM / SnapDrop
-            </Text>
-          </View>
-          <Switch
-            value={settings.saveToGallery}
-            onValueChange={toggleGallery}
-            thumbColor={
-              settings.saveToGallery ? Colors.primary : Colors.textMuted
-            }
-            trackColor={{ false: Colors.border, true: Colors.primaryMuted }}
+        {/* App Version Branding Footer */}
+        <View style={styles.footerContainer}>
+          <Image
+            source={require("../../assets/images/icon.png")}
+            style={styles.appIcon}
+            resizeMode="contain"
           />
+          <Text style={styles.appName}>SnapDrop</Text>
+          <Text style={styles.versionLabel}>Version 1.0.0 (Build 42)</Text>
+          <Text style={styles.copyrightLabel}>Crafted with iOS HIG Design Standards</Text>
         </View>
-      </View>
-
-      {/* Data Management */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeaderRow}>
-          <Ionicons
-            name="trash-outline"
-            size={18}
-            color={Colors.danger}
-            style={{ marginRight: 8 }}
-          />
-          <Text style={styles.sectionHeader}>Data Management</Text>
-        </View>
-        <TouchableOpacity
-          style={styles.dangerBtn}
-          onPress={handleClearAll}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="trash-bin-outline" size={18} color={Colors.danger} />
-          <Text style={styles.dangerBtnText}>Clear Download History</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Fair-Use & Legal Policy (Section 16.2) */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeaderRow}>
-          <Ionicons
-            name="shield-checkmark-outline"
-            size={18}
-            color={Colors.primary}
-            style={{ marginRight: 8 }}
-          />
-          <Text style={styles.sectionHeader}>Fair Use & Copyright Policy</Text>
-        </View>
-        <Text style={styles.legalNoticeText}>
-          SnapDrop is designed for personal and educational backup purposes only. You must only download publicly accessible media that you own or have explicit permission to download from the copyright holder. Respect content creators and the terms of service of each platform.
-        </Text>
-      </View>
-
-      {/* App Version Info */}
-      <View style={styles.versionContainer}>
-        <Image
-          source={require("../../assets/images/icon.png")}
-          style={styles.appIconSmall}
-          resizeMode="contain"
-        />
-        <Text style={styles.appName}>SnapDrop v1.0.0</Text>
-        <Text style={styles.appDescription}>
-          Pure Dark Mode Universal Social Downloader
-        </Text>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -289,173 +294,180 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-  content: {
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 40,
+  headerContainer: {
+    paddingHorizontal: 20,
+    paddingBottom: 8,
+    backgroundColor: Colors.background,
   },
-  topHeaderNav: {
+  headerTopRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingTop: Platform.OS === "ios" ? 44 : StatusBar.currentHeight || 12,
-    paddingBottom: 16,
-    marginBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    justifyContent: "space-between",
   },
-  backButton: {
-    padding: 6,
-    marginRight: 12,
+  largeTitle: {
+    fontSize: 34,
+    fontWeight: "700",
+    color: Colors.text,
+    letterSpacing: -0.6,
   },
-  topHeaderTitles: {
+  infoButton: {
+    padding: 4,
+  },
+  scroll: {
     flex: 1,
   },
-  topHeaderSubtitle: {
-    color: Colors.textSecondary,
-    fontSize: 11,
-    fontWeight: "600",
-    letterSpacing: 0.5,
-  },
-  topHeaderMainTitle: {
-    color: Colors.text,
-    fontSize: 20,
-    fontWeight: "800",
-    letterSpacing: 0.3,
-  },
-  topHeaderRight: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  topHeaderIconButton: {
-    padding: 6,
-  },
-  section: {
-    backgroundColor: Colors.backgroundCard,
-    borderRadius: 18,
-    padding: 18,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  sectionHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 8,
+  content: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
   },
   sectionHeader: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: Colors.text,
-  },
-  sectionDescription: {
-    fontSize: 12,
+    fontSize: 12.5,
+    fontWeight: "600",
     color: Colors.textSecondary,
-    marginBottom: 16,
-    lineHeight: 18,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    marginLeft: 16,
+    marginBottom: 8,
+    marginTop: 20,
   },
-  inputRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  input: {
-    flex: 1,
-    backgroundColor: Colors.backgroundElevated,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    height: 48,
-    color: Colors.text,
-    fontSize: 14,
-    borderWidth: 1,
+  groupedCard: {
+    backgroundColor: Colors.backgroundCard,
+    borderRadius: 14,
+    overflow: "hidden",
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: Colors.border,
   },
-  saveBtn: {
-    backgroundColor: Colors.primary,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 18,
-    borderRadius: 12,
-  },
-  saveBtnText: {
-    color: Colors.primaryText,
-    fontWeight: "800",
-    fontSize: 14,
-  },
-  testBtn: {
+  tableRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    marginTop: 14,
     paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: Colors.primaryMuted,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: Colors.primary,
+    paddingHorizontal: 16,
+    minHeight: 56,
   },
-  testBtnText: {
-    color: Colors.primary,
-    fontWeight: "700",
-    fontSize: 13,
-  },
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+  iconSquircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 7,
+    justifyContent: "center",
     alignItems: "center",
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.divider,
+    marginRight: 14,
+  },
+  rowContent: {
+    flex: 1,
+    marginRight: 12,
   },
   rowTitle: {
+    fontSize: 16,
+    fontWeight: "500",
     color: Colors.text,
-    fontSize: 14,
-    fontWeight: "600",
+    letterSpacing: -0.2,
   },
   rowSub: {
-    color: Colors.textMuted,
-    fontSize: 11,
-    marginTop: 3,
+    fontSize: 12.5,
+    color: Colors.textSecondary,
+    marginTop: 2,
+    lineHeight: 16,
   },
-  dangerBtn: {
+  rowDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.divider,
+    marginLeft: 60,
+  },
+  inputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginHorizontal: 16,
+    marginBottom: 12,
+    backgroundColor: Colors.backgroundElevated,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.border,
+  },
+  urlInput: {
+    flex: 1,
+    height: 42,
+    fontSize: 14,
+    color: Colors.text,
+  },
+  resetButton: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  resetText: {
+    fontSize: 12,
+    color: Colors.primary,
+    fontWeight: "600",
+  },
+  actionButtonsRow: {
+    flexDirection: "row",
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+    gap: 10,
+  },
+  secondaryButton: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 13,
-    borderRadius: 12,
-    backgroundColor: "rgba(239, 68, 68, 0.12)",
-    borderWidth: 1,
-    borderColor: Colors.danger,
-    gap: 8,
-    marginTop: 6,
+    gap: 6,
+    height: 38,
+    backgroundColor: Colors.primaryMuted,
+    borderRadius: 10,
   },
-  dangerBtnText: {
-    color: Colors.danger,
-    fontWeight: "700",
-    fontSize: 14,
+  secondaryButtonText: {
+    fontSize: 13.5,
+    fontWeight: "600",
+    color: Colors.primary,
   },
-  versionContainer: {
+  primaryButton: {
+    width: 100,
     alignItems: "center",
-    marginTop: 14,
-    paddingVertical: 10,
+    justifyContent: "center",
+    height: 38,
+    backgroundColor: Colors.primary,
+    borderRadius: 10,
   },
-  appIconSmall: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
+  primaryButtonText: {
+    fontSize: 13.5,
+    fontWeight: "600",
+    color: Colors.primaryText,
+  },
+  policyRow: {
+    flexDirection: "row",
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
+  policyText: {
+    fontSize: 12.5,
+    color: Colors.textSecondary,
+    marginTop: 4,
+    lineHeight: 18,
+  },
+  footerContainer: {
+    alignItems: "center",
+    marginTop: 36,
+    marginBottom: 20,
+  },
+  appIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
     marginBottom: 8,
   },
   appName: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    fontWeight: "700",
+    fontSize: 16,
+    fontWeight: "600",
+    color: Colors.text,
   },
-  appDescription: {
-    color: Colors.textMuted,
-    fontSize: 11,
+  versionLabel: {
+    fontSize: 12.5,
+    color: Colors.textSecondary,
     marginTop: 2,
   },
-  legalNoticeText: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    lineHeight: 18,
+  copyrightLabel: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    marginTop: 4,
   },
 });

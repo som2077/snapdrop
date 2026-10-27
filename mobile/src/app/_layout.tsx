@@ -45,7 +45,7 @@ export default function RootLayout() {
         <Tabs.Screen
           name="history"
           options={{
-            title: "Play",
+            title: "Library",
           }}
         />
         <Tabs.Screen
