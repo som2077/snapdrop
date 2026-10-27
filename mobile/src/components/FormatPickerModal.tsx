@@ -1120,9 +1120,9 @@ const styles = StyleSheet.create({
   },
   sheetContainer: {
     backgroundColor: "#1C1C1E",
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: 1,
     borderTopColor: "rgba(255, 255, 255, 0.12)",
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: -8 },
@@ -1143,8 +1143,8 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   handleBar: {
-    width: 40,
-    height: 4.5,
+    width: 38,
+    height: 5,
     borderRadius: 2.5,
     backgroundColor: "rgba(255, 255, 255, 0.28)",
   },

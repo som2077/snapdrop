@@ -29,6 +29,7 @@ import { DownloadManager } from "../services/downloadManager";
 import { StorageService, SiteItem } from "../services/storage";
 import { FormatPickerModal } from "../components/FormatPickerModal";
 import { WebViewExtractorModal } from "../components/WebViewExtractorModal";
+import { AppBottomSheet } from "../components/AppBottomSheet";
 import { SecurityValidator } from "../services/securityValidator";
 import { AdService } from "../services/adService";
 import { Colors } from "../theme/colors";
@@ -148,62 +149,12 @@ export default function DownloaderScreen() {
   const [newSiteTitle, setNewSiteTitle] = useState("");
   const [newSiteUrl, setNewSiteUrl] = useState("");
 
-  // Add Site Bottom Sheet Gesture & Animation
-  const addSitePanY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
-
-  useEffect(() => {
-    if (isAddSiteModalVisible) {
-      addSitePanY.setValue(SCREEN_HEIGHT);
-      Animated.spring(addSitePanY, {
-        toValue: 0,
-        friction: 8,
-        tension: 65,
-        useNativeDriver: true,
-      }).start();
-    }
-  }, [isAddSiteModalVisible]);
-
   const closeAddSiteSheet = (callback?: () => void) => {
-    Animated.timing(addSitePanY, {
-      toValue: SCREEN_HEIGHT,
-      duration: 200,
-      easing: Easing.in(Easing.cubic),
-      useNativeDriver: true,
-    }).start(() => {
-      setIsAddSiteModalVisible(false);
-      setNewSiteTitle("");
-      setNewSiteUrl("");
-      if (callback) callback();
-    });
+    setIsAddSiteModalVisible(false);
+    setNewSiteTitle("");
+    setNewSiteUrl("");
+    if (callback) callback();
   };
-
-  const addSitePanResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, gestureState) => {
-        return Math.abs(gestureState.dy) > 5;
-      },
-      onPanResponderMove: (_, gestureState) => {
-        if (gestureState.dy > 0) {
-          addSitePanY.setValue(gestureState.dy);
-        } else {
-          addSitePanY.setValue(gestureState.dy * 0.15);
-        }
-      },
-      onPanResponderRelease: (_, gestureState) => {
-        if (gestureState.dy > 90 || gestureState.vy > 0.5) {
-          closeAddSiteSheet();
-        } else {
-          Animated.spring(addSitePanY, {
-            toValue: 0,
-            friction: 8,
-            tension: 65,
-            useNativeDriver: true,
-          }).start();
-        }
-      },
-    }),
-  ).current;
 
   const handlePasteToUrl = async () => {
     const text = await Clipboard.getStringAsync();
@@ -997,7 +948,7 @@ export default function DownloaderScreen() {
                   <View
                     style={[
                       styles.siteListIconBox,
-                      { backgroundColor: site.color || "#2A3348" },
+                      { backgroundColor: site.color || Colors.backgroundElevated },
                     ]}
                   >
                     {site.isMci ? (
@@ -1039,155 +990,95 @@ export default function DownloaderScreen() {
         </ScrollView>
 
         {/* Add a new site Bottom Sheet (Industry Standard) */}
-        <Modal
+        <AppBottomSheet
           visible={isAddSiteModalVisible}
-          transparent
-          animationType="none"
-          statusBarTranslucent
-          onRequestClose={() => closeAddSiteSheet()}
-        >
-          <View style={styles.addSiteModalRoot}>
-            <Animated.View
-              style={[
-                styles.addSiteBackdrop,
-                {
-                  opacity: addSitePanY.interpolate({
-                    inputRange: [0, SCREEN_HEIGHT * 0.4],
-                    outputRange: [1, 0],
-                    extrapolate: "clamp",
-                  }),
-                },
-              ]}
+          onClose={() => closeAddSiteSheet()}
+          title="Add Quick Link"
+          avoidKeyboard
+          rightAction={
+            <TouchableOpacity
+              onPress={() => closeAddSiteSheet()}
+              style={styles.sheetCloseBtn}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <TouchableOpacity
-                style={styles.backdropDismiss}
-                activeOpacity={1}
-                onPress={() => closeAddSiteSheet()}
+              <Ionicons
+                name="close-circle"
+                size={22}
+                color="rgba(255, 255, 255, 0.4)"
               />
-            </Animated.View>
+            </TouchableOpacity>
+          }
+        >
+          {/* Form Inputs */}
+          <View style={styles.addSiteForm}>
+            {/* Title Input */}
+            <View style={styles.inputWrapper}>
+              <Ionicons
+                name="text-outline"
+                size={18}
+                color="#94A3B8"
+                style={styles.inputIcon}
+              />
+              <TextInput
+                style={styles.sheetTextInput}
+                placeholder="Title (e.g. YouTube, TikTok)"
+                placeholderTextColor="#64748B"
+                value={newSiteTitle}
+                onChangeText={setNewSiteTitle}
+              />
+            </View>
 
-            <KeyboardAvoidingView
-              behavior={Platform.OS === "ios" ? "padding" : undefined}
-              style={styles.keyboardAvoid}
-            >
-              <Animated.View
-                style={[
-                  styles.addSiteSheet,
-                  {
-                    transform: [{ translateY: addSitePanY }],
-                    paddingBottom: Math.max(insets.bottom, 20),
-                  },
-                ]}
+            {/* Web Address Input with Paste Button */}
+            <View style={styles.inputWrapper}>
+              <Ionicons
+                name="globe-outline"
+                size={18}
+                color="#94A3B8"
+                style={styles.inputIcon}
+              />
+              <TextInput
+                style={[styles.sheetTextInput, { paddingRight: 70 }]}
+                placeholder="Web address (e.g. youtube.com)"
+                placeholderTextColor="#64748B"
+                value={newSiteUrl}
+                onChangeText={setNewSiteUrl}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <TouchableOpacity
+                onPress={handlePasteToUrl}
+                style={styles.pasteBtn}
+                activeOpacity={0.7}
               >
-                {/* Grab Handle */}
-                <View
-                  style={styles.sheetHandleContainer}
-                  {...addSitePanResponder.panHandlers}
-                >
-                  <View style={styles.sheetHandle} />
-                </View>
-
-                {/* Header */}
-                <View
-                  style={styles.addSiteHeader}
-                  {...addSitePanResponder.panHandlers}
-                >
-                  <View style={styles.addSiteHeaderTitleRow}>
-                    <View style={styles.addSiteIconBubble}>
-                      <Ionicons
-                        name="bookmark"
-                        size={18}
-                        color={Colors.primary}
-                      />
-                    </View>
-                    <Text style={styles.addSiteSheetTitle}>Add Quick Link</Text>
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => closeAddSiteSheet()}
-                    style={styles.sheetCloseBtn}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  >
-                    <Ionicons
-                      name="close-circle"
-                      size={22}
-                      color="rgba(255, 255, 255, 0.4)"
-                    />
-                  </TouchableOpacity>
-                </View>
-
-                {/* Form Inputs */}
-                <View style={styles.addSiteForm}>
-                  {/* Title Input */}
-                  <View style={styles.inputWrapper}>
-                    <Ionicons
-                      name="text-outline"
-                      size={18}
-                      color="#94A3B8"
-                      style={styles.inputIcon}
-                    />
-                    <TextInput
-                      style={styles.sheetTextInput}
-                      placeholder="Title (e.g. YouTube, TikTok)"
-                      placeholderTextColor="#64748B"
-                      value={newSiteTitle}
-                      onChangeText={setNewSiteTitle}
-                    />
-                  </View>
-
-                  {/* Web Address Input with Paste Button */}
-                  <View style={styles.inputWrapper}>
-                    <Ionicons
-                      name="globe-outline"
-                      size={18}
-                      color="#94A3B8"
-                      style={styles.inputIcon}
-                    />
-                    <TextInput
-                      style={[styles.sheetTextInput, { paddingRight: 70 }]}
-                      placeholder="Web address (e.g. youtube.com)"
-                      placeholderTextColor="#64748B"
-                      value={newSiteUrl}
-                      onChangeText={setNewSiteUrl}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                    />
-                    <TouchableOpacity
-                      onPress={handlePasteToUrl}
-                      style={styles.pasteBtn}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons
-                        name="clipboard-outline"
-                        size={14}
-                        color={Colors.primary}
-                      />
-                      <Text style={styles.pasteBtnText}>Paste</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                {/* Action Buttons */}
-                <View style={styles.sheetActionsRow}>
-                  <TouchableOpacity
-                    onPress={() => closeAddSiteSheet()}
-                    style={styles.sheetCancelBtn}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.sheetCancelBtnText}>Cancel</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={handleAddNewSite}
-                    style={styles.sheetSubmitBtn}
-                    activeOpacity={0.88}
-                  >
-                    <Text style={styles.sheetSubmitBtnText}>Add Shortcut</Text>
-                  </TouchableOpacity>
-                </View>
-              </Animated.View>
-            </KeyboardAvoidingView>
+                <Ionicons
+                  name="clipboard-outline"
+                  size={14}
+                  color={Colors.primary}
+                />
+                <Text style={styles.pasteBtnText}>Paste</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        </Modal>
+
+          {/* Action Buttons */}
+          <View style={styles.sheetActionsRow}>
+            <TouchableOpacity
+              onPress={() => closeAddSiteSheet()}
+              style={styles.sheetCancelBtn}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.sheetCancelBtnText}>Cancel</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={handleAddNewSite}
+              style={styles.sheetSubmitBtn}
+              activeOpacity={0.88}
+            >
+              <Text style={styles.sheetSubmitBtnText}>Add Shortcut</Text>
+            </TouchableOpacity>
+          </View>
+        </AppBottomSheet>
       </View>
     );
   }
@@ -1334,7 +1225,7 @@ export default function DownloaderScreen() {
                       <View
                         style={[
                           styles.viewSiteIconCircle,
-                          { backgroundColor: site.color || "#2A3348" },
+                          { backgroundColor: site.color || Colors.backgroundElevated },
                         ]}
                       >
                         <Ionicons
@@ -1412,12 +1303,12 @@ export default function DownloaderScreen() {
         />
         <LinearGradient
           colors={[
-            "rgba(13, 14, 18, 0.4)",
-            "rgba(13, 14, 18, 0.0)",
-            "rgba(13, 14, 18, 0.65)",
-            "#0D0E12",
+            "rgba(23, 23, 23, 0.35)",
+            "rgba(23, 23, 23, 0.0)",
+            "rgba(23, 23, 23, 0.7)",
+            "#171717",
           ]}
-          locations={[0, 0.22, 0.72, 1]}
+          locations={[0, 0.22, 0.75, 1]}
           style={StyleSheet.absoluteFill}
         />
       </View>
@@ -1468,6 +1359,10 @@ export default function DownloaderScreen() {
               <Ionicons name="clipboard-outline" size={14} color={Colors.primary} style={{ marginRight: 4 }} />
               <Text style={styles.homePasteBtnText}>Paste</Text>
             </TouchableOpacity>
+
+            <View style={styles.homeSearchCircleBtn}>
+              <Ionicons name="arrow-forward" size={17} color="#000000" />
+            </View>
           </TouchableOpacity>
         </View>
 
@@ -1963,6 +1858,16 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: "600",
   },
+  homeSearchCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: Colors.primary,
+    justifyContent: "center",
+    alignItems: "center",
+    marginLeft: 4,
+    marginRight: 4,
+  },
   quickPlatformsContainer: {
     marginTop: 18,
   },
@@ -2119,8 +2024,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingTop: Platform.OS === "ios" ? 44 : StatusBar.currentHeight || 12,
     paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: "#1E2433",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.divider,
   },
   sitesHeaderTitle: {
     flex: 1,
@@ -2569,16 +2474,16 @@ const styles = StyleSheet.create({
   },
   carouselItemCard: {
     width: 130,
-    backgroundColor: "#161822",
+    backgroundColor: Colors.backgroundCard,
     borderRadius: 12,
     overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "#262A38",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.border,
     position: "relative",
   },
   carouselItemCardSelected: {
     borderWidth: 2,
-    borderColor: "#FFC000",
+    borderColor: Colors.primary,
   },
   carouselItemCheckbox: {
     position: "absolute",
@@ -2592,7 +2497,7 @@ const styles = StyleSheet.create({
   carouselItemThumb: {
     width: 130,
     height: 130,
-    backgroundColor: "#0D0E12",
+    backgroundColor: Colors.backgroundInput,
   },
   carouselItemBadge: {
     position: "absolute",
@@ -2604,7 +2509,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   carouselItemBadgeText: {
-    color: "#FFC000",
+    color: Colors.primary,
     fontSize: 10,
     fontWeight: "800",
   },
@@ -2612,7 +2517,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#1E293B",
+    backgroundColor: Colors.backgroundElevated,
     paddingVertical: 8,
   },
   carouselItemDownloadText: {
@@ -2627,15 +2532,15 @@ const styles = StyleSheet.create({
   inlineLoadingStrip: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(255, 192, 0, 0.12)",
+    backgroundColor: Colors.primaryMuted,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255, 192, 0, 0.25)",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.border,
   },
   inlineLoadingText: {
     flex: 1,
-    color: "#FFC000",
+    color: Colors.primary,
     fontSize: 13,
     fontWeight: "600",
   },
@@ -2651,14 +2556,14 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   backgroundLoadingCard: {
-    backgroundColor: "#161B26",
+    backgroundColor: Colors.backgroundElevated,
     borderRadius: 14,
     padding: 14,
     marginHorizontal: 16,
     marginTop: 10,
     marginBottom: 6,
     borderWidth: 1,
-    borderColor: "rgba(255, 192, 0, 0.3)",
+    borderColor: Colors.borderActive,
     flexDirection: "row",
     alignItems: "center",
   },

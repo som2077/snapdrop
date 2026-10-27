@@ -10,9 +10,6 @@ import {
   Platform,
   StatusBar,
   Image,
-  Modal,
-  Animated,
-  Easing,
   Dimensions,
   TextInput,
   ActivityIndicator,
@@ -26,6 +23,7 @@ import {
   defaultSettings,
 } from "../services/storage";
 import { Colors } from "../theme/colors";
+import { AppBottomSheet } from "../components/AppBottomSheet";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -145,36 +143,9 @@ export default function SettingsScreen() {
   const devTapCountRef = useRef(0);
   const devTapTimerRef = useRef<any>(null);
 
-  // Sheet presentation animation
-  const sheetPanY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
-
   useEffect(() => {
     loadSettings();
   }, []);
-
-  useEffect(() => {
-    if (activeSheet !== "none") {
-      sheetPanY.setValue(SCREEN_HEIGHT);
-      Animated.spring(sheetPanY, {
-        toValue: 0,
-        friction: 8,
-        tension: 65,
-        useNativeDriver: true,
-      }).start();
-    }
-  }, [activeSheet]);
-
-  const closeSheet = (callback?: () => void) => {
-    Animated.timing(sheetPanY, {
-      toValue: SCREEN_HEIGHT,
-      duration: 200,
-      easing: Easing.in(Easing.cubic),
-      useNativeDriver: true,
-    }).start(() => {
-      setActiveSheet("none");
-      if (callback) callback();
-    });
-  };
 
   const loadSettings = async () => {
     const s = await StorageService.getSettings();
@@ -188,7 +159,7 @@ export default function SettingsScreen() {
   const handleSelectQuality = async (qualityId: string) => {
     setSettings((prev) => ({ ...prev, preferredQuality: qualityId }));
     await StorageService.saveSettings({ preferredQuality: qualityId });
-    closeSheet();
+    setActiveSheet("none");
   };
 
   const toggleClipboard = async (val: boolean) => {
@@ -299,9 +270,10 @@ export default function SettingsScreen() {
     setBackendUrl(clean);
     setSettings((prev) => ({ ...prev, backendUrl: clean }));
     await StorageService.saveSettings({ backendUrl: clean });
-    closeSheet(() => {
+    setActiveSheet("none");
+    setTimeout(() => {
       testServerConnection();
-    });
+    }, 250);
   };
 
   const currentQualityObj = useMemo(() => {
@@ -585,240 +557,187 @@ export default function SettingsScreen() {
       </ScrollView>
 
       {/* ======================================================== */}
-      {/* INTERACTIVE NATIVE BOTTOM SHEETS */}
+      {/* INDUSTRY-STANDARD DRAG-TO-DISMISS BOTTOM SHEETS           */}
       {/* ======================================================== */}
-      <Modal
-        visible={activeSheet !== "none"}
-        transparent
-        animationType="none"
-        statusBarTranslucent
-        onRequestClose={() => closeSheet()}
+
+      {/* 1. QUALITY SELECTION SHEET */}
+      <AppBottomSheet
+        visible={activeSheet === "quality"}
+        onClose={() => setActiveSheet("none")}
+        title="Download Settings"
+        subtitle="Select your default resolution preference. Higher resolutions like 4K and 2K remain selectable in download options."
+        rightAction={
+          <TouchableOpacity onPress={() => setActiveSheet("none")} style={styles.sheetDoneBtn}>
+            <Text style={styles.sheetDoneText}>Done</Text>
+          </TouchableOpacity>
+        }
       >
-        <View style={styles.modalRoot}>
-          {/* Animated Backdrop */}
-          <Animated.View
-            style={[
-              styles.backdrop,
-              {
-                opacity: sheetPanY.interpolate({
-                  inputRange: [0, SCREEN_HEIGHT * 0.4],
-                  outputRange: [1, 0],
-                  extrapolate: "clamp",
-                }),
-              },
-            ]}
-          >
-            <TouchableOpacity
-              style={styles.backdropDismiss}
-              activeOpacity={1}
-              onPress={() => closeSheet()}
-            />
-          </Animated.View>
-
-          {/* Sheet Container */}
-          <Animated.View
-            style={[
-              styles.sheetCard,
-              {
-                transform: [{ translateY: sheetPanY }],
-                paddingBottom: Math.max(insets.bottom, 20) + 16,
-              },
-            ]}
-          >
-            {/* Grab Handle */}
-            <View style={styles.sheetHandleContainer}>
-              <View style={styles.sheetHandle} />
-            </View>
-
-            {/* 1. QUALITY SELECTION SHEET */}
-            {activeSheet === "quality" && (
-              <View>
-                <View style={styles.sheetHeader}>
-                  <Text style={styles.sheetHeaderTitle}>Download Settings</Text>
-                  <TouchableOpacity onPress={() => closeSheet()} style={styles.sheetDoneBtn}>
-                    <Text style={styles.sheetDoneText}>Done</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <Text style={styles.sheetDescription}>
-                  Select your default resolution preference. Higher resolutions like 4K and 2K remain selectable in download options.
-                </Text>
-
-                <View style={styles.qualityList}>
-                  {QUALITY_OPTIONS.map((opt) => {
-                    const isSelected = (settings.preferredQuality || "ask") === opt.id;
-                    return (
-                      <TouchableOpacity
-                        key={opt.id}
-                        style={[
-                          styles.qualityRow,
-                          isSelected && styles.qualityRowSelected,
-                        ]}
-                        onPress={() => handleSelectQuality(opt.id)}
-                        activeOpacity={0.7}
-                      >
-                        <View style={styles.qualityRowLeft}>
-                          <View style={styles.qualityTitleRow}>
-                            <Text style={styles.qualityRowTitle}>{opt.label}</Text>
-                            <View
-                              style={[
-                                styles.qualityBadge,
-                                { backgroundColor: opt.badgeColor },
-                              ]}
-                            >
-                              <Text style={styles.qualityBadgeText}>{opt.badge}</Text>
-                            </View>
-                          </View>
-                          <Text style={styles.qualityRowDesc}>{opt.desc}</Text>
-                        </View>
-                        <View
-                          style={[
-                            styles.radioCircle,
-                            isSelected && styles.radioCircleSelected,
-                          ]}
-                        >
-                          {isSelected && (
-                            <Ionicons name="checkmark" size={13} color="#000000" />
-                          )}
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-
-            {/* 2. SUPPORTED PLATFORMS SHEET */}
-            {activeSheet === "platforms" && (
-              <View>
-                <View style={styles.sheetHeader}>
-                  <Text style={styles.sheetHeaderTitle}>Supported Platforms</Text>
-                  <TouchableOpacity onPress={() => closeSheet()} style={styles.sheetDoneBtn}>
-                    <Text style={styles.sheetDoneText}>Done</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <Text style={styles.sheetDescription}>
-                  SnapDrop seamlessly parses video and audio media across all major networks:
-                </Text>
-
-                <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
-                  {PLATFORMS.map((p, idx) => (
-                    <View key={idx} style={styles.platformRow}>
-                      <View style={[styles.platformIconCircle, { backgroundColor: p.color }]}>
-                        <Ionicons name={p.icon as any} size={18} color="#FFFFFF" />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.platformName}>{p.name}</Text>
-                        <Text style={styles.platformTag}>{p.tag}</Text>
-                        <Text style={styles.platformFeatures}>{p.features}</Text>
-                      </View>
-                      <View style={styles.supportedCheck}>
-                        <Ionicons name="checkmark-circle" size={18} color={Colors.systemGreen} />
-                      </View>
-                    </View>
-                  ))}
-                </ScrollView>
-              </View>
-            )}
-
-            {/* 3. PRIVACY & FAIR-USE POLICY SHEET */}
-            {activeSheet === "policy" && (
-              <View>
-                <View style={styles.sheetHeader}>
-                  <Text style={styles.sheetHeaderTitle}>Privacy & Fair-Use</Text>
-                  <TouchableOpacity onPress={() => closeSheet()} style={styles.sheetDoneBtn}>
-                    <Text style={styles.sheetDoneText}>Done</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
-                  <View style={styles.policyContent}>
-                    <View style={styles.policyBullet}>
-                      <Ionicons name="lock-closed-outline" size={18} color={Colors.primary} style={{ marginTop: 2 }} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.policyHeading}>100% Private & No Accounts</Text>
-                        <Text style={styles.policyText}>
-                          SnapDrop does not require accounts, sign-ins, or telemetry. Media downloads occur directly between your device and verified content CDNs.
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.policyBullet}>
-                      <Ionicons name="folder-outline" size={18} color={Colors.systemGreen} style={{ marginTop: 2 }} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.policyHeading}>Local Storage Only</Text>
-                        <Text style={styles.policyText}>
-                          Downloaded media files are stored locally on your device storage (DCIM / Photos folder). Nothing is retained or indexed on external servers.
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.policyBullet}>
-                      <Ionicons name="scale-outline" size={18} color={Colors.systemOrange} style={{ marginTop: 2 }} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.policyHeading}>Fair-Use Guidelines</Text>
-                        <Text style={styles.policyText}>
-                          This utility is intended for personal backups, archiving, and educational offline playback of publicly accessible media that you have permission to view.
-                        </Text>
-                      </View>
+        <View style={styles.qualityList}>
+          {QUALITY_OPTIONS.map((opt) => {
+            const isSelected = (settings.preferredQuality || "ask") === opt.id;
+            return (
+              <TouchableOpacity
+                key={opt.id}
+                style={[
+                  styles.qualityRow,
+                  isSelected && styles.qualityRowSelected,
+                ]}
+                onPress={() => handleSelectQuality(opt.id)}
+                activeOpacity={0.7}
+              >
+                <View style={styles.qualityRowLeft}>
+                  <View style={styles.qualityTitleRow}>
+                    <Text style={styles.qualityRowTitle}>{opt.label}</Text>
+                    <View
+                      style={[
+                        styles.qualityBadge,
+                        { backgroundColor: opt.badgeColor },
+                      ]}
+                    >
+                      <Text style={styles.qualityBadgeText}>{opt.badge}</Text>
                     </View>
                   </View>
-                </ScrollView>
-              </View>
-            )}
-
-            {/* 4. DEVELOPER SERVER SHEET */}
-            {activeSheet === "server" && (
-              <View>
-                <View style={styles.sheetHeader}>
-                  <Text style={styles.sheetHeaderTitle}>Backend Engine Host</Text>
-                  <TouchableOpacity onPress={() => closeSheet()} style={styles.sheetDoneBtn}>
-                    <Text style={styles.sheetDoneText}>Done</Text>
-                  </TouchableOpacity>
+                  <Text style={styles.qualityRowDesc}>{opt.desc}</Text>
                 </View>
-
-                <Text style={styles.sheetDescription}>
-                  Configure custom yt-dlp & FFmpeg backend server for developer testing:
-                </Text>
-
-                <View style={styles.serverInputRow}>
-                  <TextInput
-                    style={styles.serverInput}
-                    value={backendUrl}
-                    onChangeText={setBackendUrl}
-                    placeholder="https://your-service.onrender.com"
-                    placeholderTextColor={Colors.textMuted}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                  />
-                  <TouchableOpacity
-                    style={styles.saveBtn}
-                    onPress={() => handleSaveBackendUrl(backendUrl)}
-                  >
-                    <Text style={styles.saveBtnText}>Save</Text>
-                  </TouchableOpacity>
+                <View
+                  style={[
+                    styles.radioCircle,
+                    isSelected && styles.radioCircleSelected,
+                  ]}
+                >
+                  {isSelected && (
+                    <Ionicons name="checkmark" size={13} color="#000000" />
+                  )}
                 </View>
-
-                <View style={styles.presetRow}>
-                  <TouchableOpacity
-                    style={styles.presetChip}
-                    onPress={() => handleSaveBackendUrl(defaultSettings.backendUrl)}
-                  >
-                    <Text style={styles.presetChipText}>Render Cloud (Default)</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.presetChip}
-                    onPress={() => handleSaveBackendUrl("http://127.0.0.1:8000")}
-                  >
-                    <Text style={styles.presetChipText}>Localhost (Port 8000)</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-          </Animated.View>
+              </TouchableOpacity>
+            );
+          })}
         </View>
-      </Modal>
+      </AppBottomSheet>
+
+      {/* 2. SUPPORTED PLATFORMS SHEET */}
+      <AppBottomSheet
+        visible={activeSheet === "platforms"}
+        onClose={() => setActiveSheet("none")}
+        title="Supported Platforms"
+        subtitle="SnapDrop seamlessly parses video and audio media across all major networks:"
+        scrollable
+        maxHeight={SCREEN_HEIGHT * 0.8}
+        rightAction={
+          <TouchableOpacity onPress={() => setActiveSheet("none")} style={styles.sheetDoneBtn}>
+            <Text style={styles.sheetDoneText}>Done</Text>
+          </TouchableOpacity>
+        }
+      >
+        {PLATFORMS.map((p, idx) => (
+          <View key={idx} style={styles.platformRow}>
+            <View style={[styles.platformIconCircle, { backgroundColor: p.color }]}>
+              <Ionicons name={p.icon as any} size={18} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.platformName}>{p.name}</Text>
+              <Text style={styles.platformTag}>{p.tag}</Text>
+              <Text style={styles.platformFeatures}>{p.features}</Text>
+            </View>
+            <View style={styles.supportedCheck}>
+              <Ionicons name="checkmark-circle" size={18} color={Colors.systemGreen} />
+            </View>
+          </View>
+        ))}
+      </AppBottomSheet>
+
+      {/* 3. PRIVACY & FAIR-USE POLICY SHEET */}
+      <AppBottomSheet
+        visible={activeSheet === "policy"}
+        onClose={() => setActiveSheet("none")}
+        title="Privacy & Fair-Use"
+        scrollable
+        maxHeight={SCREEN_HEIGHT * 0.8}
+        rightAction={
+          <TouchableOpacity onPress={() => setActiveSheet("none")} style={styles.sheetDoneBtn}>
+            <Text style={styles.sheetDoneText}>Done</Text>
+          </TouchableOpacity>
+        }
+      >
+        <View style={styles.policyContent}>
+          <View style={styles.policyBullet}>
+            <Ionicons name="lock-closed-outline" size={18} color={Colors.primary} style={{ marginTop: 2 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.policyHeading}>100% Private & No Accounts</Text>
+              <Text style={styles.policyText}>
+                SnapDrop does not require accounts, sign-ins, or telemetry. Media downloads occur directly between your device and verified content CDNs.
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.policyBullet}>
+            <Ionicons name="folder-outline" size={18} color={Colors.systemGreen} style={{ marginTop: 2 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.policyHeading}>Local Storage Only</Text>
+              <Text style={styles.policyText}>
+                Downloaded media files are stored locally on your device storage (DCIM / Photos folder). Nothing is retained or indexed on external servers.
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.policyBullet}>
+            <Ionicons name="scale-outline" size={18} color={Colors.systemOrange} style={{ marginTop: 2 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.policyHeading}>Fair-Use Guidelines</Text>
+              <Text style={styles.policyText}>
+                This utility is intended for personal backups, archiving, and educational offline playback of publicly accessible media that you have permission to view.
+              </Text>
+            </View>
+          </View>
+        </View>
+      </AppBottomSheet>
+
+      {/* 4. DEVELOPER SERVER SHEET */}
+      <AppBottomSheet
+        visible={activeSheet === "server"}
+        onClose={() => setActiveSheet("none")}
+        title="Backend Engine Host"
+        subtitle="Configure custom yt-dlp & FFmpeg backend server for developer testing:"
+        avoidKeyboard
+        rightAction={
+          <TouchableOpacity onPress={() => setActiveSheet("none")} style={styles.sheetDoneBtn}>
+            <Text style={styles.sheetDoneText}>Done</Text>
+          </TouchableOpacity>
+        }
+      >
+        <View style={styles.serverInputRow}>
+          <TextInput
+            style={styles.serverInput}
+            value={backendUrl}
+            onChangeText={setBackendUrl}
+            placeholder="https://your-service.onrender.com"
+            placeholderTextColor={Colors.textMuted}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          <TouchableOpacity
+            style={styles.saveBtn}
+            onPress={() => handleSaveBackendUrl(backendUrl)}
+          >
+            <Text style={styles.saveBtnText}>Save</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.presetRow}>
+          <TouchableOpacity
+            style={styles.presetChip}
+            onPress={() => handleSaveBackendUrl(defaultSettings.backendUrl)}
+          >
+            <Text style={styles.presetChipText}>Render Cloud (Default)</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.presetChip}
+            onPress={() => handleSaveBackendUrl("http://127.0.0.1:8000")}
+          >
+            <Text style={styles.presetChipText}>Localhost (Port 8000)</Text>
+          </TouchableOpacity>
+        </View>
+      </AppBottomSheet>
     </View>
   );
 }
@@ -954,49 +873,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  // Interactive Bottom Sheets
-  modalRoot: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0, 0, 0, 0.70)",
-  },
-  backdropDismiss: {
-    flex: 1,
-  },
-  sheetCard: {
-    backgroundColor: "#1C1C1E",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    borderTopWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.12)",
-    maxHeight: SCREEN_HEIGHT * 0.85,
-  },
-  sheetHandleContainer: {
-    alignItems: "center",
-    paddingVertical: 12,
-  },
-  sheetHandle: {
-    width: 38,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: "rgba(255, 255, 255, 0.25)",
-  },
-  sheetHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 8,
-  },
-  sheetHeaderTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#FFFFFF",
-    letterSpacing: -0.3,
-  },
+  // Sheet Controls
   sheetDoneBtn: {
     paddingVertical: 4,
     paddingHorizontal: 8,
@@ -1006,16 +883,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "600",
   },
-  sheetDescription: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginBottom: 16,
-    lineHeight: 18,
-  },
 
   // Quality Selection Rows
   qualityList: {
     gap: 8,
+    paddingTop: 8,
   },
   qualityRow: {
     flexDirection: "row",
@@ -1112,7 +984,7 @@ const styles = StyleSheet.create({
 
   // Policy Sheet Content
   policyContent: {
-    gap: 14,
+    gap: 12,
     paddingVertical: 6,
   },
   policyBullet: {
@@ -1141,6 +1013,7 @@ const styles = StyleSheet.create({
   serverInputRow: {
     flexDirection: "row",
     gap: 10,
+    marginTop: 8,
     marginBottom: 14,
   },
   serverInput: {
