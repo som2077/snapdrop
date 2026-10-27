@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { useRouter } from "expo-router";
 import {
   View,
   Text,
@@ -127,7 +128,11 @@ const PLATFORMS: SupportedPlatform[] = [
 
 type ActiveSheet = "none" | "quality" | "platforms" | "policy" | "server";
 
-export default function SettingsScreen() {
+export interface SettingsContentProps {
+  embedded?: boolean;
+}
+
+export function SettingsContent({ embedded = false }: SettingsContentProps) {
   const insets = useSafeAreaInsets();
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
   const [backendUrl, setBackendUrl] = useState(defaultSettings.backendUrl);
@@ -629,6 +634,16 @@ export default function SettingsScreen() {
       </AppBottomSheet>
     </View>
   );
+}
+
+export default function SettingsScreen() {
+  const router = useRouter();
+
+  useEffect(() => {
+    router.replace({ pathname: "/", params: { tab: "2" } });
+  }, [router]);
+
+  return <SettingsContent embedded={false} />;
 }
 
 const styles = StyleSheet.create({

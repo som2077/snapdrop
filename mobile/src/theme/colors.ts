@@ -74,7 +74,7 @@ export const Colors = {
 
   // iOS Navigation Bar & Tab Bar (Navbar) matching refence/1.jpeg & 2.jpeg
   tabBarBg: "#171717",
-  tabBarBorder: "rgba(255, 255, 255, 0.08)",
+  tabBarBorder: "transparent",
   tabActivePill: "rgba(255, 255, 255, 0.10)",
   tabActiveIcon: "#FFFFFF",
   tabActiveText: "#FFFFFF",

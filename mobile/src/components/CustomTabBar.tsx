@@ -50,6 +50,67 @@ const TAB_CONFIGS: Record<string, TabConfig> = {
   },
 };
 
+export interface StandaloneTabBarProps {
+  activeIndex: number;
+  onTabPress: (index: number) => void;
+}
+
+export const StandaloneTabBar: React.FC<StandaloneTabBarProps> = ({
+  activeIndex,
+  onTabPress,
+}) => {
+  const insets = useSafeAreaInsets();
+  const tabs: Array<{ key: string; config: TabConfig }> = [
+    { key: "index", config: TAB_CONFIGS.index },
+    { key: "history", config: TAB_CONFIGS.history },
+    { key: "settings", config: TAB_CONFIGS.settings },
+  ];
+
+  const bottomInset = Math.max(insets.bottom, Platform.OS === "ios" ? 14 : 10);
+
+  return (
+    <View style={[styles.tabBarContainer, { paddingBottom: bottomInset }]}>
+      <View style={styles.tabBarInner}>
+        {tabs.map((tab, idx) => {
+          const isFocused = activeIndex === idx;
+          const config = tab.config;
+
+          return (
+            <TouchableOpacity
+              key={tab.key}
+              accessibilityRole="button"
+              accessibilityState={isFocused ? { selected: true } : {}}
+              accessibilityLabel={config.label}
+              onPress={() => onTabPress(idx)}
+              style={styles.tabItem}
+              activeOpacity={0.75}
+            >
+              <View style={styles.iconContainer}>
+                <Ionicons
+                  name={isFocused ? config.activeIcon : config.inactiveIcon}
+                  size={23}
+                  color={
+                    isFocused ? Colors.tabActiveIcon : Colors.tabInactiveIcon
+                  }
+                />
+              </View>
+
+              <Text
+                style={[
+                  styles.tabLabel,
+                  isFocused ? styles.tabLabelActive : styles.tabLabelInactive,
+                ]}
+              >
+                {config.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+};
+
 export const CustomTabBar: React.FC<CustomTabBarProps> = ({
   state,
   descriptors,
@@ -156,8 +217,6 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
 const styles = StyleSheet.create({
   tabBarContainer: {
     backgroundColor: Colors.tabBarBg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.tabBarBorder,
     paddingTop: 8,
   },
   tabBarInner: {

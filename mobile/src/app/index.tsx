@@ -13,6 +13,9 @@ import {
   AppState,
   Platform,
   Dimensions,
+  useWindowDimensions,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
   Modal,
   Animated,
   PanResponder,
@@ -35,6 +38,9 @@ import { SecurityValidator } from "../services/securityValidator";
 import { AdService } from "../services/adService";
 import { Colors } from "../theme/colors";
 import { LinearGradient } from "expo-linear-gradient";
+import { StandaloneTabBar } from "../components/CustomTabBar";
+import { HistoryContent } from "./history";
+import { SettingsContent } from "./settings";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -157,10 +163,7 @@ export default function DownloaderScreen() {
   const [browserSiteColor, setBrowserSiteColor] = useState("");
 
   const handleOpenSocialSite = (site: SiteItem) => {
-    if (
-      site.id === "whatsapp" ||
-      site.url.includes("whatsapp#status")
-    ) {
+    if (site.id === "whatsapp" || site.url.includes("whatsapp#status")) {
       router.push("/whatsapp");
       return;
     }
@@ -206,7 +209,52 @@ export default function DownloaderScreen() {
     fetchUrl?: string;
     text?: string;
     url?: string;
+    tab?: string;
   }>();
+
+  const { width: screenWidth } = useWindowDimensions();
+  const pagerRef = useRef<ScrollView>(null);
+  const [activeTab, setActiveTab] = useState(0);
+  const isProgrammaticScroll = useRef(false);
+
+  const handleTabPress = (index: number) => {
+    setActiveTab(index);
+    isProgrammaticScroll.current = true;
+    pagerRef.current?.scrollTo({
+      x: index * screenWidth,
+      animated: true,
+    });
+    setTimeout(() => {
+      isProgrammaticScroll.current = false;
+    }, 400);
+  };
+
+  const handlePagerScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (isProgrammaticScroll.current) return;
+    const offsetX = e.nativeEvent.contentOffset.x;
+    const pageIndex = Math.round(offsetX / screenWidth);
+    if (pageIndex >= 0 && pageIndex <= 2 && pageIndex !== activeTab) {
+      setActiveTab(pageIndex);
+    }
+  };
+
+  const handlePagerMomentumEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    isProgrammaticScroll.current = false;
+    const offsetX = e.nativeEvent.contentOffset.x;
+    const pageIndex = Math.round(offsetX / screenWidth);
+    if (pageIndex >= 0 && pageIndex <= 2) {
+      setActiveTab(pageIndex);
+    }
+  };
+
+  useEffect(() => {
+    if (routerParams.tab !== undefined) {
+      const target = parseInt(routerParams.tab, 10);
+      if (!isNaN(target) && target >= 0 && target <= 2) {
+        handleTabPress(target);
+      }
+    }
+  }, [routerParams.tab]);
 
   const appStateRef = useRef(AppState.currentState);
 
@@ -961,7 +1009,10 @@ export default function DownloaderScreen() {
                   <View
                     style={[
                       styles.siteListIconBox,
-                      { backgroundColor: site.color || Colors.backgroundElevated },
+                      {
+                        backgroundColor:
+                          site.color || Colors.backgroundElevated,
+                      },
                     ]}
                   >
                     {site.isMci ? (
@@ -1230,7 +1281,10 @@ export default function DownloaderScreen() {
                       <View
                         style={[
                           styles.viewSiteIconCircle,
-                          { backgroundColor: site.color || Colors.backgroundElevated },
+                          {
+                            backgroundColor:
+                              site.color || Colors.backgroundElevated,
+                          },
                         ]}
                       >
                         <Ionicons
@@ -1293,30 +1347,48 @@ export default function DownloaderScreen() {
         backgroundColor="transparent"
       />
 
-      {/* Hero Background Banner matching 1.jpeg */}
-      <View style={styles.heroBackgroundContainer} pointerEvents="none">
-        <Image
-          source={require("../../assets/images/hero_banner.jpg")}
-          style={[
-            styles.heroBackgroundImage,
-            {
-              width: SCREEN_WIDTH,
-              height: SCREEN_WIDTH * (1376 / 768),
-            },
-          ]}
-          resizeMode="cover"
-        />
-        <LinearGradient
-          colors={[
-            "rgba(23, 23, 23, 0.35)",
-            "rgba(23, 23, 23, 0.0)",
-            "rgba(23, 23, 23, 0.7)",
-            "#171717",
-          ]}
-          locations={[0, 0.22, 0.75, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-      </View>
+      {/* WhatsApp / Telegram-Style Real-time Horizontal Swipe Pager */}
+      <View style={styles.pagerWrapper}>
+        <ScrollView
+          ref={pagerRef}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          bounces={false}
+          directionalLockEnabled
+          nestedScrollEnabled
+          scrollEventThrottle={16}
+          onScroll={handlePagerScroll}
+          onMomentumScrollEnd={handlePagerMomentumEnd}
+          style={styles.pagerScrollView}
+          contentContainerStyle={{ width: screenWidth * 3 }}
+        >
+          {/* TAB 0: DOWNLOAD */}
+          <View style={[styles.pagerPage, { width: screenWidth }]}>
+            {/* Hero Background Banner matching 1.jpeg */}
+            <View style={styles.heroBackgroundContainer} pointerEvents="none">
+              <Image
+                source={require("../../assets/images/hero_banner.jpg")}
+                style={[
+                  styles.heroBackgroundImage,
+                  {
+                    width: screenWidth,
+                    height: screenWidth * (1376 / 768),
+                  },
+                ]}
+                resizeMode="cover"
+              />
+              <LinearGradient
+                colors={[
+                  "rgba(23, 23, 23, 0.35)",
+                  "rgba(23, 23, 23, 0.0)",
+                  "rgba(23, 23, 23, 0.7)",
+                  "#171717",
+                ]}
+                locations={[0, 0.22, 0.75, 1]}
+                style={StyleSheet.absoluteFill}
+              />
+            </View>
 
       <ScrollView
         contentContainerStyle={styles.homeScrollContent}
@@ -1361,7 +1433,12 @@ export default function DownloaderScreen() {
               }}
               activeOpacity={0.8}
             >
-              <Ionicons name="clipboard-outline" size={14} color={Colors.primary} style={{ marginRight: 4 }} />
+              <Ionicons
+                name="clipboard-outline"
+                size={14}
+                color={Colors.primary}
+                style={{ marginRight: 4 }}
+              />
               <Text style={styles.homePasteBtnText}>Paste</Text>
             </TouchableOpacity>
 
@@ -1738,8 +1815,31 @@ export default function DownloaderScreen() {
           </View>
         )}
       </ScrollView>
+    </View>
 
-      {/* Format Selection Bottom Sheet Modal */}
+    {/* TAB 1: LIBRARY */}
+    <View style={[styles.pagerPage, { width: screenWidth }]}>
+      <HistoryContent
+        embedded
+        isActive={activeTab === 1}
+        onGoToDownload={() => handleTabPress(0)}
+      />
+    </View>
+
+    {/* TAB 2: SETTINGS */}
+    <View style={[styles.pagerPage, { width: screenWidth }]}>
+      <SettingsContent embedded />
+    </View>
+  </ScrollView>
+</View>
+
+{/* Standalone Tab Bar (Bottom Navbar) */}
+<StandaloneTabBar
+  activeIndex={activeTab}
+  onTabPress={handleTabPress}
+/>
+
+{/* Format Selection Bottom Sheet Modal */}
       <FormatPickerModal
         visible={formatModalVisible}
         loading={loading}
@@ -1789,6 +1889,21 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+
+  // ------------------------------------
+  // Horizontal Pager Layout (WhatsApp / Telegram style)
+  // ------------------------------------
+  pagerWrapper: {
+    flex: 1,
+    overflow: "hidden",
+  },
+  pagerScrollView: {
+    flex: 1,
+  },
+  pagerPage: {
+    flex: 1,
+    height: "100%",
   },
 
   // ------------------------------------

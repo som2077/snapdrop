@@ -34,7 +34,6 @@ import { MediaPlayerModal } from "../components/MediaPlayerModal";
 import { VinylThumbnail } from "../components/VinylThumbnail";
 import { BannerAdComponent } from "../components/BannerAdComponent";
 import { AppBottomSheet } from "../components/AppBottomSheet";
-import { SwipeableTabWrapper } from "../components/SwipeableTabWrapper";
 import { Colors } from "../theme/colors";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
@@ -56,7 +55,17 @@ const CATEGORY_TABS: CategoryTab[] = [
   { id: "image", label: "Photos" },
 ];
 
-export default function HistoryScreen() {
+export interface HistoryContentProps {
+  embedded?: boolean;
+  isActive?: boolean;
+  onGoToDownload?: () => void;
+}
+
+export function HistoryContent({
+  embedded = false,
+  isActive = true,
+  onGoToDownload,
+}: HistoryContentProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [history, setHistory] = useState<DownloadItem[]>([]);
@@ -110,6 +119,12 @@ export default function HistoryScreen() {
       loadHistory();
     }, []),
   );
+
+  useEffect(() => {
+    if (isActive) {
+      loadHistory();
+    }
+  }, [isActive]);
 
   const activeDataset = history;
 
@@ -412,272 +427,208 @@ export default function HistoryScreen() {
   };
 
   return (
-    <SwipeableTabWrapper currentTab="history">
-      <View style={styles.container}>
-        <StatusBar
-          barStyle="light-content"
-          translucent={false}
-          backgroundColor="#000000"
-        />
+    <View style={styles.container}>
+      <StatusBar
+        barStyle="light-content"
+        translucent={false}
+        backgroundColor="#000000"
+      />
 
-        {/* Settings-Calibrated Header & Segmented Filter Bar */}
-        <View
-          style={[styles.header, { paddingTop: Math.max(insets.top, 16) + 10 }]}
-        >
-          <View style={styles.headerTopRow}>
-            <View>
-              <Text style={styles.largeTitle}>Library</Text>
-              <Text style={styles.headerSubtitle}>
-                {history.length}{" "}
-                {history.length === 1 ? "saved file" : "saved files"}
-              </Text>
-            </View>
-            {history.length > 0 && (
+      {/* Settings-Calibrated Header & Segmented Filter Bar */}
+      <View
+        style={[styles.header, { paddingTop: Math.max(insets.top, 16) + 10 }]}
+      >
+        <View style={styles.headerTopRow}>
+          <View>
+            <Text style={styles.largeTitle}>Library</Text>
+            <Text style={styles.headerSubtitle}>
+              {history.length}{" "}
+              {history.length === 1 ? "saved file" : "saved files"}
+            </Text>
+          </View>
+          {history.length > 0 && (
+            <TouchableOpacity
+              style={styles.headerRightAction}
+              onPress={handleClearAll}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="trash-outline" size={18} color="#8E8E93" />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* Segmented Control */}
+        <View style={styles.segmentedControl}>
+          {CATEGORY_TABS.map((tab) => {
+            const isActive = filterType === tab.id;
+            return (
               <TouchableOpacity
-                style={styles.headerRightAction}
-                onPress={handleClearAll}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                key={tab.id}
+                onPress={() => setFilterType(tab.id)}
+                style={[
+                  styles.segmentItem,
+                  isActive && styles.segmentItemActive,
+                ]}
+                activeOpacity={0.8}
               >
-                <Ionicons name="trash-outline" size={18} color="#8E8E93" />
+                <Text
+                  style={[
+                    styles.segmentText,
+                    isActive && styles.segmentTextActive,
+                  ]}
+                >
+                  {tab.label}
+                </Text>
               </TouchableOpacity>
-            )}
+            );
+          })}
+        </View>
+      </View>
+
+      {/* Masonry / Staggered 2-Column Grid or Empty State */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.masonryScrollContent,
+          filteredItems.length === 0 && styles.emptyScrollContent,
+        ]}
+      >
+        {filteredItems.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <View style={styles.emptyIconCircle}>
+              <Ionicons
+                name="albums-outline"
+                size={44}
+                color={Colors.primary}
+              />
+            </View>
+            <Text style={styles.emptyTitle}>No Downloads Yet</Text>
+            <Text style={styles.emptySubtitle}>
+              {filterType !== "all"
+                ? `No ${CATEGORY_TABS.find((t) => t.id === filterType)?.label.toLowerCase()} found in your library.`
+                : "Videos, songs, and photos you download will appear here in your offline library."}
+            </Text>
+            <TouchableOpacity
+              style={styles.emptyCtaButton}
+              onPress={() => {
+                if (onGoToDownload) {
+                  onGoToDownload();
+                } else {
+                  router.push("/");
+                }
+              }}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name="arrow-down-circle"
+                size={18}
+                color={Colors.primaryText}
+              />
+              <Text style={styles.emptyCtaText}>Start Downloading</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.columnsRow}>
+            {/* Left Column */}
+            <View style={styles.column}>
+              {leftCol.map(({ item, height }) => renderMediaCard(item, height))}
+            </View>
+
+            {/* Right Column */}
+            <View style={styles.column}>
+              {rightCol.map(({ item, height }) =>
+                renderMediaCard(item, height),
+              )}
+            </View>
+          </View>
+        )}
+
+        {/* Subtle History Banner Ad */}
+        <BannerAdComponent />
+      </ScrollView>
+
+      {/* In-App Media Player Modal (Audio / Video / Photo) */}
+      {selectedItem && (
+        <MediaPlayerModal
+          item={selectedItem}
+          onClose={() => setSelectedItem(null)}
+          onDelete={(id) => {
+            setHistory((prev) => prev.filter((x) => x.id !== id));
+            setSelectedItem(null);
+          }}
+        />
+      )}
+
+      {/* Contextual Action Menu Bottom Sheet (3-dots) */}
+      <AppBottomSheet
+        visible={!!actionMenuItem}
+        onClose={() => closeActionMenu()}
+        showHandle
+      >
+        {/* Media Header Preview */}
+        <View style={styles.actionMenuHeader}>
+          <View
+            style={[
+              styles.mediaIconBadge,
+              actionMenuItem?.mediaType === "audio"
+                ? styles.audioBadge
+                : actionMenuItem?.mediaType === "video"
+                  ? styles.videoBadge
+                  : styles.imageBadge,
+            ]}
+          >
+            <Ionicons
+              name={
+                actionMenuItem?.mediaType === "audio"
+                  ? "musical-note"
+                  : actionMenuItem?.mediaType === "video"
+                    ? "film-outline"
+                    : "image-outline"
+              }
+              size={22}
+              color={
+                actionMenuItem?.mediaType === "audio"
+                  ? "#FFCC00"
+                  : actionMenuItem?.mediaType === "video"
+                    ? "#38BDF8"
+                    : "#A78BFA"
+              }
+            />
           </View>
 
-          {/* Segmented Control */}
-          <View style={styles.segmentedControl}>
-            {CATEGORY_TABS.map((tab) => {
-              const isActive = filterType === tab.id;
-              return (
-                <TouchableOpacity
-                  key={tab.id}
-                  onPress={() => setFilterType(tab.id)}
-                  style={[
-                    styles.segmentItem,
-                    isActive && styles.segmentItemActive,
-                  ]}
-                  activeOpacity={0.8}
-                >
-                  <Text
-                    style={[
-                      styles.segmentText,
-                      isActive && styles.segmentTextActive,
-                    ]}
-                  >
-                    {tab.label}
+          <View style={styles.headerTextCol}>
+            <Text style={styles.actionMenuTitle} numberOfLines={2}>
+              {actionMenuItem?.title}
+            </Text>
+            <View style={styles.metaRow}>
+              <Text style={styles.actionMenuSubtitle}>
+                {actionMenuItem?.mediaType.toUpperCase()}
+              </Text>
+              {actionMenuItem?.quality && (
+                <>
+                  <Text style={styles.metaDot}>•</Text>
+                  <Text style={styles.actionMenuSubtitle}>
+                    {actionMenuItem?.quality}
                   </Text>
-                </TouchableOpacity>
-              );
-            })}
+                </>
+              )}
+            </View>
           </View>
         </View>
 
-        {/* Masonry / Staggered 2-Column Grid or Empty State */}
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[
-            styles.masonryScrollContent,
-            filteredItems.length === 0 && styles.emptyScrollContent,
-          ]}
-        >
-          {filteredItems.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <View style={styles.emptyIconCircle}>
-                <Ionicons
-                  name="albums-outline"
-                  size={44}
-                  color={Colors.primary}
-                />
-              </View>
-              <Text style={styles.emptyTitle}>No Downloads Yet</Text>
-              <Text style={styles.emptySubtitle}>
-                {filterType !== "all"
-                  ? `No ${CATEGORY_TABS.find((t) => t.id === filterType)?.label.toLowerCase()} found in your library.`
-                  : "Videos, songs, and photos you download will appear here in your offline library."}
-              </Text>
-              <TouchableOpacity
-                style={styles.emptyCtaButton}
-                onPress={() => router.push("/")}
-                activeOpacity={0.8}
-              >
-                <Ionicons
-                  name="arrow-down-circle"
-                  size={18}
-                  color={Colors.primaryText}
-                />
-                <Text style={styles.emptyCtaText}>Start Downloading</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.columnsRow}>
-              {/* Left Column */}
-              <View style={styles.column}>
-                {leftCol.map(({ item, height }) =>
-                  renderMediaCard(item, height),
-                )}
-              </View>
-
-              {/* Right Column */}
-              <View style={styles.column}>
-                {rightCol.map(({ item, height }) =>
-                  renderMediaCard(item, height),
-                )}
-              </View>
-            </View>
-          )}
-
-          {/* Subtle History Banner Ad */}
-          <BannerAdComponent />
-        </ScrollView>
-
-        {/* In-App Media Player Modal (Audio / Video / Photo) */}
-        {selectedItem && (
-          <MediaPlayerModal
-            item={selectedItem}
-            onClose={() => setSelectedItem(null)}
-            onDelete={(id) => {
-              setHistory((prev) => prev.filter((x) => x.id !== id));
-              setSelectedItem(null);
-            }}
-          />
-        )}
-
-        {/* Contextual Action Menu Bottom Sheet (3-dots) */}
-        <AppBottomSheet
-          visible={!!actionMenuItem}
-          onClose={() => closeActionMenu()}
-          showHandle
-        >
-          {/* Media Header Preview */}
-          <View style={styles.actionMenuHeader}>
-            <View
-              style={[
-                styles.mediaIconBadge,
-                actionMenuItem?.mediaType === "audio"
-                  ? styles.audioBadge
-                  : actionMenuItem?.mediaType === "video"
-                    ? styles.videoBadge
-                    : styles.imageBadge,
-              ]}
-            >
-              <Ionicons
-                name={
-                  actionMenuItem?.mediaType === "audio"
-                    ? "musical-note"
-                    : actionMenuItem?.mediaType === "video"
-                      ? "film-outline"
-                      : "image-outline"
-                }
-                size={22}
-                color={
-                  actionMenuItem?.mediaType === "audio"
-                    ? "#FFCC00"
-                    : actionMenuItem?.mediaType === "video"
-                      ? "#38BDF8"
-                      : "#A78BFA"
-                }
-              />
-            </View>
-
-            <View style={styles.headerTextCol}>
-              <Text style={styles.actionMenuTitle} numberOfLines={2}>
-                {actionMenuItem?.title}
-              </Text>
-              <View style={styles.metaRow}>
-                <Text style={styles.actionMenuSubtitle}>
-                  {actionMenuItem?.mediaType.toUpperCase()}
-                </Text>
-                {actionMenuItem?.quality && (
-                  <>
-                    <Text style={styles.metaDot}>•</Text>
-                    <Text style={styles.actionMenuSubtitle}>
-                      {actionMenuItem?.quality}
-                    </Text>
-                  </>
-                )}
-              </View>
-            </View>
-          </View>
-
-          {/* Action Items */}
-          {missingFileIds.has(actionMenuItem?.id || "") ? (
-            <TouchableOpacity
-              style={styles.actionMenuItem}
-              onPress={() => {
-                const item = actionMenuItem;
-                closeActionMenu(() => {
-                  if (item) {
-                    router.push({
-                      pathname: "/",
-                      params: { fetchUrl: item.sourceUrl || item.title },
-                    });
-                  }
-                });
-              }}
-              activeOpacity={0.7}
-            >
-              <View
-                style={[
-                  styles.actionIconCircle,
-                  { backgroundColor: "rgba(234, 179, 8, 0.15)" },
-                ]}
-              >
-                <Ionicons
-                  name="cloud-download-outline"
-                  size={20}
-                  color={Colors.primary}
-                />
-              </View>
-              <Text
-                style={[styles.actionMenuItemText, { color: Colors.primary }]}
-              >
-                Re-download Media
-              </Text>
-              <Ionicons
-                name="chevron-forward"
-                size={16}
-                color="#475569"
-                style={{ marginLeft: "auto" }}
-              />
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              style={styles.actionMenuItem}
-              onPress={() => {
-                const item = actionMenuItem;
-                closeActionMenu(() => {
-                  if (item) setSelectedItem(item);
-                });
-              }}
-              activeOpacity={0.7}
-            >
-              <View
-                style={[
-                  styles.actionIconCircle,
-                  { backgroundColor: "rgba(234, 179, 8, 0.15)" },
-                ]}
-              >
-                <Ionicons
-                  name="play-circle-outline"
-                  size={20}
-                  color={Colors.primary}
-                />
-              </View>
-              <Text style={styles.actionMenuItemText}>Play in App</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={16}
-                color="#475569"
-                style={{ marginLeft: "auto" }}
-              />
-            </TouchableOpacity>
-          )}
-
+        {/* Action Items */}
+        {missingFileIds.has(actionMenuItem?.id || "") ? (
           <TouchableOpacity
             style={styles.actionMenuItem}
             onPress={() => {
               const item = actionMenuItem;
               closeActionMenu(() => {
-                if (item) handleShare(item);
+                if (item) {
+                  router.push({
+                    pathname: "/",
+                    params: { fetchUrl: item.sourceUrl || item.title },
+                  });
+                }
               });
             }}
             activeOpacity={0.7}
@@ -685,79 +636,155 @@ export default function HistoryScreen() {
             <View
               style={[
                 styles.actionIconCircle,
-                { backgroundColor: "rgba(56, 189, 248, 0.15)" },
+                { backgroundColor: "rgba(234, 179, 8, 0.15)" },
               ]}
             >
-              <Ionicons name="share-social-outline" size={20} color="#38BDF8" />
+              <Ionicons
+                name="cloud-download-outline"
+                size={20}
+                color={Colors.primary}
+              />
             </View>
-            <Text style={styles.actionMenuItemText}>Share File</Text>
-            <Ionicons
-              name="chevron-forward"
-              size={16}
-              color="#475569"
-              style={{ marginLeft: "auto" }}
-            />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionMenuItem}
-            onPress={() => {
-              const item = actionMenuItem;
-              closeActionMenu(() => {
-                if (item) handleSaveToGallery(item);
-              });
-            }}
-            activeOpacity={0.7}
-          >
-            <View
-              style={[
-                styles.actionIconCircle,
-                { backgroundColor: "rgba(16, 185, 129, 0.15)" },
-              ]}
+            <Text
+              style={[styles.actionMenuItemText, { color: Colors.primary }]}
             >
-              <Ionicons name="save-outline" size={20} color="#10B981" />
-            </View>
-            <Text style={styles.actionMenuItemText}>Export to Gallery</Text>
-            <Ionicons
-              name="chevron-forward"
-              size={16}
-              color="#475569"
-              style={{ marginLeft: "auto" }}
-            />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.actionMenuItem, styles.actionMenuItemDestructive]}
-            onPress={() => {
-              const item = actionMenuItem;
-              closeActionMenu(() => {
-                if (item) handleDelete(item);
-              });
-            }}
-            activeOpacity={0.7}
-          >
-            <View
-              style={[
-                styles.actionIconCircle,
-                { backgroundColor: "rgba(239, 68, 68, 0.15)" },
-              ]}
-            >
-              <Ionicons name="trash-outline" size={20} color={Colors.danger} />
-            </View>
-            <Text style={[styles.actionMenuItemText, { color: Colors.danger }]}>
-              Delete from Device
+              Re-download Media
             </Text>
             <Ionicons
               name="chevron-forward"
               size={16}
-              color="#7F1D1D"
+              color="#475569"
               style={{ marginLeft: "auto" }}
             />
           </TouchableOpacity>
-        </AppBottomSheet>
-      </View>
-    </SwipeableTabWrapper>
+        ) : (
+          <TouchableOpacity
+            style={styles.actionMenuItem}
+            onPress={() => {
+              const item = actionMenuItem;
+              closeActionMenu(() => {
+                if (item) setSelectedItem(item);
+              });
+            }}
+            activeOpacity={0.7}
+          >
+            <View
+              style={[
+                styles.actionIconCircle,
+                { backgroundColor: "rgba(234, 179, 8, 0.15)" },
+              ]}
+            >
+              <Ionicons
+                name="play-circle-outline"
+                size={20}
+                color={Colors.primary}
+              />
+            </View>
+            <Text style={styles.actionMenuItemText}>Play in App</Text>
+            <Ionicons
+              name="chevron-forward"
+              size={16}
+              color="#475569"
+              style={{ marginLeft: "auto" }}
+            />
+          </TouchableOpacity>
+        )}
+
+        <TouchableOpacity
+          style={styles.actionMenuItem}
+          onPress={() => {
+            const item = actionMenuItem;
+            closeActionMenu(() => {
+              if (item) handleShare(item);
+            });
+          }}
+          activeOpacity={0.7}
+        >
+          <View
+            style={[
+              styles.actionIconCircle,
+              { backgroundColor: "rgba(56, 189, 248, 0.15)" },
+            ]}
+          >
+            <Ionicons name="share-social-outline" size={20} color="#38BDF8" />
+          </View>
+          <Text style={styles.actionMenuItemText}>Share File</Text>
+          <Ionicons
+            name="chevron-forward"
+            size={16}
+            color="#475569"
+            style={{ marginLeft: "auto" }}
+          />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.actionMenuItem}
+          onPress={() => {
+            const item = actionMenuItem;
+            closeActionMenu(() => {
+              if (item) handleSaveToGallery(item);
+            });
+          }}
+          activeOpacity={0.7}
+        >
+          <View
+            style={[
+              styles.actionIconCircle,
+              { backgroundColor: "rgba(16, 185, 129, 0.15)" },
+            ]}
+          >
+            <Ionicons name="save-outline" size={20} color="#10B981" />
+          </View>
+          <Text style={styles.actionMenuItemText}>Export to Gallery</Text>
+          <Ionicons
+            name="chevron-forward"
+            size={16}
+            color="#475569"
+            style={{ marginLeft: "auto" }}
+          />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.actionMenuItem, styles.actionMenuItemDestructive]}
+          onPress={() => {
+            const item = actionMenuItem;
+            closeActionMenu(() => {
+              if (item) handleDelete(item);
+            });
+          }}
+          activeOpacity={0.7}
+        >
+          <View
+            style={[
+              styles.actionIconCircle,
+              { backgroundColor: "rgba(239, 68, 68, 0.15)" },
+            ]}
+          >
+            <Ionicons name="trash-outline" size={20} color={Colors.danger} />
+          </View>
+          <Text style={[styles.actionMenuItemText, { color: Colors.danger }]}>
+            Delete from Device
+          </Text>
+          <Ionicons
+            name="chevron-forward"
+            size={16}
+            color="#7F1D1D"
+            style={{ marginLeft: "auto" }}
+          />
+        </TouchableOpacity>
+      </AppBottomSheet>
+    </View>
   );
+}
+
+export default function HistoryScreen() {
+  const router = useRouter();
+
+  useEffect(() => {
+    router.replace({ pathname: "/", params: { tab: "1" } });
+  }, [router]);
+
+  return <HistoryContent embedded={false} isActive={true} />;
 }
 
 const styles = StyleSheet.create({

@@ -2,7 +2,6 @@ import React, { useEffect } from "react";
 import { Tabs, useRouter } from "expo-router";
 import { StatusBar } from "react-native";
 import * as Notifications from "expo-notifications";
-import { CustomTabBar } from "../components/CustomTabBar";
 import { InitialPermissionModal } from "../components/InitialPermissionModal";
 import { Colors } from "../theme/colors";
 import { ApiService } from "../services/api";
@@ -20,7 +19,7 @@ export default function RootLayout() {
 
     const subscription = Notifications.addNotificationResponseReceivedListener(
       () => {
-        router.push("/history");
+        router.push("/?tab=1");
       },
     );
 
@@ -33,9 +32,10 @@ export default function RootLayout() {
     <>
       <StatusBar barStyle="light-content" backgroundColor={Colors.tabBarBg} />
       <Tabs
-        tabBar={(props) => <CustomTabBar {...props} />}
+        tabBar={() => null}
         screenOptions={{
           headerShown: false,
+          tabBarStyle: { display: "none" },
         }}
       >
         <Tabs.Screen
