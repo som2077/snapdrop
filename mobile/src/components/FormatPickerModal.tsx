@@ -19,6 +19,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { ExtractedMedia, ExtractedFormat } from "../services/api";
+import { AdService } from "../services/adService";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -40,6 +41,18 @@ const parseDurationToSeconds = (durationStr?: string): number => {
     return parts[0] * 60 + parts[1];
   }
   return parseInt(durationStr, 10) || 0;
+};
+
+const isUltraHD = (fmt?: ExtractedFormat | null): boolean => {
+  if (!fmt) return false;
+  const q = (fmt.quality || "").toLowerCase();
+  const l = (fmt.label || "").toLowerCase();
+  return (
+    q.includes("2160") ||
+    q.includes("1440") ||
+    l.includes("4k") ||
+    l.includes("2k")
+  );
 };
 
 const formatBytes = (bytes: number): string => {
@@ -499,12 +512,44 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
 
   if (!visible) return null;
 
-  const handleDownloadPress = () => {
-    if (selectedFormat) {
-      dismissSheet(() => {
-        onSelectFormat(selectedFormat);
-      });
+  const handleDownloadPress = async () => {
+    if (!selectedFormat) return;
+
+    if (isUltraHD(selectedFormat)) {
+      const isUnlocked = await AdService.is4KUnlocked();
+      if (!isUnlocked) {
+        Alert.alert(
+          "Unlock 4K Ultra HD ⭐",
+          "Watch a short sponsor video to unlock 4K & 2K downloads for the next 2 hours!",
+          [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "Watch Video",
+              onPress: () => {
+                AdService.showRewardedAd(
+                  () => {
+                    dismissSheet(() => {
+                      onSelectFormat(selectedFormat);
+                    });
+                  },
+                  () => {
+                    Alert.alert(
+                      "Reward Incomplete",
+                      "Please complete the video ad to unlock 4K downloads.",
+                    );
+                  },
+                );
+              },
+            },
+          ],
+        );
+        return;
+      }
     }
+
+    dismissSheet(() => {
+      onSelectFormat(selectedFormat);
+    });
   };
 
   const handleSubtitlesPress = () => {
@@ -615,6 +660,11 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
                           <Text style={styles.initialRowTitle}>
                             {fmt.label}
                           </Text>
+                          {isUltraHD(fmt) && (
+                            <View style={styles.badgeContainer}>
+                              <Text style={styles.badgeText}>4K</Text>
+                            </View>
+                          )}
                         </View>
                         <View style={styles.initialRowRight}>
                           {fmt.filesize ? (
@@ -666,6 +716,11 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
                           <Text style={styles.initialRowTitle}>
                             {fmt.label}
                           </Text>
+                          {isUltraHD(fmt) && (
+                            <View style={styles.badgeContainer}>
+                              <Text style={styles.badgeText}>4K</Text>
+                            </View>
+                          )}
                         </View>
                         <View style={styles.initialRowRight}>
                           {fmt.filesize ? (
@@ -717,6 +772,11 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
                           <Text style={styles.initialRowTitle}>
                             {fmt.label}
                           </Text>
+                          {isUltraHD(fmt) && (
+                            <View style={styles.badgeContainer}>
+                              <Text style={styles.badgeText}>4K</Text>
+                            </View>
+                          )}
                         </View>
                         <View style={styles.initialRowRight}>
                           {fmt.filesize ? (
@@ -768,6 +828,11 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
                           <Text style={styles.initialRowTitle}>
                             {fmt.label}
                           </Text>
+                          {isUltraHD(fmt) && (
+                            <View style={styles.badgeContainer}>
+                              <Text style={styles.badgeText}>4K</Text>
+                            </View>
+                          )}
                         </View>
                         <View style={styles.initialRowRight}>
                           {fmt.filesize ? (
@@ -1249,6 +1314,21 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 11,
     fontWeight: "600",
+  },
+  proAdBadge: {
+    backgroundColor: "rgba(255, 204, 0, 0.18)",
+    borderColor: "#FFCC00",
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 4,
+    marginLeft: 8,
+  },
+  proAdBadgeText: {
+    color: "#FFCC00",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.5,
   },
   expandedSubtitle: {
     color: "#8E8E93",

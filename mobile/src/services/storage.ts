@@ -78,12 +78,14 @@ export interface AppSettings {
   backendUrl: string;
   autoDetectClipboard: boolean;
   saveToGallery: boolean;
+  preferredQuality?: string;
 }
 
 export const defaultSettings: AppSettings = {
   backendUrl: "https://snapdrop-yu8c.onrender.com",
   autoDetectClipboard: true,
   saveToGallery: true,
+  preferredQuality: "ask",
 };
 
 export const StorageService = {

@@ -32,6 +32,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { StorageService, DownloadItem } from "../services/storage";
 import { MediaPlayerModal } from "../components/MediaPlayerModal";
 import { VinylThumbnail } from "../components/VinylThumbnail";
+import { BannerAdComponent } from "../components/BannerAdComponent";
 import { Colors } from "../theme/colors";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
@@ -123,35 +124,15 @@ export default function HistoryScreen() {
   const loadHistory = async () => {
     setLoading(true);
     let items = await StorageService.getHistory();
-    if (items.length === 0) {
-      const sampleVideo: DownloadItem = {
-        id: "sample_rick_astley",
-        title: "Rick Astley - Never Gonna Give You Up (Official Music Video)",
-        thumbnail: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
-        platform: "youtube",
-        quality: "1080p",
-        fileUri: "",
-        mediaType: "video",
-        fileSize: "24.5 MB",
-        createdAt: Date.now() - 3600000,
-        sourceUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-      };
-      const sampleAudio: DownloadItem = {
-        id: "sample_music_track",
-        title: "Classical Piano Masterpiece (320Kbps HD)",
-        thumbnail:
-          "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600",
-        platform: "snapdrop",
-        quality: "320K",
-        fileUri: "",
-        mediaType: "audio",
-        fileSize: "8.4 MB",
-        createdAt: Date.now() - 7200000,
-      };
-      await StorageService.addHistoryItem(sampleAudio);
-      await StorageService.addHistoryItem(sampleVideo);
-      items = [sampleVideo, sampleAudio];
+
+    // Purge any legacy sample items so library is completely clean & empty by default
+    if (items.some((x) => x.id.startsWith("sample_"))) {
+      items = items.filter((x) => !x.id.startsWith("sample_"));
+      for (const sampleId of ["sample_rick_astley", "sample_music_track"]) {
+        await StorageService.removeHistoryItem(sampleId).catch(() => {});
+      }
     }
+
     setHistory(items);
     setLoading(false);
 
@@ -586,6 +567,9 @@ export default function HistoryScreen() {
             </View>
           </View>
         )}
+
+        {/* Subtle History Banner Ad */}
+        <BannerAdComponent />
       </ScrollView>
 
       {/* In-App Media Player Modal (Audio / Video / Photo) */}

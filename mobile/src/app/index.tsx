@@ -30,6 +30,7 @@ import { StorageService, SiteItem } from "../services/storage";
 import { FormatPickerModal } from "../components/FormatPickerModal";
 import { WebViewExtractorModal } from "../components/WebViewExtractorModal";
 import { SecurityValidator } from "../services/securityValidator";
+import { AdService } from "../services/adService";
 import { Colors } from "../theme/colors";
 import { LinearGradient } from "expo-linear-gradient";
 
@@ -586,6 +587,14 @@ export default function DownloaderScreen() {
       Alert.alert(
         "Download Complete! 🎉",
         "Saved to Gallery & Downloads library.",
+        [
+          {
+            text: "OK",
+            onPress: () => {
+              AdService.showPostDownloadInterstitial();
+            },
+          },
+        ],
       );
     } catch (err: any) {
       if (err.message === "DOWNLOAD_CANCELLED") {
@@ -625,6 +634,14 @@ export default function DownloaderScreen() {
       Alert.alert(
         "Download Complete! 🎉",
         "Photo saved to Gallery & Downloads.",
+        [
+          {
+            text: "OK",
+            onPress: () => {
+              AdService.showPostDownloadInterstitial();
+            },
+          },
+        ],
       );
     } catch (err: any) {
       if (err.message === "DOWNLOAD_CANCELLED") {
@@ -769,6 +786,14 @@ export default function DownloaderScreen() {
     Alert.alert(
       "Download Finished! 🎉",
       `Successfully saved ${successCount} of ${indices.length} selected items to Gallery.`,
+      [
+        {
+          text: "OK",
+          onPress: () => {
+            AdService.showPostDownloadInterstitial();
+          },
+        },
+      ],
     );
   };
 
@@ -826,6 +851,14 @@ export default function DownloaderScreen() {
     Alert.alert(
       "Album Download Finished! 🎉",
       `Successfully saved ${successCount} of ${items.length} items to Gallery.`,
+      [
+        {
+          text: "OK",
+          onPress: () => {
+            AdService.showPostDownloadInterstitial();
+          },
+        },
+      ],
     );
   };
 

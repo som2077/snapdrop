@@ -7,14 +7,16 @@ import { InitialPermissionModal } from "../components/InitialPermissionModal";
 import { Colors } from "../theme/colors";
 import { ApiService } from "../services/api";
 import { NotificationService } from "../services/notificationService";
+import { AdService } from "../services/adService";
 
 export default function RootLayout() {
   const router = useRouter();
 
   useEffect(() => {
-    // Proactive background keep-alive / warmup
+    // Proactive background keep-alive / warmup & ad initialization
     ApiService.pingBackend().catch(() => {});
     NotificationService.init().catch(() => {});
+    AdService.initialize().catch(() => {});
 
     const subscription = Notifications.addNotificationResponseReceivedListener(
       () => {
