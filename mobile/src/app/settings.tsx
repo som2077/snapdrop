@@ -282,19 +282,19 @@ export default function SettingsScreen() {
           onPress={() => setActiveSheet("quality")}
         >
           <View style={styles.flatRowLeft}>
-            <Ionicons name="arrow-down-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Ionicons name="arrow-down-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
             <Text style={styles.rowTitle}>Download settings</Text>
           </View>
           <View style={styles.flatRowRight}>
             <Text style={styles.rightSubtext}>{currentQualityObj.badge}</Text>
-            <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
+            <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
           </View>
         </TouchableOpacity>
 
         {/* 2. Save to Gallery */}
         <View style={styles.flatRow}>
           <View style={styles.flatRowLeft}>
-            <Ionicons name="images-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Ionicons name="images-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
             <Text style={styles.rowTitle}>Save to Gallery</Text>
           </View>
           <Switch
@@ -312,7 +312,7 @@ export default function SettingsScreen() {
         {/* 3. Auto-detect copied links */}
         <View style={styles.flatRow}>
           <View style={styles.flatRowLeft}>
-            <Ionicons name="link-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Ionicons name="link-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
             <Text style={styles.rowTitle}>Auto-detect copied links</Text>
           </View>
           <Switch
@@ -339,12 +339,12 @@ export default function SettingsScreen() {
           onPress={() => setActiveSheet("platforms")}
         >
           <View style={styles.flatRowLeft}>
-            <Ionicons name="globe-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Ionicons name="globe-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
             <Text style={styles.rowTitle}>Supported platforms</Text>
           </View>
           <View style={styles.flatRowRight}>
             <Text style={styles.rightSubtext}>7 sites</Text>
-            <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
+            <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
           </View>
         </TouchableOpacity>
 
@@ -355,11 +355,11 @@ export default function SettingsScreen() {
           onPress={() => setActiveSheet("policy")}
         >
           <View style={styles.flatRowLeft}>
-            <Ionicons name="shield-checkmark-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Ionicons name="shield-checkmark-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
             <Text style={styles.rowTitle}>Fair-Use & Privacy</Text>
           </View>
           <View style={styles.flatRowRight}>
-            <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
+            <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
           </View>
         </TouchableOpacity>
 
@@ -370,11 +370,11 @@ export default function SettingsScreen() {
           onPress={handleResetSettings}
         >
           <View style={styles.flatRowLeft}>
-            <Ionicons name="refresh-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+            <Ionicons name="refresh-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
             <Text style={styles.rowTitle}>Reset to defaults</Text>
           </View>
           <View style={styles.flatRowRight}>
-            <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
+            <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
           </View>
         </TouchableOpacity>
 
@@ -393,14 +393,14 @@ export default function SettingsScreen() {
               onPress={() => setActiveSheet("server")}
             >
               <View style={styles.flatRowLeft}>
-                <Ionicons name="server-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+                <Ionicons name="server-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
                 <Text style={styles.rowTitle}>Backend server host</Text>
               </View>
               <View style={styles.flatRowRight}>
                 <Text style={[styles.rightSubtext, { maxWidth: 120 }]} numberOfLines={1}>
                   {backendUrl ? backendUrl.replace(/^https?:\/\//, "") : "Default"}
                 </Text>
-                <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
+                <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
               </View>
             </TouchableOpacity>
 
@@ -411,7 +411,7 @@ export default function SettingsScreen() {
               disabled={testingServer}
             >
               <View style={styles.flatRowLeft}>
-                <Ionicons name="pulse-outline" size={22} color="#FFFFFF" style={styles.rowIcon} />
+                <Ionicons name="pulse-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
                 <Text style={styles.rowTitle}>Test connection</Text>
               </View>
               <View style={styles.flatRowRight}>
@@ -424,7 +424,7 @@ export default function SettingsScreen() {
                     </Text>
                   </View>
                 )}
-                <Ionicons name="chevron-forward" size={16} color="#636366" style={styles.chevron} />
+                <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
               </View>
             </TouchableOpacity>
           </>
@@ -638,29 +638,29 @@ const styles = StyleSheet.create({
   },
   headerContainer: {
     paddingHorizontal: 20,
-    paddingBottom: 14,
+    paddingBottom: 10,
     backgroundColor: Colors.background,
   },
   headerTitle: {
-    fontSize: 26,
-    fontWeight: "700",
+    fontSize: 20,
+    fontWeight: "600",
     color: "#FFFFFF",
-    letterSpacing: -0.4,
+    letterSpacing: -0.1,
   },
   scroll: {
     flex: 1,
   },
   content: {
-    paddingTop: 4,
+    paddingTop: 2,
   },
 
   // Flat Minimalist Section Header from refence/1.jpeg
   sectionHeader: {
-    fontSize: 13.5,
+    fontSize: 12.5,
     fontWeight: "500",
-    color: "#7E7E82",
+    color: "#8E8E93",
     paddingHorizontal: 20,
-    marginTop: 22,
+    marginTop: 20,
     marginBottom: 6,
   },
 
@@ -670,8 +670,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingVertical: 15,
-    minHeight: 52,
+    paddingVertical: 13,
+    minHeight: 48,
   },
   flatRowLeft: {
     flexDirection: "row",
@@ -680,15 +680,15 @@ const styles = StyleSheet.create({
     paddingRight: 12,
   },
   rowIcon: {
-    width: 24,
+    width: 22,
     textAlign: "center",
-    marginRight: 18,
+    marginRight: 16,
   },
   rowTitle: {
-    fontSize: 16,
+    fontSize: 14.5,
     color: "#FFFFFF",
     fontWeight: "400",
-    letterSpacing: -0.2,
+    letterSpacing: -0.1,
   },
   flatRowRight: {
     flexDirection: "row",
@@ -696,8 +696,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   rightSubtext: {
-    fontSize: 14,
-    color: "#7E7E82",
+    fontSize: 13,
+    color: "#8E8E93",
   },
   chevron: {
     marginLeft: 2,
@@ -719,21 +719,21 @@ const styles = StyleSheet.create({
   // App Footer
   footerContainer: {
     alignItems: "center",
-    marginTop: 36,
+    marginTop: 32,
     marginBottom: 20,
   },
   appIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
+    width: 38,
+    height: 38,
+    borderRadius: 9,
     marginBottom: 8,
     opacity: 0.9,
   },
   appName: {
-    fontSize: 15,
-    fontWeight: "700",
+    fontSize: 14,
+    fontWeight: "600",
     color: "#FFFFFF",
-    letterSpacing: -0.2,
+    letterSpacing: -0.1,
   },
   versionLabel: {
     fontSize: 12,
