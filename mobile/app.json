@@ -4,13 +4,13 @@
     "slug": "snapdrop",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/logo_transparent.png",
+    "icon": "./assets/app-icon-white.png",
     "scheme": "snapdrop",
     "userInterfaceStyle": "dark",
     "android": {
       "package": "com.socialdownloader.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0C0E12",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/logo_transparent.png"
       },
       "permissions": [

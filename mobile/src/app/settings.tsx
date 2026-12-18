@@ -438,7 +438,7 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
         {/* Clean Minimalist App Footer with 5-tap Easter Egg */}
         <View style={styles.footerContainer}>
           <Image
-            source={require("../../assets/logo_transparent.png")}
+            source={require("../../assets/app-icon-white.png")}
             style={styles.appIcon}
             resizeMode="contain"
           />
