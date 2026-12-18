@@ -4,14 +4,14 @@
     "slug": "snapdrop",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/app-icon-white.png",
+    "icon": "./assets/Glossy Orange Download Button.png",
     "scheme": "snapdrop",
     "userInterfaceStyle": "dark",
     "android": {
       "package": "com.socialdownloader.app",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
-        "foregroundImage": "./assets/logo_transparent.png"
+        "foregroundImage": "./assets/Glossy Orange Download Button.png"
       },
       "permissions": [
         "android.permission.INTERNET",
@@ -73,7 +73,7 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#0f172a",
-          "image": "./assets/logo_transparent.png",
+          "image": "./assets/Glossy Orange Download Button.png",
           "imageWidth": 76
         }
       ],
