@@ -140,6 +140,7 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
   const [devModeEnabled, setDevModeEnabled] = useState(false);
   const [testingServer, setTestingServer] = useState(false);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
+  const [settingsSearch, setSettingsSearch] = useState("");
 
   // Hidden Easter Egg developer tap counter (5 taps on version)
   const devTapCountRef = useRef(0);
@@ -258,13 +259,32 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
     );
   }, [settings.preferredQuality]);
 
+  const matchesSettingsSearch = (value: string) =>
+    value.toLowerCase().includes(settingsSearch.trim().toLowerCase());
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
       {/* Top Header: Simple Left-Aligned Title matching refence/1.jpeg */}
       <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 20) + 12 }]}>
-        <Text style={styles.headerTitle}>Settings</Text>
+        <Text style={styles.headerTitle}>Settings and activity</Text>
+        <View style={styles.searchContainer}>
+          <Ionicons name="search" size={17} color={Colors.textSecondary} />
+          <TextInput
+            value={settingsSearch}
+            onChangeText={setSettingsSearch}
+            placeholder="Search settings"
+            placeholderTextColor={Colors.textSecondary}
+            style={styles.searchInput}
+            returnKeyType="search"
+          />
+          {!!settingsSearch && (
+            <TouchableOpacity onPress={() => setSettingsSearch("")} accessibilityLabel="Clear search">
+              <Ionicons name="close-circle" size={18} color={Colors.textSecondary} />
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       <ScrollView
@@ -278,10 +298,10 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
         {/* ======================================================== */}
         {/* SECTION 1: General */}
         {/* ======================================================== */}
-        <Text style={styles.sectionHeader}>General</Text>
+        {(!settingsSearch || ["General", "Download settings", "Save to Gallery", "Auto-detect copied links"].some(matchesSettingsSearch)) && <Text style={styles.sectionHeader}>General</Text>}
 
         {/* 1. Download settings */}
-        <TouchableOpacity
+        {matchesSettingsSearch("Download settings") && <TouchableOpacity
           style={styles.flatRow}
           activeOpacity={0.7}
           onPress={() => setActiveSheet("quality")}
@@ -294,10 +314,10 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
             <Text style={styles.rightSubtext}>{currentQualityObj.badge}</Text>
             <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
           </View>
-        </TouchableOpacity>
+        </TouchableOpacity>}
 
         {/* 2. Save to Gallery */}
-        <View style={styles.flatRow}>
+        {matchesSettingsSearch("Save to Gallery") && <View style={styles.flatRow}>
           <View style={styles.flatRowLeft}>
             <Ionicons name="images-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
             <Text style={styles.rowTitle}>Save to Gallery</Text>
@@ -312,10 +332,10 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
             }}
             ios_backgroundColor="#3A3A3C"
           />
-        </View>
+        </View>}
 
         {/* 3. Auto-detect copied links */}
-        <View style={styles.flatRow}>
+        {matchesSettingsSearch("Auto-detect copied links") && <View style={styles.flatRow}>
           <View style={styles.flatRowLeft}>
             <Ionicons name="link-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
             <Text style={styles.rowTitle}>Auto-detect copied links</Text>
@@ -330,15 +350,15 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
             }}
             ios_backgroundColor="#3A3A3C"
           />
-        </View>
+        </View>}
 
         {/* ======================================================== */}
         {/* SECTION 2: About */}
         {/* ======================================================== */}
-        <Text style={styles.sectionHeader}>About</Text>
+        {(!settingsSearch || ["About", "Supported platforms", "Fair-Use & Privacy", "Reset to defaults"].some(matchesSettingsSearch)) && <Text style={styles.sectionHeader}>About</Text>}
 
         {/* 1. Supported platforms */}
-        <TouchableOpacity
+        {matchesSettingsSearch("Supported platforms") && <TouchableOpacity
           style={styles.flatRow}
           activeOpacity={0.7}
           onPress={() => setActiveSheet("platforms")}
@@ -351,10 +371,10 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
             <Text style={styles.rightSubtext}>7 sites</Text>
             <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
           </View>
-        </TouchableOpacity>
+        </TouchableOpacity>}
 
         {/* 2. Fair-Use & Privacy guidelines */}
-        <TouchableOpacity
+        {matchesSettingsSearch("Fair-Use & Privacy") && <TouchableOpacity
           style={styles.flatRow}
           activeOpacity={0.7}
           onPress={() => setActiveSheet("policy")}
@@ -366,10 +386,10 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
           <View style={styles.flatRowRight}>
             <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
           </View>
-        </TouchableOpacity>
+        </TouchableOpacity>}
 
         {/* 3. Reset to defaults */}
-        <TouchableOpacity
+        {matchesSettingsSearch("Reset to defaults") && <TouchableOpacity
           style={styles.flatRow}
           activeOpacity={0.7}
           onPress={handleResetSettings}
@@ -381,7 +401,7 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
           <View style={styles.flatRowRight}>
             <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
           </View>
-        </TouchableOpacity>
+        </TouchableOpacity>}
 
         {/* ======================================================== */}
         {/* SECTION 3: DEVELOPER (Secret Easter Egg - Unlocked via 5 Taps) */}
@@ -657,10 +677,26 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: "600",
+    fontSize: 22,
+    fontWeight: "700",
     color: "#FFFFFF",
     letterSpacing: -0.1,
+  },
+  searchContainer: {
+    marginTop: 14,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: "#171717",
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+  },
+  searchInput: {
+    flex: 1,
+    color: "#FFFFFF",
+    fontSize: 14,
+    paddingVertical: 0,
   },
   scroll: {
     flex: 1,

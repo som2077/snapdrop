@@ -71,16 +71,13 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
     >
       <View style={styles.overlay}>
         <View style={styles.card}>
-          {/* Header Icon */}
+          <View style={styles.topRule} />
           <View style={styles.iconCircle}>
-            <Ionicons name="shield-checkmark" size={36} color={Colors.primary} />
+            <Ionicons name="shield-checkmark" size={30} color={Colors.primary} />
           </View>
 
           <Text style={styles.title}>Welcome to SnapDrop</Text>
-          <Text style={styles.subtitle}>
-            To save downloaded videos and media directly into your phone's Gallery,
-            SnapDrop needs the following permissions:
-          </Text>
+          <Text style={styles.subtitle}>Allow access to save downloads to your device.</Text>
 
           {/* Permissions List */}
           <View style={styles.list}>
@@ -90,9 +87,7 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
               </View>
               <View style={styles.itemTextContainer}>
                 <Text style={styles.itemTitle}>Photos & Videos Gallery</Text>
-                <Text style={styles.itemDesc}>
-                  Save HD/4K videos and reels directly into your DCIM Gallery.
-                </Text>
+                <Text style={styles.itemDesc}>Save videos and photos to your gallery</Text>
               </View>
             </View>
 
@@ -102,9 +97,7 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
               </View>
               <View style={styles.itemTextContainer}>
                 <Text style={styles.itemTitle}>Music & Audio Files</Text>
-                <Text style={styles.itemDesc}>
-                  Store converted MP3 music tracks in your audio library.
-                </Text>
+                <Text style={styles.itemDesc}>Save MP3 files to your device</Text>
               </View>
             </View>
 
@@ -115,9 +108,7 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
                 </View>
                 <View style={styles.itemTextContainer}>
                   <Text style={styles.itemTitle}>Download Notifications</Text>
-                  <Text style={styles.itemDesc}>
-                    Display live download progress and alert when done.
-                  </Text>
+                  <Text style={styles.itemDesc}>Show download progress and completion</Text>
                 </View>
               </View>
             )}
@@ -137,7 +128,7 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
               style={{ marginRight: 8 }}
             />
             <Text style={styles.grantButtonText}>
-              {requesting ? "Requesting..." : "Allow All Permissions"}
+              {requesting ? "Requesting..." : "Continue"}
             </Text>
           </TouchableOpacity>
 
@@ -149,9 +140,8 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
             <Text style={styles.skipButtonText}>Not Now</Text>
           </TouchableOpacity>
 
-          {/* Fair-Use Disclaimer (Section 16.2) */}
           <Text style={styles.fairUseFooterText}>
-            By proceeding, you agree to download only publicly available content that you have the right or permission to use.
+            Only download content you have permission to use.
           </Text>
         </View>
       </View>
@@ -162,39 +152,48 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.85)",
+    backgroundColor: "rgba(0, 0, 0, 0.78)",
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 20,
   },
   card: {
-    width: Math.min(SCREEN_WIDTH - 36, 360),
-    backgroundColor: Colors.backgroundCard,
-    borderRadius: 20,
-    paddingVertical: 28,
+    width: Math.min(SCREEN_WIDTH - 40, 360),
+    backgroundColor: "#000000",
+    borderRadius: 18,
+    paddingVertical: 24,
     paddingHorizontal: 22,
     alignItems: "center",
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.border,
+    borderColor: "rgba(255,255,255,0.18)",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 16 },
     shadowOpacity: 0.6,
     shadowRadius: 24,
     elevation: 25,
   },
+  topRule: {
+    position: "absolute",
+    top: 0,
+    left: 22,
+    right: 22,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: "#1D9BF0",
+  },
   iconCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: "rgba(255, 193, 7, 0.12)",
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: "rgba(29, 155, 240, 0.14)",
     borderWidth: 1,
-    borderColor: "rgba(255, 193, 7, 0.25)",
+    borderColor: "rgba(29, 155, 240, 0.28)",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 16,
+    marginBottom: 14,
   },
   title: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: "700",
     color: Colors.text,
     textAlign: "center",
@@ -210,12 +209,17 @@ const styles = StyleSheet.create({
   },
   list: {
     width: "100%",
-    marginBottom: 22,
+    marginBottom: 18,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(255,255,255,0.12)",
   },
   item: {
     flexDirection: "row",
     alignItems: "flex-start",
-    marginBottom: 14,
+    marginBottom: 0,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(255,255,255,0.10)",
   },
   itemIcon: {
     width: 38,
@@ -246,8 +250,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 14,
-    borderRadius: 16,
+    paddingVertical: 12,
+    borderRadius: 999,
     marginBottom: 10,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 4 },
@@ -255,10 +259,11 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 6,
   },
+
   grantButtonText: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#000000",
+    color: "#FFFFFF",
   },
   skipButton: {
     paddingVertical: 8,
@@ -267,7 +272,7 @@ const styles = StyleSheet.create({
   skipButtonText: {
     fontSize: 13,
     fontWeight: "500",
-    color: Colors.textMuted,
+    color: "#1D9BF0",
   },
   fairUseFooterText: {
     color: "#64748B",
