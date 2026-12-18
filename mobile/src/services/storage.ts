@@ -11,6 +11,8 @@ export interface DownloadItem {
   fileSize?: string;
   createdAt: number;
   sourceUrl?: string;
+  gallerySaved?: boolean;
+  galleryError?: string;
 }
 
 const HISTORY_KEY = "@snapdrop_history";

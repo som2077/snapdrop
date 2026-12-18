@@ -385,7 +385,7 @@ export default function DownloaderScreen() {
     // 5. Fallback: scan for domain-like text (e.g. instagram.com/reel/..., pin.it/...)
     if (!candidate) {
       const match = text.match(
-        /(?:(?:www\.)?(?:instagram\.com|youtube\.com|youtu\.be|tiktok\.com|facebook\.com|fb\.watch|twitter\.com|x\.com|pinterest\.com|pin\.it|reddit\.com|redd\.it|threads\.net|linkedin\.com)\/[^\s"'>]+)/i,
+        /(?:(?:www\.)?(?:instagram\.com|youtube\.com|youtu\.be|tiktok\.com|facebook\.com|fb\.watch|twitter\.com|x\.com|pinterest\.com|pin\.it|reddit\.com|redd\.it|threads\.net|threads\.com|linkedin\.com|twitch\.tv|snapchat\.com)\/[^\s"'>]+)/i,
       );
       if (match) {
         candidate = `https://${match[0]}`;
@@ -592,7 +592,7 @@ export default function DownloaderScreen() {
         format,
         mediaData.title,
       );
-      await DownloadManager.downloadMedia(
+      const savedDownload = await DownloadManager.downloadMedia(
         downloadUrl,
         mediaData.title,
         format,
@@ -606,7 +606,9 @@ export default function DownloaderScreen() {
 
       Alert.alert(
         "Download Complete! 🎉",
-        "Saved to Gallery & Downloads library.",
+        savedDownload.gallerySaved
+          ? (savedDownload.mediaType === "audio" ? "Saved to your device audio library and Downloads." : "Saved to Gallery and Downloads.")
+          : `Saved in the app's Downloads.${savedDownload.galleryError ? ` Device library save failed: ${savedDownload.galleryError}` : " Gallery saving is disabled."}`,
         [
           {
             text: "OK",
@@ -644,7 +646,7 @@ export default function DownloaderScreen() {
     setCurrentDownloadTitle(mediaData.title);
 
     try {
-      await DownloadManager.downloadImage(
+      const savedImage = await DownloadManager.downloadImage(
         imgUrl,
         mediaData.title,
         mediaData.platform,
@@ -653,7 +655,8 @@ export default function DownloaderScreen() {
       );
       Alert.alert(
         "Download Complete! 🎉",
-        "Photo saved to Gallery & Downloads.",
+        savedImage.gallerySaved ? "Photo saved to Gallery and Downloads."
+          : `Photo saved in the app's Downloads.${savedImage.galleryError ? ` Gallery save failed: ${savedImage.galleryError}` : " Gallery saving is disabled."}`,
         [
           {
             text: "OK",

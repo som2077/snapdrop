@@ -1,0 +1,42 @@
+[
+  {
+    "file": "synthetic-video.mp4",
+    "bytes": 11899,
+    "probe": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "codec_type": "video"
+        },
+        {
+          "codec_name": "aac",
+          "codec_type": "audio"
+        }
+      ],
+      "format": {
+        "duration": "1.000000"
+      }
+    },
+    "scope": "Standalone local FFmpeg check, not app download"
+  },
+  {
+    "file": "synthetic-audio.mp3",
+    "bytes": 17700,
+    "probe": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "mp3",
+          "codec_type": "audio"
+        }
+      ],
+      "format": {
+        "duration": "1.021678"
+      }
+    },
+    "scope": "Standalone local FFmpeg check, not app download"
+  }
+]

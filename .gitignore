@@ -70,3 +70,9 @@ logs/
 skills/
 skills-lock.json
 
+
+# Generated test media
+testing/**/*.mp3
+testing/**/*.mp4
+testing/**/*.m4a
+testing/**/*.png

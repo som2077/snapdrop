@@ -1,0 +1,47 @@
+/home/aw7som/Desktop/snapdrop/backend/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_api_extract_validation (test_audit.BackendAuditTests.test_api_extract_validation) ... 2026-12-18 18:48:01,797 [INFO] httpx: HTTP Request: POST http://testserver/api/extract "HTTP/1.1 400 Bad Request"
+2026-12-18 18:48:01,799 [WARNING] snapdrop-api: Validation error for http://127.0.0.1:8000/api/health: Invalid or restricted URL. Only public HTTP/HTTPS links are supported.
+2026-12-18 18:48:01,799 [INFO] httpx: HTTP Request: POST http://testserver/api/extract "HTTP/1.1 400 Bad Request"
+2026-12-18 18:48:01,801 [WARNING] snapdrop-api: Validation error for http://192.168.1.5/test: Invalid or restricted URL. Only public HTTP/HTTPS links are supported.
+2026-12-18 18:48:01,802 [INFO] httpx: HTTP Request: POST http://testserver/api/extract "HTTP/1.1 400 Bad Request"
+2026-12-18 18:48:01,803 [WARNING] snapdrop-api: Validation error for http://169.254.169.254/latest/meta-data/: Invalid or restricted URL. Only public HTTP/HTTPS links are supported.
+2026-12-18 18:48:01,804 [INFO] httpx: HTTP Request: POST http://testserver/api/extract "HTTP/1.1 400 Bad Request"
+2026-12-18 18:48:02,686 [WARNING] snapdrop-api: Validation error for https://nonexistent-domain-123456789.org/video: Invalid or restricted URL. Only public HTTP/HTTPS links are supported.
+2026-12-18 18:48:02,687 [INFO] httpx: HTTP Request: POST http://testserver/api/extract "HTTP/1.1 400 Bad Request"
+ok
+test_api_health (test_audit.BackendAuditTests.test_api_health) ... 2026-12-18 18:48:02,691 [INFO] httpx: HTTP Request: GET http://testserver/api/health "HTTP/1.1 200 OK"
+ok
+test_api_stream_endpoints (test_audit.BackendAuditTests.test_api_stream_endpoints) ... 2026-12-18 18:48:02,696 [INFO] httpx: HTTP Request: GET http://testserver/api/stream "HTTP/1.1 400 Bad Request"
+2026-12-18 18:48:02,700 [INFO] httpx: HTTP Request: GET http://testserver/api/stream?url=http://127.0.0.1:8000/secret "HTTP/1.1 400 Bad Request"
+2026-12-18 18:48:02,703 [INFO] httpx: HTTP Request: GET http://testserver/api/stream?video_url=http://127.0.0.1/v&audio_url=https://example.com/a "HTTP/1.1 400 Bad Request"
+2026-12-18 18:48:02,706 [INFO] httpx: HTTP Request: GET http://testserver/api/stream?type=audio&url=http://localhost/audio.m4a&bitrate=192k "HTTP/1.1 400 Bad Request"
+ok
+test_detect_platform (test_audit.BackendAuditTests.test_detect_platform) ... ok
+test_format_helpers (test_audit.BackendAuditTests.test_format_helpers) ... ok
+test_get_quality_label (test_audit.BackendAuditTests.test_get_quality_label) ... ok
+test_get_ydl_opts_clients (test_audit.BackendAuditTests.test_get_ydl_opts_clients) ... ok
+test_metadata_cache (test_audit.BackendAuditTests.test_metadata_cache) ... ok
+test_reddit_extraction (test_audit.BackendAuditTests.test_reddit_extraction) ... 2026-12-18 18:48:03,831 [INFO] httpx: HTTP Request: GET https://www.reddit.com/r/TwentiesIndia/s/hhPzbmZGAA "HTTP/1.1 301 Moved Permanently"
+2026-12-18 18:48:03,967 [INFO] httpx: HTTP Request: GET https://www.reddit.com/r/TwentiesIndia/comments/1xeyc17/hard_times_create_strong_men/?share_id=pPZu6UOCrzEMB0X4I9lmr&utm_content=1&utm_medium=android_app&utm_name=androidcss&utm_source=share&utm_term=2 "HTTP/1.1 200 OK"
+2026-12-18 18:48:04,729 [INFO] httpx: HTTP Request: GET https://www.reddit.com/r/TwentiesIndia/comments/1xeyc17/hard_times_create_strong_men/?solution=9b74a437105258709b74a43710525870&js_challenge=1&jsc_token=2824be10929bdc604753c70a67a1c33178025aef02b543a48af26c985d09ed7f&jsc_orig_r= "HTTP/1.1 200 OK"
+ok
+test_streamer_headers_and_ffmpeg (test_audit.BackendAuditTests.test_streamer_headers_and_ffmpeg) ... ok
+test_streamer_mux_and_stream (test_audit.BackendAuditTests.test_streamer_mux_and_stream) ... ok
+test_streamer_transcode_audio_params (test_audit.BackendAuditTests.test_streamer_transcode_audio_params) ... 2026-12-18 18:48:08,941 [INFO] httpx: HTTP Request: HEAD https://httpbin.org/image/jpeg "HTTP/1.1 200 OK"
+ok
+test_tiktok_fast_path_edge_cases (test_audit.BackendAuditTests.test_tiktok_fast_path_edge_cases) ... ok
+test_youtube_failover_mechanism (test_audit.BackendAuditTests.test_youtube_failover_mechanism) ... ok
+test_audio_container_routing (test_formats.FormatRegressionTests.test_audio_container_routing) ... 2026-12-18 18:48:16,054 [INFO] httpx: HTTP Request: GET http://testserver/api/stream?url=https%3A%2F%2Fmedia.example%2Finput&type=audio&filename=audio.m4a "HTTP/1.1 200 OK"
+2026-12-18 18:48:16,056 [INFO] httpx: HTTP Request: GET http://testserver/api/stream?url=https%3A%2F%2Fmedia.example%2Finput&type=audio&filename=audio.mp3 "HTTP/1.1 200 OK"
+ok
+test_audio_only_has_no_video (test_formats.FormatRegressionTests.test_audio_only_has_no_video) ... ok
+test_direct_video_and_photo (test_formats.FormatRegressionTests.test_direct_video_and_photo) ... ok
+test_explicit_silent_twitch_has_no_audio (test_formats.FormatRegressionTests.test_explicit_silent_twitch_has_no_audio) ... ok
+test_snapchat_matches_requested_post_not_recommendations (test_formats.FormatRegressionTests.test_snapchat_matches_requested_post_not_recommendations) ... ok
+test_twitch_missing_codec_metadata (test_formats.FormatRegressionTests.test_twitch_missing_codec_metadata) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 14.276s
+
+OK

@@ -42,6 +42,25 @@ let activeDownloadResumable: FileSystem.DownloadResumable | null = null;
 let activeLocalUri: string | null = null;
 let isCancelledByUser = false;
 
+async function saveToGallery(uri: string): Promise<{ gallerySaved: boolean; galleryError?: string }> {
+  try {
+    const { status } = await MediaLibrary.requestPermissionsAsync();
+    if (status !== "granted") {
+      return { gallerySaved: false, galleryError: "Media permission was not granted." };
+    }
+    const asset = await MediaLibrary.createAssetAsync(uri);
+    // Audio is indexed in the device's audio library rather than a photo album.
+    if (asset.mediaType !== "audio") {
+      const album = await MediaLibrary.getAlbumAsync("SnapDrop");
+      if (album) await MediaLibrary.addAssetsToAlbumAsync([asset], album, false);
+      else await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
+    }
+    return { gallerySaved: true };
+  } catch (error) {
+    return { gallerySaved: false, galleryError: error instanceof Error ? error.message : "Could not save to device media library." };
+  }
+}
+
 export const DownloadManager = {
   /**
    * Cancel an in-progress download immediately and remove any partial file from device.
@@ -139,7 +158,11 @@ export const DownloadManager = {
         },
       );
       activeDownloadResumable = resumable;
-      return await resumable.downloadAsync();
+      const response = await resumable.downloadAsync();
+      if (response && (response.status < 200 || response.status >= 300)) {
+        throw new Error(`Download server returned HTTP ${response.status}.`);
+      }
+      return response;
     };
 
     try {
@@ -226,24 +249,13 @@ export const DownloadManager = {
       const exactSizeStr = formatBytes(fileInfo.size);
       const settings = await StorageService.getSettings();
 
-      // Save to device photo/video gallery if enabled
-      if (settings.saveToGallery) {
-        try {
-          const { status } = await MediaLibrary.requestPermissionsAsync();
-          if (status === "granted") {
-            const asset = await MediaLibrary.createAssetAsync(result.uri);
-            if (!isAudio) {
-              await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
-            }
-          }
-        } catch (err) {
-          if (__DEV__)
-            console.warn("Could not save to MediaLibrary gallery:", err);
-        }
-      }
+      const gallery = settings.saveToGallery
+        ? await saveToGallery(result.uri)
+        : { gallerySaved: false };
 
       // Save to local download history with sourceUrl
       const historyItem: DownloadItem = {
+        ...gallery,
         id: Date.now().toString(),
         title: title || (isAudio ? "Downloaded Audio" : "Downloaded Video"),
         thumbnail: thumbnail,
@@ -384,19 +396,12 @@ export const DownloadManager = {
 
       const exactSizeStr = formatBytes(fileInfo.size);
       const settings = await StorageService.getSettings();
-      if (settings.saveToGallery) {
-        try {
-          const { status } = await MediaLibrary.requestPermissionsAsync();
-          if (status === "granted") {
-            const asset = await MediaLibrary.createAssetAsync(downloadedUri);
-            await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
-          }
-        } catch (err) {
-          if (__DEV__) console.warn("Could not save image to gallery", err);
-        }
-      }
+      const gallery = settings.saveToGallery
+        ? await saveToGallery(downloadedUri)
+        : { gallerySaved: false };
 
       const historyItem: DownloadItem = {
+        ...gallery,
         id: Date.now().toString(),
         title: title || "Downloaded Image",
         thumbnail: downloadedUri,

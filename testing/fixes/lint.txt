@@ -1,0 +1,1003 @@
+No ESLint config found. Configuring automatically.
+
+ESLint has been configured 🎉
+
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/history.tsx
+    5:3   warning  'useRef' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   @typescript-eslint/no-unused-vars
+   16:3   warning  'TextInput' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                @typescript-eslint/no-unused-vars
+   18:3   warning  'Platform' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 @typescript-eslint/no-unused-vars
+   20:3   warning  'Modal' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    @typescript-eslint/no-unused-vars
+   21:3   warning  'Animated' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 @typescript-eslint/no-unused-vars
+   22:3   warning  'PanResponder' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             @typescript-eslint/no-unused-vars
+   23:3   warning  'Easing' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   @typescript-eslint/no-unused-vars
+   39:38  warning  'SCREEN_HEIGHT' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   @typescript-eslint/no-unused-vars
+   72:10  warning  'loading' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         @typescript-eslint/no-unused-vars
+  125:7   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/history.tsx:125:7
+  123 |   useEffect(() => {
+  124 |     if (isActive) {
+> 125 |       loadHistory();
+      |       ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  126 |     }
+  127 |   }, [isActive]);
+  128 |  react-hooks/set-state-in-effect
+  293:24  warning  'e' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        @typescript-eslint/no-unused-vars
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/index.tsx
+   19:3   warning  'Modal' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 @typescript-eslint/no-unused-vars
+   20:3   warning  'Animated' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              @typescript-eslint/no-unused-vars
+   21:3   warning  'PanResponder' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          @typescript-eslint/no-unused-vars
+   22:3   warning  'Easing' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                @typescript-eslint/no-unused-vars
+   23:3   warning  'KeyboardAvoidingView' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  @typescript-eslint/no-unused-vars
+   45:16  warning  'SCREEN_WIDTH' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 @typescript-eslint/no-unused-vars
+   45:38  warning  'SCREEN_HEIGHT' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                @typescript-eslint/no-unused-vars
+  152:9   warning  'insets' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       @typescript-eslint/no-unused-vars
+  254:9   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/index.tsx:254:9
+  252 |       const target = parseInt(routerParams.tab, 10);
+  253 |       if (!isNaN(target) && target >= 0 && target <= 2) {
+> 254 |         handleTabPress(target);
+      |         ^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  255 |       }
+  256 |     }
+  257 |   }, [routerParams.tab]);                                                                                                                                                                                                                                                                                                                                                                                                                                                                          react-hooks/set-state-in-effect
+  257:6   warning  React Hook useEffect has a missing dependency: 'handleTabPress'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 react-hooks/exhaustive-deps
+  262:5   error    Error: Cannot access variable before it is declared
+
+`loadSites` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/index.tsx:262:5
+  260 |
+  261 |   useEffect(() => {
+> 262 |     loadSites();
+      |     ^^^^^^^^^ `loadSites` accessed before it is declared
+  263 |     // Proactive background keep-alive to wake up Render server early
+  264 |     ApiService.pingBackend().catch(() => {});
+  265 |     checkInitialIntent();
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/index.tsx:298:3
+  296 |   }, [routerParams?.fetchUrl, routerParams?.text, routerParams?.url]);
+  297 |
+> 298 |   const loadSites = async () => {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 299 |     const loaded = await StorageService.getSites();
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 300 |     setSites(loaded);
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 301 |   };
+      | ^^^^^ `loadSites` is declared here
+  302 |
+  303 |   const handleIncomingUrl = ({ url: incomingUrl }: { url: string }) => {
+  304 |     console.log("[SnapDrop] handleIncomingUrl event:", incomingUrl);                                                                                                                                                                                                                                                                                                                                 react-hooks/immutability
+  265:5   error    Error: Cannot access variable before it is declared
+
+`checkInitialIntent` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/index.tsx:265:5
+  263 |     // Proactive background keep-alive to wake up Render server early
+  264 |     ApiService.pingBackend().catch(() => {});
+> 265 |     checkInitialIntent();
+      |     ^^^^^^^^^^^^^^^^^^ `checkInitialIntent` accessed before it is declared
+  266 |
+  267 |     const subscription = Linking.addEventListener("url", handleIncomingUrl);
+  268 |
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/index.tsx:310:3
+  308 |   };
+  309 |
+> 310 |   const checkInitialIntent = async () => {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 311 |     try {
+      | ^^^^^^^^^
+> 312 |       const initialUrl = await Linking.getInitialURL();
+      …
+      | ^^^^^^^^^
+> 319 |     }
+      | ^^^^^^^^^
+> 320 |   };
+      | ^^^^^ `checkInitialIntent` is declared here
+  321 |
+  322 |   /**
+  323 |    * Extracts first valid http(s) URL from any shared text / deep-link                                                                                                                                                                                                                                                                                                                                                                                                                          react-hooks/immutability
+  267:58  error    Error: Cannot access variable before it is declared
+
+`handleIncomingUrl` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/index.tsx:267:58
+  265 |     checkInitialIntent();
+  266 |
+> 267 |     const subscription = Linking.addEventListener("url", handleIncomingUrl);
+      |                                                          ^^^^^^^^^^^^^^^^^ `handleIncomingUrl` accessed before it is declared
+  268 |
+  269 |     const appStateSub = AppState.addEventListener("change", (nextAppState) => {
+  270 |       const prev = appStateRef.current;
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/index.tsx:303:3
+  301 |   };
+  302 |
+> 303 |   const handleIncomingUrl = ({ url: incomingUrl }: { url: string }) => {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 304 |     console.log("[SnapDrop] handleIncomingUrl event:", incomingUrl);
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 305 |     if (incomingUrl) {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 306 |       processSharedText(incomingUrl);
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 307 |     }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 308 |   };
+      | ^^^^^ `handleIncomingUrl` is declared here
+  309 |
+  310 |   const checkInitialIntent = async () => {
+  311 |     try {  react-hooks/immutability
+  278:9   error    Error: Cannot access variable before it is declared
+
+`checkClipboard` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/index.tsx:278:9
+  276 |         ApiService.pingBackend().catch(() => {});
+  277 |         checkInitialIntent();
+> 278 |         checkClipboard();
+      |         ^^^^^^^^^^^^^^ `checkClipboard` accessed before it is declared
+  279 |       }
+  280 |     });
+  281 |
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/index.tsx:449:3
+  447 |   };
+  448 |
+> 449 |   const checkClipboard = async () => {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 450 |     const settings = await StorageService.getSettings();
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 451 |     if (!settings.autoDetectClipboard) return;
+      …
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 474 |     }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 475 |   };
+      | ^^^^^ `checkClipboard` is declared here
+  476 |
+  477 |   const handleFetch = async (targetUrl?: string) => {
+  478 |     let toFetch = (targetUrl || url).trim();                                                                                                                                                                                                                                                                                                                                      react-hooks/immutability
+  288:6   warning  React Hook useEffect has missing dependencies: 'checkClipboard', 'checkInitialIntent', and 'handleIncomingUrl'. Either include them or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                react-hooks/exhaustive-deps
+  294:7   error    Error: Cannot access variable before it is declared
+
+`processSharedText` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/index.tsx:294:7
+  292 |       routerParams?.fetchUrl || routerParams?.text || routerParams?.url;
+  293 |     if (incoming) {
+> 294 |       processSharedText(incoming);
+      |       ^^^^^^^^^^^^^^^^^ `processSharedText` accessed before it is declared
+  295 |     }
+  296 |   }, [routerParams?.fetchUrl, routerParams?.text, routerParams?.url]);
+  297 |
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/index.tsx:326:3
+  324 |    * Handles: raw URLs, deep-link query params, mixed text+URL, tracking params cleanup.
+  325 |    */
+> 326 |   const processSharedText = (text: string) => {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 327 |     console.log("[SnapDrop] processSharedText called with text:", text);
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 328 |     if (!text) return;
+      …
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 446 |     handleFetch(cleanUrl);
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 447 |   };
+      | ^^^^^ `processSharedText` is declared here
+  448 |
+  449 |   const checkClipboard = async () => {
+  450 |     const settings = await StorageService.getSettings();                                                                   react-hooks/immutability
+  296:6   warning  React Hook useEffect has a missing dependency: 'processSharedText'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/exhaustive-deps
+  350:16  warning  '_' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-unused-vars
+  364:16  warning  '_' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-unused-vars
+  380:16  warning  '_' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-unused-vars
+  432:17  error    Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/index.tsx:432:17
+  430 |     cleanUrl = validation.cleanUrl;
+  431 |
+> 432 |     const now = Date.now();
+      |                 ^^^^^^^^^^ Cannot call impure function
+  433 |     if (
+  434 |       cleanUrl === lastProcessedUrl.current &&
+  435 |       now - lastProcessedTime.current < 2000                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  react-hooks/purity
+  927:9   warning  'handleResetSites' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             @typescript-eslint/no-unused-vars
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/settings.tsx
+  149:5   error    Error: Cannot access variable before it is declared
+
+`loadSettings` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/settings.tsx:149:5
+  147 |
+  148 |   useEffect(() => {
+> 149 |     loadSettings();
+      |     ^^^^^^^^^^^^ `loadSettings` accessed before it is declared
+  150 |   }, []);
+  151 |
+  152 |   const loadSettings = async () => {
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/settings.tsx:152:3
+  150 |   }, []);
+  151 |
+> 152 |   const loadSettings = async () => {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 153 |     const s = await StorageService.getSettings();
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 154 |     setSettings(s);
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 155 |     setBackendUrl(s.backendUrl || defaultSettings.backendUrl);
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 156 |   };
+      | ^^^^^ `loadSettings` is declared here
+  157 |
+  158 |   const handleSelectQuality = async (qualityId: string) => {
+  159 |     setSettings((prev) => ({ ...prev, preferredQuality: qualityId }));  react-hooks/immutability
+  236:14  warning  'err' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  @typescript-eslint/no-unused-vars
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/whatsapp.tsx
+  109:36  error  Compilation Skipped: Existing memoization could not be preserved
+
+React Compiler has skipped optimizing this component because the existing manual memoization could not be preserved. This value was memoized in source but not in compilation output.
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/whatsapp.tsx:109:36
+  107 |   };
+  108 |
+> 109 |   const scanStatuses = useCallback(async () => {
+      |                                    ^^^^^^^^^^^^^
+> 110 |     setLoading(true);
+      | ^^^^^^^^^^^^^^^^^^^^^
+> 111 |     const found: WhatsAppStatusItem[] = [];
+      …
+      | ^^^^^^^^^^^^^^^^^^^^^
+> 168 |     }
+      | ^^^^^^^^^^^^^^^^^^^^^
+> 169 |   }, [isAndroid]);
+      | ^^^^ Could not preserve existing memoization
+  170 |
+  171 |   useEffect(() => {
+  172 |     scanStatuses();  react-hooks/preserve-manual-memoization
+  411:38  error  `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     react/no-unescaped-entities
+  411:49  error  `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     react/no-unescaped-entities
+  512:24  error  Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/app/whatsapp.tsx:512:24
+  510 |             platform: "whatsapp",
+  511 |             mediaType: previewItem.isVideo ? "video" : "image",
+> 512 |             createdAt: Date.now(),
+      |                        ^^^^^^^^^^ Cannot call impure function
+  513 |           }}
+  514 |           onClose={() => {
+  515 |             setPreviewItem(null);                                                                                react-hooks/purity
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/AppBottomSheet.tsx
+   71:6   warning  React Hook useEffect has a missing dependency: 'panY'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/exhaustive-deps
+   92:32  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/AppBottomSheet.tsx:92:32
+   90 |     }
+   91 |
+>  92 |     return PanResponder.create({
+      |                                ^
+>  93 |       onStartShouldSetPanResponder: () => true,
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+>  94 |       onMoveShouldSetPanResponder: (_, gestureState) => {
+      …
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 116 |       },
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 117 |     });
+      | ^^^^^^ Passing a ref to a function may read its value during render
+  118 |   }, [enablePanDownToClose]);
+  119 |
+  120 |   if (!visible) return null;                                                                                                                                  react-hooks/refs
+  118:6   warning  React Hook useMemo has missing dependencies: 'dismiss' and 'panY'. Either include them or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                react-hooks/exhaustive-deps
+  161:24  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/AppBottomSheet.tsx:161:24
+  159 |             styles.backdrop,
+  160 |             {
+> 161 |               opacity: panY.interpolate({
+      |                        ^^^^ Passing a ref to a function may read its value during render
+  162 |                 inputRange: [0, SCREEN_HEIGHT * 0.45],
+  163 |                 outputRange: [1, 0],
+  164 |                 extrapolate: "clamp",                                                                                                                                                                                                                                                                                                                                                                           react-hooks/refs
+  161:24  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/AppBottomSheet.tsx:161:24
+  159 |             styles.backdrop,
+  160 |             {
+> 161 |               opacity: panY.interpolate({
+      |                        ^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  162 |                 inputRange: [0, SCREEN_HEIGHT * 0.45],
+  163 |                 outputRange: [1, 0],
+  164 |                 extrapolate: "clamp",                                                                                                                                                                                                                                                                                                                                                               react-hooks/refs
+  183:20  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/AppBottomSheet.tsx:183:20
+  181 |         >
+  182 |           <Animated.View
+> 183 |             style={[
+      |                    ^
+> 184 |               styles.sheetCard,
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 185 |               { maxHeight },
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 186 |               containerStyle,
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 187 |               { transform: [{ translateY: panY }] },
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 188 |             ]}
+      | ^^^^^^^^^^^^^^ Cannot access ref value during render
+  189 |           >
+  190 |             {/* Grab Handle Header with PanResponder for drag-to-dismiss */}
+  191 |             <View {...panResponder.panHandlers} style={styles.dragHeaderArea}>  react-hooks/refs
+  187:15  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/AppBottomSheet.tsx:187:15
+  185 |               { maxHeight },
+  186 |               containerStyle,
+> 187 |               { transform: [{ translateY: panY }] },
+      |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  188 |             ]}
+  189 |           >
+  190 |             {/* Grab Handle Header with PanResponder for drag-to-dismiss */}                                                                                                                                                                                                                                                                                                                                                                         react-hooks/refs
+  187:28  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/AppBottomSheet.tsx:187:28
+  185 |               { maxHeight },
+  186 |               containerStyle,
+> 187 |               { transform: [{ translateY: panY }] },
+      |                            ^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  188 |             ]}
+  189 |           >
+  190 |             {/* Grab Handle Header with PanResponder for drag-to-dismiss */}                                                                                                                                                                                                                                                                                                                                                                           react-hooks/refs
+  187:29  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/AppBottomSheet.tsx:187:29
+  185 |               { maxHeight },
+  186 |               containerStyle,
+> 187 |               { transform: [{ translateY: panY }] },
+      |                             ^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  188 |             ]}
+  189 |           >
+  190 |             {/* Grab Handle Header with PanResponder for drag-to-dismiss */}                                                                                                                                                                                                                                                                                                                                                                            react-hooks/refs
+  187:43  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/AppBottomSheet.tsx:187:43
+  185 |               { maxHeight },
+  186 |               containerStyle,
+> 187 |               { transform: [{ translateY: panY }] },
+      |                                           ^^^^ Cannot access ref value during render
+  188 |             ]}
+  189 |           >
+  190 |             {/* Grab Handle Header with PanResponder for drag-to-dismiss */}                                                                                                                                                                                                                                                                                                                                                                              react-hooks/refs
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/BannerAdComponent.tsx
+   9:15  warning  A `require()` style import is forbidden  @typescript-eslint/no-require-imports
+  12:10  warning  'e' is defined but never used            @typescript-eslint/no-unused-vars
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/CustomTabBar.tsx
+  16:13  warning  Array type using 'Array<T>' is forbidden. Use 'T[]' instead  @typescript-eslint/array-type
+  63:15  warning  Array type using 'Array<T>' is forbidden. Use 'T[]' instead  @typescript-eslint/array-type
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/FormatPickerModal.tsx
+   35:7   warning  'parseDurationToSeconds' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              @typescript-eslint/no-unused-vars
+   58:7   warning  'formatBytes' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         @typescript-eslint/no-unused-vars
+   95:7   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/FormatPickerModal.tsx:95:7
+  93 |       }).start();
+  94 |     } else {
+> 95 |       setIsMoreFormatsView(false);
+     |       ^^^^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  96 |       setSelectedFormat(null);
+  97 |     }
+  98 |   }, [visible]);                                                                                                                 react-hooks/set-state-in-effect
+   98:6   warning  React Hook useEffect has a missing dependency: 'panY'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  react-hooks/exhaustive-deps
+  113:25  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/FormatPickerModal.tsx:113:25
+  111 |
+  112 |   const panResponder = useRef(
+> 113 |     PanResponder.create({
+      |                         ^
+> 114 |       onStartShouldSetPanResponder: () => true,
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 115 |       onMoveShouldSetPanResponder: (_, gestureState) => {
+      …
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 136 |       },
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 137 |     }),
+      | ^^^^^^ Passing a ref to a function may read its value during render
+  138 |   ).current;
+  139 |
+  140 |   const toggleMoreFormats = (show: boolean) => {                                                                                                    react-hooks/refs
+  274:7   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/FormatPickerModal.tsx:274:7
+  272 |   useEffect(() => {
+  273 |     if (initialVideo.length > 0) {
+> 274 |       setSelectedFormat(initialVideo[0]);
+      |       ^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  275 |     } else if (initialPhoto.length > 0) {
+  276 |       setSelectedFormat(initialPhoto[0]);
+  277 |     } else if (initialCarousel.length > 0) {  react-hooks/set-state-in-effect
+  361:24  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/FormatPickerModal.tsx:361:24
+  359 |             styles.backdrop,
+  360 |             {
+> 361 |               opacity: panY.interpolate({
+      |                        ^^^^ Passing a ref to a function may read its value during render
+  362 |                 inputRange: [0, SCREEN_HEIGHT * 0.45],
+  363 |                 outputRange: [1, 0],
+  364 |                 extrapolate: "clamp",                                                                                                                                                                                                                                                                                                                                                            react-hooks/refs
+  361:24  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/FormatPickerModal.tsx:361:24
+  359 |             styles.backdrop,
+  360 |             {
+> 361 |               opacity: panY.interpolate({
+      |                        ^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  362 |                 inputRange: [0, SCREEN_HEIGHT * 0.45],
+  363 |                 outputRange: [1, 0],
+  364 |                 extrapolate: "clamp",                                                                                                                                                                                                                                                                                                                                                react-hooks/refs
+  377:18  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/FormatPickerModal.tsx:377:18
+  375 |
+  376 |         <Animated.View
+> 377 |           style={[
+      |                  ^
+> 378 |             styles.sheetContainer,
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 379 |             isMoreFormatsView && styles.sheetContainerExpanded,
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 380 |             { transform: [{ translateY: panY }] },
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 381 |           ]}
+      | ^^^^^^^^^^^^ Cannot access ref value during render
+  382 |         >
+  383 |           {/* ---------------------------------------------------- */}
+  384 |           {/* VIEW 1: INITIAL BOTTOMSHEET (Matching Screenshot)     */}                                                       react-hooks/refs
+  380:13  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/FormatPickerModal.tsx:380:13
+  378 |             styles.sheetContainer,
+  379 |             isMoreFormatsView && styles.sheetContainerExpanded,
+> 380 |             { transform: [{ translateY: panY }] },
+      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  381 |           ]}
+  382 |         >
+  383 |           {/* ---------------------------------------------------- */}                                                                                                                                                                                                                                                                                                                                react-hooks/refs
+  380:26  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/FormatPickerModal.tsx:380:26
+  378 |             styles.sheetContainer,
+  379 |             isMoreFormatsView && styles.sheetContainerExpanded,
+> 380 |             { transform: [{ translateY: panY }] },
+      |                          ^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  381 |           ]}
+  382 |         >
+  383 |           {/* ---------------------------------------------------- */}                                                                                                                                                                                                                                                                                                                                  react-hooks/refs
+  380:27  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/FormatPickerModal.tsx:380:27
+  378 |             styles.sheetContainer,
+  379 |             isMoreFormatsView && styles.sheetContainerExpanded,
+> 380 |             { transform: [{ translateY: panY }] },
+      |                           ^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  381 |           ]}
+  382 |         >
+  383 |           {/* ---------------------------------------------------- */}                                                                                                                                                                                                                                                                                                                                   react-hooks/refs
+  380:41  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/FormatPickerModal.tsx:380:41
+  378 |             styles.sheetContainer,
+  379 |             isMoreFormatsView && styles.sheetContainerExpanded,
+> 380 |             { transform: [{ translateY: panY }] },
+      |                                         ^^^^ Cannot access ref value during render
+  381 |           ]}
+  382 |         >
+  383 |           {/* ---------------------------------------------------- */}                                                                                                                                                                                                                                                                                                                                     react-hooks/refs
+  391:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/FormatPickerModal.tsx:391:21
+  389 |               <View
+  390 |                 style={styles.handleContainer}
+> 391 |                 {...panResponder.panHandlers}
+      |                     ^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  392 |               >
+  393 |                 <View style={styles.handleBar} />
+  394 |               </View>                                                                                                                                                                                                                                                                                                                                                                                react-hooks/refs
+  397:25  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/FormatPickerModal.tsx:397:25
+  395 |
+  396 |               {/* Title matching Screenshot */}
+> 397 |               <View {...panResponder.panHandlers}>
+      |                         ^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  398 |                 <Text style={styles.sheetTitle}>Download</Text>
+  399 |               </View>
+  400 |                                                                                                                                                                                                                                                                                                                                                                                            react-hooks/refs
+  662:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/FormatPickerModal.tsx:662:21
+  660 |               <View
+  661 |                 style={styles.handleContainer}
+> 662 |                 {...panResponder.panHandlers}
+      |                     ^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  663 |               >
+  664 |                 <View style={styles.handleBar} />
+  665 |               </View>                                                                                                                                                                                                                                                                                                                                                                                react-hooks/refs
+  670:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/FormatPickerModal.tsx:670:21
+  668 |               <View
+  669 |                 style={styles.moreFormatsHeader}
+> 670 |                 {...panResponder.panHandlers}
+      |                     ^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  671 |               >
+  672 |                 <TouchableOpacity
+  673 |                   onPress={() => toggleMoreFormats(false)}                                                                                                                                                                                                                                                                                                                                                         react-hooks/refs
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/InitialPermissionModal.tsx
+  28:5   error  Error: Cannot access variable before it is declared
+
+`checkFirstLaunch` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/InitialPermissionModal.tsx:28:5
+  26 |
+  27 |   useEffect(() => {
+> 28 |     checkFirstLaunch();
+     |     ^^^^^^^^^^^^^^^^ `checkFirstLaunch` accessed before it is declared
+  29 |   }, []);
+  30 |
+  31 |   const checkFirstLaunch = async () => {
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/InitialPermissionModal.tsx:31:3
+  29 |   }, []);
+  30 |
+> 31 |   const checkFirstLaunch = async () => {
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 32 |     const hasRequested =
+     | ^^^^^^^^^^^^^^^^^^^^^^^^
+> 33 |       await PermissionService.hasRequestedInitialPermissions();
+     …
+     | ^^^^^^^^^^^^^^^^^^^^^^^^
+> 42 |     }
+     | ^^^^^^^^^^^^^^^^^^^^^^^^
+> 43 |   };
+     | ^^^^^ `checkFirstLaunch` is declared here
+  44 |
+  45 |   const handleGrant = async () => {
+  46 |     setRequesting(true);  react-hooks/immutability
+  81:73  error  `'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   react/no-unescaped-entities
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/MediaPlayerModal.tsx
+   43:18  error  React Hook "useSafeAreaInsets" is called conditionally. React Hooks must be called in the exact same order in every component render  react-hooks/rules-of-hooks
+   44:31  error  React Hook "useState" is called conditionally. React Hooks must be called in the exact same order in every component render           react-hooks/rules-of-hooks
+  233:18  error  React Hook "useSafeAreaInsets" is called conditionally. React Hooks must be called in the exact same order in every component render  react-hooks/rules-of-hooks
+  236:18  error  React Hook "useVideoPlayer" is called conditionally. React Hooks must be called in the exact same order in every component render     react-hooks/rules-of-hooks
+  241:25  error  React Hook "useEvent" is called conditionally. React Hooks must be called in the exact same order in every component render           react-hooks/rules-of-hooks
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/ProcessingModal.tsx
+   42:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/ProcessingModal.tsx:42:21
+  40 | }) => {
+  41 |   const spinAnim = useRef(new Animated.Value(0)).current;
+> 42 |   const pulseAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  43 |   const fadeAnim = useRef(new Animated.Value(0)).current;
+  44 |   const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  45 |                                                                                                                                                                                                                         react-hooks/refs
+   42:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/ProcessingModal.tsx:42:21
+  40 | }) => {
+  41 |   const spinAnim = useRef(new Animated.Value(0)).current;
+> 42 |   const pulseAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  43 |   const fadeAnim = useRef(new Animated.Value(0)).current;
+  44 |   const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  45 |                                                                                                                                                                                                                         react-hooks/refs
+   42:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/ProcessingModal.tsx:42:21
+  40 | }) => {
+  41 |   const spinAnim = useRef(new Animated.Value(0)).current;
+> 42 |   const pulseAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  43 |   const fadeAnim = useRef(new Animated.Value(0)).current;
+  44 |   const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  45 |                                                                                                                                                                                                                         react-hooks/refs
+   42:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/ProcessingModal.tsx:42:21
+  40 | }) => {
+  41 |   const spinAnim = useRef(new Animated.Value(0)).current;
+> 42 |   const pulseAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  43 |   const fadeAnim = useRef(new Animated.Value(0)).current;
+  44 |   const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  45 |                                                                                                                                                                                                                         react-hooks/refs
+   42:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/ProcessingModal.tsx:42:21
+  40 | }) => {
+  41 |   const spinAnim = useRef(new Animated.Value(0)).current;
+> 42 |   const pulseAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  43 |   const fadeAnim = useRef(new Animated.Value(0)).current;
+  44 |   const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  45 |                                                                                                                                                                                                                         react-hooks/refs
+   48:7   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/ProcessingModal.tsx:48:7
+  46 |   useEffect(() => {
+  47 |     if (visible) {
+> 48 |       setCurrentStepIndex(0);
+     |       ^^^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  49 |
+  50 |       // Fade in modal card
+  51 |       Animated.timing(fadeAnim, {  react-hooks/set-state-in-effect
+  101:6   warning  React Hook useEffect has missing dependencies: 'fadeAnim', 'pulseAnim', and 'spinAnim'. Either include them or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        react-hooks/exhaustive-deps
+  105:16  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/ProcessingModal.tsx:105:16
+  103 |   if (!visible) return null;
+  104 |
+> 105 |   const spin = spinAnim.interpolate({
+      |                ^^^^^^^^ Passing a ref to a function may read its value during render
+  106 |     inputRange: [0, 1],
+  107 |     outputRange: ["0deg", "360deg"],
+  108 |   });                                                                                                                                                                                                                                                                                                                                            react-hooks/refs
+  105:16  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/ProcessingModal.tsx:105:16
+  103 |   if (!visible) return null;
+  104 |
+> 105 |   const spin = spinAnim.interpolate({
+      |                ^^^^^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  106 |     inputRange: [0, 1],
+  107 |     outputRange: ["0deg", "360deg"],
+  108 |   });                                                                                                                                                                                                                                                                                                                                react-hooks/refs
+  123:18  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/ProcessingModal.tsx:123:18
+  121 |       <View style={styles.overlay}>
+  122 |         <Animated.View
+> 123 |           style={[
+      |                  ^
+> 124 |             styles.card,
+      | ^^^^^^^^^^^^^^^^^^^^^^^^
+> 125 |             {
+      …
+      | ^^^^^^^^^^^^^^^^^^^^^^^^
+> 135 |             },
+      | ^^^^^^^^^^^^^^^^^^^^^^^^
+> 136 |           ]}
+      | ^^^^^^^^^^^^ Cannot access ref value during render
+  137 |         >
+  138 |           {/* Spinner Section */}
+  139 |           <View style={styles.spinnerContainer}>                                                                                                react-hooks/refs
+  125:13  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/ProcessingModal.tsx:125:13
+  123 |           style={[
+  124 |             styles.card,
+> 125 |             {
+      |             ^
+> 126 |               opacity: fadeAnim,
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 127 |               transform: [
+      …
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 134 |               ],
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 135 |             },
+      | ^^^^^^^^^^^^^^ Cannot access ref value during render
+  136 |           ]}
+  137 |         >
+  138 |           {/* Spinner Section */}                                                                                                          react-hooks/refs
+  126:24  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/ProcessingModal.tsx:126:24
+  124 |             styles.card,
+  125 |             {
+> 126 |               opacity: fadeAnim,
+      |                        ^^^^^^^^ Cannot access ref value during render
+  127 |               transform: [
+  128 |                 {
+  129 |                   scale: fadeAnim.interpolate({                                                                                                                                                                                                                                                                                                                            react-hooks/refs
+  129:26  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/ProcessingModal.tsx:129:26
+  127 |               transform: [
+  128 |                 {
+> 129 |                   scale: fadeAnim.interpolate({
+      |                          ^^^^^^^^ Passing a ref to a function may read its value during render
+  130 |                     inputRange: [0, 1],
+  131 |                     outputRange: [0.92, 1],
+  132 |                   }),                                                                                                                                                                                                                                                                 react-hooks/refs
+  129:26  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/ProcessingModal.tsx:129:26
+  127 |               transform: [
+  128 |                 {
+> 129 |                   scale: fadeAnim.interpolate({
+      |                          ^^^^^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  130 |                     inputRange: [0, 1],
+  131 |                     outputRange: [0.92, 1],
+  132 |                   }),                                                                                                                                                                                                                                                     react-hooks/refs
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/SocialBrowserModal.tsx
+   61:10  warning  'pageTitle' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             @typescript-eslint/no-unused-vars
+   65:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/SocialBrowserModal.tsx:65:21
+  63 |
+  64 |   // Pulse animation for floating download button
+> 65 |   const pulseAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  66 |
+  67 |   useEffect(() => {
+  68 |     if (visible) {                                                                                                                                                                                                                                                                                                                                 react-hooks/refs
+   65:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/SocialBrowserModal.tsx:65:21
+  63 |
+  64 |   // Pulse animation for floating download button
+> 65 |   const pulseAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  66 |
+  67 |   useEffect(() => {
+  68 |     if (visible) {                                                                                                                                                                                                                                                                                                                                 react-hooks/refs
+   65:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/SocialBrowserModal.tsx:65:21
+  63 |
+  64 |   // Pulse animation for floating download button
+> 65 |   const pulseAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  66 |
+  67 |   useEffect(() => {
+  68 |     if (visible) {                                                                                                                                                                                                                                                                                                                                 react-hooks/refs
+   65:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/SocialBrowserModal.tsx:65:21
+  63 |
+  64 |   // Pulse animation for floating download button
+> 65 |   const pulseAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  66 |
+  67 |   useEffect(() => {
+  68 |     if (visible) {                                                                                                                                                                                                                                                                                                                                 react-hooks/refs
+   65:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/SocialBrowserModal.tsx:65:21
+  63 |
+  64 |   // Pulse animation for floating download button
+> 65 |   const pulseAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  66 |
+  67 |   useEffect(() => {
+  68 |     if (visible) {                                                                                                                                                                                                                                                                                                                                 react-hooks/refs
+   69:7   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/SocialBrowserModal.tsx:69:7
+  67 |   useEffect(() => {
+  68 |     if (visible) {
+> 69 |       setCurrentUrl(initialUrl);
+     |       ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  70 |       setPageTitle(siteTitle);
+  71 |       setHasMediaDetected(false);
+  72 |     }  react-hooks/set-state-in-effect
+   93:6   warning  React Hook useEffect has a missing dependency: 'onClose'. Either include it or remove the dependency array. If 'onClose' changes too often, find the parent component that defines it and wrap that definition in useCallback                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/exhaustive-deps
+  115:6   warning  React Hook useEffect has a missing dependency: 'pulseAnim'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               react-hooks/exhaustive-deps
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/VinylThumbnail.tsx
+  17:21  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/VinylThumbnail.tsx:17:21
+  15 |   isSpinning = false,
+  16 | }) => {
+> 17 |   const spinValue = useRef(new Animated.Value(0)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  18 |
+  19 |   useEffect(() => {
+  20 |     let animation: Animated.CompositeAnimation | null = null;  react-hooks/refs
+  17:21  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/VinylThumbnail.tsx:17:21
+  15 |   isSpinning = false,
+  16 | }) => {
+> 17 |   const spinValue = useRef(new Animated.Value(0)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  18 |
+  19 |   useEffect(() => {
+  20 |     let animation: Animated.CompositeAnimation | null = null;  react-hooks/refs
+  41:16  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/VinylThumbnail.tsx:41:16
+  39 |   }, [isSpinning, spinValue]);
+  40 |
+> 41 |   const spin = spinValue.interpolate({
+     |                ^^^^^^^^^ Passing a ref to a function may read its value during render
+  42 |     inputRange: [0, 1],
+  43 |     outputRange: ["0deg", "360deg"],
+  44 |   });                                              react-hooks/refs
+  41:16  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/VinylThumbnail.tsx:41:16
+  39 |   }, [isSpinning, spinValue]);
+  40 |
+> 41 |   const spin = spinValue.interpolate({
+     |                ^^^^^^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  42 |     inputRange: [0, 1],
+  43 |     outputRange: ["0deg", "360deg"],
+  44 |   });                                  react-hooks/refs
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/WebViewExtractorModal.tsx
+  228:7  error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+/home/aw7som/Desktop/snapdrop/mobile/src/components/WebViewExtractorModal.tsx:228:7
+  226 |   useEffect(() => {
+  227 |     if (visible) {
+> 228 |       setStatusMessage(
+      |       ^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  229 |         isKnownVideo
+  230 |           ? "Extracting video stream..."
+  231 |           : "Extracting media stream...",  react-hooks/set-state-in-effect
+  245:6  warning  React Hook useEffect has missing dependencies: 'onClose' and 'onError'. Either include them or remove the dependency array. If 'onError' changes too often, find the parent component that defines it and wrap that definition in useCallback                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    react-hooks/exhaustive-deps
+
+/home/aw7som/Desktop/snapdrop/mobile/src/services/adService.ts
+   13:15  warning  A `require()` style import is forbidden  @typescript-eslint/no-require-imports
+   59:14  warning  'e' is defined but never used            @typescript-eslint/no-unused-vars
+  171:14  warning  'e' is defined but never used            @typescript-eslint/no-unused-vars
+
+/home/aw7som/Desktop/snapdrop/mobile/src/services/api.ts
+   2:26  warning  'defaultSettings' is defined but never used                  @typescript-eslint/no-unused-vars
+  31:11  warning  Array type using 'Array<T>' is forbidden. Use 'T[]' instead  @typescript-eslint/array-type
+
+✖ 111 problems (66 errors, 45 warnings)
+  0 errors and 3 warnings potentially fixable with the `--fix` option.
+

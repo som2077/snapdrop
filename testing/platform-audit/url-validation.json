@@ -1,0 +1,95 @@
+{
+  "scope": "Actual app validator; placeholder paths test domain acceptance only",
+  "results": [
+    {
+      "domain": "youtube.com",
+      "isValid": true,
+      "cleanUrl": "https://youtube.com/test"
+    },
+    {
+      "domain": "music.youtube.com",
+      "isValid": true,
+      "cleanUrl": "https://music.youtube.com/test"
+    },
+    {
+      "domain": "youtu.be",
+      "isValid": true,
+      "cleanUrl": "https://youtu.be/test"
+    },
+    {
+      "domain": "instagram.com",
+      "isValid": true,
+      "cleanUrl": "https://instagram.com/test"
+    },
+    {
+      "domain": "facebook.com",
+      "isValid": true,
+      "cleanUrl": "https://facebook.com/test"
+    },
+    {
+      "domain": "tiktok.com",
+      "isValid": true,
+      "cleanUrl": "https://tiktok.com/test"
+    },
+    {
+      "domain": "x.com",
+      "isValid": true,
+      "cleanUrl": "https://x.com/test"
+    },
+    {
+      "domain": "pinterest.com",
+      "isValid": true,
+      "cleanUrl": "https://pinterest.com/test"
+    },
+    {
+      "domain": "reddit.com",
+      "isValid": true,
+      "cleanUrl": "https://reddit.com/test"
+    },
+    {
+      "domain": "threads.net",
+      "isValid": true,
+      "cleanUrl": "https://threads.net/test"
+    },
+    {
+      "domain": "threads.com",
+      "isValid": false,
+      "error": "Domain 'threads.com' is not a supported social platform (YouTube, Instagram, TikTok, Facebook, Twitter/X, Pinterest, Reddit)."
+    },
+    {
+      "domain": "linkedin.com",
+      "isValid": true,
+      "cleanUrl": "https://linkedin.com/test"
+    },
+    {
+      "domain": "soundcloud.com",
+      "isValid": false,
+      "error": "Domain 'soundcloud.com' is not a supported social platform (YouTube, Instagram, TikTok, Facebook, Twitter/X, Pinterest, Reddit)."
+    },
+    {
+      "domain": "open.spotify.com",
+      "isValid": false,
+      "error": "Domain 'open.spotify.com' is not a supported social platform (YouTube, Instagram, TikTok, Facebook, Twitter/X, Pinterest, Reddit)."
+    },
+    {
+      "domain": "music.apple.com",
+      "isValid": false,
+      "error": "Domain 'music.apple.com' is not a supported social platform (YouTube, Instagram, TikTok, Facebook, Twitter/X, Pinterest, Reddit)."
+    },
+    {
+      "domain": "bandcamp.com",
+      "isValid": false,
+      "error": "Domain 'bandcamp.com' is not a supported social platform (YouTube, Instagram, TikTok, Facebook, Twitter/X, Pinterest, Reddit)."
+    },
+    {
+      "domain": "vimeo.com",
+      "isValid": false,
+      "error": "Domain 'vimeo.com' is not a supported social platform (YouTube, Instagram, TikTok, Facebook, Twitter/X, Pinterest, Reddit)."
+    },
+    {
+      "domain": "dailymotion.com",
+      "isValid": false,
+      "error": "Domain 'dailymotion.com' is not a supported social platform (YouTube, Instagram, TikTok, Facebook, Twitter/X, Pinterest, Reddit)."
+    }
+  ]
+}

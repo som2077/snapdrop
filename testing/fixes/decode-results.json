@@ -1,0 +1,52 @@
+[
+  {
+    "file": "live-twitch-audio.mp3",
+    "decode_pass": true,
+    "error": ""
+  },
+  {
+    "file": "live-facebook-video.mp4",
+    "decode_pass": true,
+    "error": ""
+  },
+  {
+    "file": "live-facebook-audio.mp3",
+    "decode_pass": true,
+    "error": ""
+  },
+  {
+    "file": "phone-twitch-video.mp4",
+    "decode_pass": true,
+    "error": ""
+  },
+  {
+    "file": "live-snapchat-audio.mp3",
+    "decode_pass": true,
+    "error": ""
+  },
+  {
+    "file": "twitch-audio.m4a",
+    "decode_pass": true,
+    "error": ""
+  },
+  {
+    "file": "live-twitch-video.mp4",
+    "decode_pass": true,
+    "error": ""
+  },
+  {
+    "file": "live-youtube-audio.mp3",
+    "decode_pass": true,
+    "error": ""
+  },
+  {
+    "file": "live-youtube-video.mp4",
+    "decode_pass": true,
+    "error": ""
+  },
+  {
+    "file": "live-snapchat-video.mp4",
+    "decode_pass": true,
+    "error": ""
+  }
+]

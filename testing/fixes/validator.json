@@ -1,0 +1,22 @@
+[
+  {
+    "url": "https://clips.twitch.tv/FaintLightGullWholeWheat",
+    "isValid": true,
+    "cleanUrl": "https://clips.twitch.tv/FaintLightGullWholeWheat"
+  },
+  {
+    "url": "https://www.snapchat.com/spotlight/test",
+    "isValid": true,
+    "cleanUrl": "https://www.snapchat.com/spotlight/test"
+  },
+  {
+    "url": "https://twitch.tv.evil.example/test",
+    "isValid": false,
+    "error": "Domain 'twitch.tv.evil.example' is not a supported social platform (YouTube, Instagram, TikTok, Facebook, Twitter/X, Pinterest, Reddit, Twitch, Snapchat)."
+  },
+  {
+    "url": "https://localhost/test",
+    "isValid": false,
+    "error": "Requests to private or internal network addresses are blocked."
+  }
+]

@@ -195,7 +195,8 @@ def transcode_audio_to_mp3(
     bitrate: str = "192k",
     title: Optional[str] = None,
     artist: Optional[str] = None,
-    thumbnail_url: Optional[str] = None
+    thumbnail_url: Optional[str] = None,
+    output_format: str = "mp3",
 ):
     """
     Transcodes any input audio stream (AAC, M4A, Opus, WebM) to real, universal MP3 on-the-fly.
@@ -208,6 +209,9 @@ def transcode_audio_to_mp3(
     ffmpeg_bin = get_ffmpeg_path()
     if not ffmpeg_bin:
         raise RuntimeError("FFmpeg is not installed on this server to perform audio transcoding.")
+
+    if output_format not in ("mp3", "m4a"):
+        raise ValueError("Unsupported audio output format.")
 
     # Sanitize bitrate string
     clean_bitrate = "192k"
@@ -240,7 +244,7 @@ def transcode_audio_to_mp3(
 
     # Optional cover art input
     has_thumb = False
-    if thumbnail_url and is_safe_url(thumbnail_url):
+    if output_format == "mp3" and thumbnail_url and is_safe_url(thumbnail_url):
         try:
             with httpx.Client(timeout=2.0) as client:
                 res = client.head(thumbnail_url, headers=get_headers_for_url(thumbnail_url, custom_headers), follow_redirects=True)
@@ -262,7 +266,7 @@ def transcode_audio_to_mp3(
         cmd.extend([
             "-map", "0:a:0",
             "-map", "1:v:0?",
-            "-c:a", "libmp3lame",
+            "-c:a", "aac" if output_format == "m4a" else "libmp3lame",
             "-b:a", clean_bitrate,
             "-c:v", "mjpeg",
             "-disposition:v:0", "attached_pic",
@@ -270,16 +274,15 @@ def transcode_audio_to_mp3(
     else:
         cmd.extend([
             "-vn",
-            "-map", "0:a:0?",
-            "-c:a", "libmp3lame",
+            "-map", "0:a:0",
+            "-c:a", "aac" if output_format == "m4a" else "libmp3lame",
             "-b:a", clean_bitrate,
         ])
 
     # ID3v2 metadata injection
-    cmd.extend([
-        "-id3v2_version", "3",
-        "-metadata", "album=SnapDrop Audio",
-    ])
+    if output_format == "mp3":
+        cmd.extend(["-id3v2_version", "3"])
+    cmd.extend(["-metadata", "album=SnapDrop Audio"])
     if title:
         clean_title = re.sub(r'[\r\n\t]+', ' ', title).strip()[:200]
         cmd.extend(["-metadata", f"title={clean_title}"])
@@ -287,10 +290,9 @@ def transcode_audio_to_mp3(
         clean_artist = re.sub(r'[\r\n\t]+', ' ', artist).strip()[:200]
         cmd.extend(["-metadata", f"artist={clean_artist}", "-metadata", f"album_artist={clean_artist}"])
 
-    cmd.extend([
-        "-f", "mp3",
-        "pipe:1"
-    ])
+    if output_format == "m4a":
+        cmd.extend(["-movflags", "frag_keyframe+empty_moov+default_base_moof"])
+    cmd.extend(["-f", "mp4" if output_format == "m4a" else "mp3", "pipe:1"])
 
     def stream_generator():
         proc = subprocess.Popen(

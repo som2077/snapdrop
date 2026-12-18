@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import { StorageService, defaultSettings } from "./storage";
+import { StorageService } from "./storage";
 import { SecurityValidator } from "./securityValidator";
 
 export interface ExtractedFormat {
@@ -196,7 +196,7 @@ export const ApiService = {
     forceProxy = false,
   ): Promise<string> {
     // Direct Fast-Path (SnapTube style CDN download without routing through Render bandwidth)
-    if (!forceProxy && format.requires_proxy === false && format.url) {
+    if (!forceProxy && format.type !== "audio" && format.requires_proxy === false && format.url) {
       return format.url;
     }
 

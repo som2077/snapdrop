@@ -1,6 +1,7 @@
 import os
 import sys
 import logging
+from yt_dlp.version import __version__ as extractor_version
 import urllib.parse
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -57,11 +58,12 @@ async def health_check():
         "status": "ok",
         "service": "snapdrop-api",
         "ffmpeg": is_ffmpeg_available(),
-        "cached_queries": METADATA_CACHE.size()
+        "cached_queries": METADATA_CACHE.size(),
+        "extractor_version": extractor_version
     }
 
 @app.post("/api/extract")
-async def extract_url(req: ExtractRequest, request: Request):
+def extract_url(req: ExtractRequest, request: Request):
     """
     Extracts metadata, thumbnails, duration, resolutions, and formats for any supported URL.
     """
@@ -84,7 +86,17 @@ async def extract_url(req: ExtractRequest, request: Request):
         raise HTTPException(status_code=400, detail=str(e))
     except RuntimeError as e:
         logger.warning(f"Extraction failed for {raw_url[:60]}: {e}")
-        raise HTTPException(status_code=422, detail=str(e))
+        message = str(e)
+        lowered = message.lower()
+        if "confirm" in lowered and "bot" in lowered:
+            message = "YouTube is asking this server to sign in. Try your local backend or configure an authorized server login session."
+        elif "no video found" in lowered or "no video could be found" in lowered:
+            message = "No public video was available at this link. Check that the post still exists and opens without login."
+        elif "403" in lowered or "forbidden" in lowered:
+            message = "The platform blocked this server's request. Try a current public link or an authorized local session."
+        elif "404" in lowered:
+            message = "This post was not found. It may have been removed or the link may have expired."
+        raise HTTPException(status_code=422, detail=message)
     except Exception as e:
         logger.exception(f"Unexpected error extracting {raw_url[:60]}")
         raise HTTPException(
@@ -126,7 +138,10 @@ async def stream_media(
     encoded_filename = urllib.parse.quote(safe_name)
 
     lower_name = safe_name.lower()
-    if type == "audio" or lower_name.endswith(".mp3"):
+    audio_format = "m4a" if lower_name.endswith(".m4a") else "mp3"
+    if type == "audio" and audio_format == "m4a":
+        content_type = "audio/mp4"
+    elif type == "audio" or lower_name.endswith(".mp3"):
         content_type = "audio/mpeg"
     elif type == "image" or lower_name.endswith((".jpg", ".jpeg", ".png", ".webp")):
         if lower_name.endswith(".png"):
@@ -141,7 +156,6 @@ async def stream_media(
     headers = {
         "Content-Disposition": f'attachment; filename="{safe_name}"; filename*=UTF-8\'\'{encoded_filename}',
         "Content-Type": content_type,
-        "Accept-Ranges": "bytes",
         "Cache-Control": "no-cache",
     }
 
@@ -161,9 +175,10 @@ async def stream_media(
                 bitrate=bitrate,
                 title=title,
                 artist=artist,
-                thumbnail_url=thumbnail_url
+                thumbnail_url=thumbnail_url,
+                output_format=audio_format,
             )
-            return StreamingResponse(generator, media_type="audio/mpeg", headers=headers)
+            return StreamingResponse(generator, media_type=content_type, headers=headers)
 
         elif url:
             if not is_safe_url(url):

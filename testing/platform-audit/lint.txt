@@ -1,0 +1,18 @@
+No ESLint config found. Configuring automatically.
+Networking has been disabled
+Unable to reach well-known versions endpoint. Using local dependency map expo/bundledNativeModules.json for version validation
+Dependency validation is unreliable in offline-mode
+ESLint is required to lint your project. Installing eslint@^9.0.0,
+eslint-config-expo@~57.0.2
+
+- Installing eslint@^9.0.0, eslint-config-expo@~57.0.2
+Unable to fetch compatibility data from React Native Directory. Skipping check.
+- Installing eslint@^9.0.0, eslint-config-expo@~57.0.2
+Dependency validation is unreliable in offline-mode
+- Installing eslint@^9.0.0, eslint-config-expo@~57.0.2
+› Installing 2 other packages using npm
+- Installing eslint@^9.0.0, eslint-config-expo@~57.0.2
+› Using ~57.0.2 instead of ~57.0.2 for eslint-config-expo because this version was explicitly provided. Packages excluded from dependency validation should be listed in expo.install.exclude in package.json. Learn more: https://docs.expo.dev/more/expo-cli/#configuring-dependency-validation
+- Installing eslint@^9.0.0, eslint-config-expo@~57.0.2
+> npm install
+- Installing eslint@^9.0.0, eslint-config-expo@~57.0.2

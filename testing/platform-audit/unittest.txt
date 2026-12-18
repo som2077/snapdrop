@@ -1,0 +1,153 @@
+/home/aw7som/.local/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_api_extract_validation (test_audit.BackendAuditTests.test_api_extract_validation) ... 2026-12-18 18:30:18,514 [INFO] httpx: HTTP Request: POST http://testserver/api/extract "HTTP/1.1 400 Bad Request"
+2026-12-18 18:30:18,516 [WARNING] snapdrop-api: Validation error for http://127.0.0.1:8000/api/health: Invalid or restricted URL. Only public HTTP/HTTPS links are supported.
+2026-12-18 18:30:18,517 [INFO] httpx: HTTP Request: POST http://testserver/api/extract "HTTP/1.1 400 Bad Request"
+2026-12-18 18:30:18,518 [WARNING] snapdrop-api: Validation error for http://192.168.1.5/test: Invalid or restricted URL. Only public HTTP/HTTPS links are supported.
+2026-12-18 18:30:18,519 [INFO] httpx: HTTP Request: POST http://testserver/api/extract "HTTP/1.1 400 Bad Request"
+2026-12-18 18:30:18,520 [WARNING] snapdrop-api: Validation error for http://169.254.169.254/latest/meta-data/: Invalid or restricted URL. Only public HTTP/HTTPS links are supported.
+2026-12-18 18:30:18,521 [INFO] httpx: HTTP Request: POST http://testserver/api/extract "HTTP/1.1 400 Bad Request"
+2026-12-18 18:30:18,689 [WARNING] snapdrop-api: Validation error for https://nonexistent-domain-123456789.org/video: Invalid or restricted URL. Only public HTTP/HTTPS links are supported.
+2026-12-18 18:30:18,689 [INFO] httpx: HTTP Request: POST http://testserver/api/extract "HTTP/1.1 400 Bad Request"
+ok
+test_api_health (test_audit.BackendAuditTests.test_api_health) ... 2026-12-18 18:30:18,693 [INFO] httpx: HTTP Request: GET http://testserver/api/health "HTTP/1.1 200 OK"
+ok
+test_api_stream_endpoints (test_audit.BackendAuditTests.test_api_stream_endpoints) ... 2026-12-18 18:30:18,696 [INFO] httpx: HTTP Request: GET http://testserver/api/stream "HTTP/1.1 400 Bad Request"
+2026-12-18 18:30:18,698 [INFO] httpx: HTTP Request: GET http://testserver/api/stream?url=http://127.0.0.1:8000/secret "HTTP/1.1 400 Bad Request"
+2026-12-18 18:30:18,699 [INFO] httpx: HTTP Request: GET http://testserver/api/stream?video_url=http://127.0.0.1/v&audio_url=https://example.com/a "HTTP/1.1 400 Bad Request"
+2026-12-18 18:30:18,701 [INFO] httpx: HTTP Request: GET http://testserver/api/stream?type=audio&url=http://localhost/audio.m4a&bitrate=192k "HTTP/1.1 400 Bad Request"
+ok
+test_detect_platform (test_audit.BackendAuditTests.test_detect_platform) ... ok
+test_format_helpers (test_audit.BackendAuditTests.test_format_helpers) ... ok
+test_get_quality_label (test_audit.BackendAuditTests.test_get_quality_label) ... ok
+test_get_ydl_opts_clients (test_audit.BackendAuditTests.test_get_ydl_opts_clients) ... ok
+test_metadata_cache (test_audit.BackendAuditTests.test_metadata_cache) ... ok
+test_reddit_extraction (test_audit.BackendAuditTests.test_reddit_extraction) ... 2026-12-18 18:30:19,618 [INFO] httpx: HTTP Request: GET https://www.reddit.com/r/TwentiesIndia/s/hhPzbmZGAA "HTTP/1.1 301 Moved Permanently"
+2026-12-18 18:30:19,656 [INFO] httpx: HTTP Request: GET https://www.reddit.com/r/TwentiesIndia/comments/1xeyc17/hard_times_create_strong_men/?share_id=pPZu6UOCrzEMB0X4I9lmr&utm_content=1&utm_medium=android_app&utm_name=androidcss&utm_source=share&utm_term=2 "HTTP/1.1 200 OK"
+2026-12-18 18:30:20,493 [INFO] httpx: HTTP Request: GET https://www.reddit.com/r/TwentiesIndia/comments/1xeyc17/hard_times_create_strong_men/?solution=56b5a662b2bbe95356b5a662b2bbe953&js_challenge=1&jsc_token=2824be10929bdc604753c70a67a1c3313794e14277666597192a441705be340b&jsc_orig_r= "HTTP/1.1 403 Blocked"
+ERROR: [Reddit] 1xeyc17: Account authentication is required. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies
+2026-12-18 18:30:29,648 [INFO] httpx: HTTP Request: GET https://www.reddit.com/r/TwentiesIndia/s/hhPzbmZGAA "HTTP/1.1 301 Moved Permanently"
+2026-12-18 18:30:29,696 [INFO] httpx: HTTP Request: GET https://www.reddit.com/r/TwentiesIndia/comments/1xeyc17/hard_times_create_strong_men/?share_id=pPZu6UOCrzEMB0X4I9lmr&utm_content=1&utm_medium=android_app&utm_name=androidcss&utm_source=share&utm_term=2 "HTTP/1.1 200 OK"
+2026-12-18 18:30:30,569 [INFO] httpx: HTTP Request: GET https://www.reddit.com/r/TwentiesIndia/comments/1xeyc17/hard_times_create_strong_men/?solution=17dd047c0acb7efa17dd047c0acb7efa&js_challenge=1&jsc_token=2824be10929bdc604753c70a67a1c331461e2307f7120708c50e768a1314caf9&jsc_orig_r= "HTTP/1.1 403 Blocked"
+ERROR
+test_streamer_headers_and_ffmpeg (test_audit.BackendAuditTests.test_streamer_headers_and_ffmpeg) ... ok
+test_streamer_mux_and_stream (test_audit.BackendAuditTests.test_streamer_mux_and_stream) ... ok
+test_streamer_transcode_audio_params (test_audit.BackendAuditTests.test_streamer_transcode_audio_params) ... 2026-12-18 18:30:31,702 [INFO] httpx: HTTP Request: HEAD https://httpbin.org/image/jpeg "HTTP/1.1 200 OK"
+ok
+test_tiktok_fast_path_edge_cases (test_audit.BackendAuditTests.test_tiktok_fast_path_edge_cases) ... ok
+test_youtube_failover_mechanism (test_audit.BackendAuditTests.test_youtube_failover_mechanism) ... ok
+
+======================================================================
+ERROR: test_reddit_extraction (test_audit.BackendAuditTests.test_reddit_extraction)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/utils/_utils.py", line 570, in decode
+    return super().decode(s)
+           ~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/extractor/common.py", line 1084, in _parse_json
+    return json.loads(
+           ~~~~~~~~~~^
+        json_string, cls=LenientJSONDecoder, strict=False, transform_source=transform_source, **parser_kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 365, in loads
+    return cls(**kw).decode(s)
+           ~~~~~~~~~~~~~~~~^^^
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/utils/_utils.py", line 578, in decode
+    raise type(e)(f'{e.msg} in {s[e.pos - 10:e.pos + 10]!r}', s, e.pos)
+json.decoder.JSONDecodeError: Expecting value in '': line 1 column 1 (char 0)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/extractor/reddit.py", line 307, in _real_extract
+    data = self._download_json(
+        f'https://www.reddit.com/{slug}/.json', video_id, expected_status=403)
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/extractor/common.py", line 1147, in download_content
+    res = getattr(self, download_handle.__name__)(url_or_request, video_id, **kwargs)
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/extractor/common.py", line 1112, in download_handle
+    return parse(self, content, video_id, transform_source=transform_source, fatal=fatal, errnote=errnote), urlh
+           ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/extractor/common.py", line 1100, in parse
+    return getattr(ie, parser)(content, *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/extractor/common.py", line 1087, in _parse_json
+    self.__print_error('Failed to parse JSON' if errnote is None else errnote, fatal, video_id, ve)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/extractor/common.py", line 1070, in __print_error
+    raise ExtractorError(f'{errnote}', cause=err, video_id=video_id)
+yt_dlp.utils.ExtractorError: 1xeyc17: Failed to parse JSON (caused by JSONDecodeError("Expecting value in '': line 1 column 1 (char 0)")); please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/YoutubeDL.py", line 1728, in wrapper
+    return func(self, *args, **kwargs)
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/YoutubeDL.py", line 1863, in __extract_info
+    ie_result = ie.extract(url)
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/extractor/common.py", line 764, in extract
+    ie_result = self._real_extract(url)
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/extractor/reddit.py", line 313, in _real_extract
+    self.raise_login_required('Account authentication is required')
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/extractor/common.py", line 1253, in raise_login_required
+    raise ExtractorError(msg, expected=True)
+yt_dlp.utils.ExtractorError: [Reddit] 1xeyc17: Account authentication is required. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/aw7som/Desktop/snapdrop/backend/extractor.py", line 756, in extract_media_info
+    info = ydl.extract_info(clean_url, download=False)
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/YoutubeDL.py", line 1717, in extract_info
+    return self.__extract_info(url, self.get_info_extractor(key), download, extra_info, process)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/YoutubeDL.py", line 1728, in wrapper
+    return func(self, *args, **kwargs)
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/YoutubeDL.py", line 1884, in __extract_info
+    return self.process_ie_result(ie_result, download, extra_info)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/YoutubeDL.py", line 1963, in process_ie_result
+    return self.extract_info(
+           ~~~~~~~~~~~~~~~~~^
+        ie_result['url'], download,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        ie_key=ie_result.get('ie_key'),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        extra_info=extra_info)
+        ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/YoutubeDL.py", line 1717, in extract_info
+    return self.__extract_info(url, self.get_info_extractor(key), download, extra_info, process)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/YoutubeDL.py", line 1746, in wrapper
+    self.report_error(str(e), e.format_traceback())
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/YoutubeDL.py", line 1162, in report_error
+    self.trouble(f'{self._format_err("ERROR:", self.Styles.ERROR)} {message}', *args, **kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aw7som/.local/lib/python3.14/site-packages/yt_dlp/YoutubeDL.py", line 1100, in trouble
+    raise DownloadError(message, exc_info if exc_info and exc_info[0] else sys.exc_info())
+yt_dlp.utils.DownloadError: ERROR: [Reddit] 1xeyc17: Account authentication is required. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/aw7som/Desktop/snapdrop/backend/test_audit.py", line 239, in test_reddit_extraction
+    data = extractor.extract_media_info(url)
+  File "/home/aw7som/Desktop/snapdrop/backend/extractor.py", line 774, in extract_media_info
+    raise RuntimeError(f"Could not extract info: {str(primary_err)}")
+RuntimeError: Could not extract info: ERROR: [Reddit] 1xeyc17: Account authentication is required. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies
+
+----------------------------------------------------------------------
+Ran 14 tests in 20.305s
+
+FAILED (errors=1)

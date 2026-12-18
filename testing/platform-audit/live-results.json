@@ -1,0 +1,198 @@
+{
+  "backend": "https://snapdrop-yu8c.onrender.com",
+  "scope": "Hosted backend and desktop download; not Android Gallery verification",
+  "results": [
+    {
+      "platform": "youtube",
+      "sample": "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+      "app_accepts": true,
+      "downloads": [],
+      "status": 422,
+      "error": {
+        "detail": "Could not extract info: ERROR: [youtube] jNQXAC9IVRw: Sign in to confirm you\u2019re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies  for tips on effectively exporting YouTube cookies"
+      }
+    },
+    {
+      "platform": "instagram",
+      "sample": "https://www.instagram.com/nasa/reel/Dbdvl-LPCI2/",
+      "app_accepts": true,
+      "downloads": [
+        {
+          "kind": "video",
+          "http_status": 200,
+          "bytes": 5302712,
+          "probe": {
+            "programs": [],
+            "stream_groups": [],
+            "streams": [
+              {
+                "codec_name": "vp9",
+                "codec_type": "video"
+              },
+              {
+                "codec_name": "aac",
+                "codec_type": "audio"
+              }
+            ],
+            "format": {
+              "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+              "duration": "137.689909"
+            }
+          },
+          "complete": true,
+          "verified": true,
+          "contains_audio": true
+        },
+        {
+          "kind": "audio",
+          "http_status": 200,
+          "bytes": 1101915,
+          "probe": {
+            "programs": [],
+            "stream_groups": [],
+            "streams": [
+              {
+                "codec_name": "mp3",
+                "codec_type": "audio"
+              }
+            ],
+            "format": {
+              "format_name": "mp3",
+              "duration": "137.717500"
+            }
+          },
+          "complete": true,
+          "verified": true,
+          "contains_audio": true
+        }
+      ],
+      "status": 200,
+      "title": "Video by grahamraabe",
+      "duration": null,
+      "media_type": "video",
+      "formats": [
+        {
+          "format_id": "audio_fast",
+          "type": "audio",
+          "ext": "m4a",
+          "quality": "M4A (128K)"
+        },
+        {
+          "format_id": "audio_mp3_70k",
+          "type": "audio",
+          "ext": "mp3",
+          "quality": "70K"
+        },
+        {
+          "format_id": "audio_mp3_128k",
+          "type": "audio",
+          "ext": "mp3",
+          "quality": "128K"
+        },
+        {
+          "format_id": "audio_mp3_160k",
+          "type": "audio",
+          "ext": "mp3",
+          "quality": "160K"
+        },
+        {
+          "format_id": "audio_mp3_320k",
+          "type": "audio",
+          "ext": "mp3",
+          "quality": "320K"
+        },
+        {
+          "format_id": "dash-1295055319372618v+dash-1295039582707525a",
+          "type": "video_mux",
+          "ext": "mp4",
+          "quality": "1080p"
+        },
+        {
+          "format_id": "dash-1295055326039284v+dash-1295039582707525a",
+          "type": "video_mux",
+          "ext": "mp4",
+          "quality": "720p"
+        }
+      ]
+    },
+    {
+      "platform": "facebook",
+      "sample": "https://www.facebook.com/NASA/videos/10154861046561772/",
+      "app_accepts": true,
+      "downloads": [],
+      "status": 422,
+      "error": {
+        "detail": "Could not extract info: ERROR: [facebook] 10154861046561772: Cannot parse data; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U"
+      }
+    },
+    {
+      "platform": "twitter",
+      "sample": "https://twitter.com/giphz/status/657991469417025536",
+      "app_accepts": true,
+      "downloads": [],
+      "status": 422,
+      "error": {
+        "detail": "Could not extract info: ERROR: [twitter] 657991469417025536: No video could be found in this tweet"
+      }
+    },
+    {
+      "platform": "twitch",
+      "sample": "https://clips.twitch.tv/FaintLightGullWholeWheat",
+      "app_accepts": false,
+      "downloads": [
+        {
+          "kind": "video",
+          "http_status": 200,
+          "bytes": 16299328,
+          "probe": {
+            "programs": [],
+            "stream_groups": [],
+            "streams": [
+              {
+                "codec_name": "h264",
+                "codec_type": "video"
+              },
+              {
+                "codec_name": "aac",
+                "codec_type": "audio"
+              }
+            ],
+            "format": {
+              "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+              "duration": "32.099000"
+            }
+          },
+          "complete": true,
+          "verified": true,
+          "contains_audio": true
+        },
+        {
+          "kind": "audio",
+          "error": "No matching format offered"
+        }
+      ],
+      "status": 200,
+      "title": "EA Play 2016 Live from the Novo Theatre",
+      "duration": 32,
+      "media_type": "video",
+      "formats": [
+        {
+          "format_id": "1080",
+          "type": "video",
+          "ext": "mp4",
+          "quality": "1080p"
+        }
+      ]
+    },
+    {
+      "platform": "snapchat",
+      "sample": "https://www.snapchat.com/spotlight/W7_EDlXWTBiXAEEniNoMPwAAYYWtidGhudGZpAX1TKn0JAX1TKnXJAAAAAA",
+      "app_accepts": false,
+      "downloads": [],
+      "status": 422,
+      "error": {
+        "detail": "Could not extract info: ERROR: [SnapchatSpotlight] W7_EDlXWTBiXAEEniNoMPwAAYYWtidGhudGZpAX1TKn0JAX1TKnXJAAAAAA: Unable to download webpage: HTTP Error 403: Forbidden (caused by <HTTPError 403: Forbidden>)"
+      }
+    }
+  ]
+}
