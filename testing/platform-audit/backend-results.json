@@ -1,0 +1,368 @@
+{
+  "scope": "Offline backend tests, with mocked metadata and mocked URL validation",
+  "network": {
+    "dns": "available",
+    "live_download": "not attempted by this offline script"
+  },
+  "results": [
+    {
+      "case": "youtube.com combined video/audio metadata",
+      "pass": true,
+      "detected_platform": "youtube",
+      "types": [
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "video"
+      ],
+      "scope": "Mocked yt-dlp metadata; fast paths skipped; no download"
+    },
+    {
+      "case": "instagram.com combined video/audio metadata",
+      "pass": true,
+      "detected_platform": "instagram",
+      "types": [
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "video"
+      ],
+      "scope": "Mocked yt-dlp metadata; fast paths skipped; no download"
+    },
+    {
+      "case": "facebook.com combined video/audio metadata",
+      "pass": true,
+      "detected_platform": "facebook",
+      "types": [
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "video"
+      ],
+      "scope": "Mocked yt-dlp metadata; fast paths skipped; no download"
+    },
+    {
+      "case": "tiktok.com combined video/audio metadata",
+      "pass": true,
+      "detected_platform": "tiktok",
+      "types": [
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "video"
+      ],
+      "scope": "Mocked yt-dlp metadata; fast paths skipped; no download"
+    },
+    {
+      "case": "x.com combined video/audio metadata",
+      "pass": true,
+      "detected_platform": "twitter",
+      "types": [
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "video"
+      ],
+      "scope": "Mocked yt-dlp metadata; fast paths skipped; no download"
+    },
+    {
+      "case": "pinterest.com combined video/audio metadata",
+      "pass": true,
+      "detected_platform": "pinterest",
+      "types": [
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "video"
+      ],
+      "scope": "Mocked yt-dlp metadata; fast paths skipped; no download"
+    },
+    {
+      "case": "reddit.com combined video/audio metadata",
+      "pass": true,
+      "detected_platform": "reddit",
+      "types": [
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "video"
+      ],
+      "scope": "Mocked yt-dlp metadata; fast paths skipped; no download"
+    },
+    {
+      "case": "threads.net combined video/audio metadata",
+      "pass": true,
+      "detected_platform": "threads",
+      "types": [
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "video"
+      ],
+      "scope": "Mocked yt-dlp metadata; fast paths skipped; no download"
+    },
+    {
+      "case": "linkedin.com combined video/audio metadata",
+      "pass": true,
+      "detected_platform": "linkedin",
+      "types": [
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "audio",
+        "video"
+      ],
+      "scope": "Mocked yt-dlp metadata; fast paths skipped; no download"
+    },
+    {
+      "case": "Separate video/audio tracks produce mux option",
+      "pass": true
+    },
+    {
+      "case": "Audio-only metadata must not offer fake MP4 video",
+      "pass": true,
+      "observed": {
+        "type": "video",
+        "platform": "youtube",
+        "title": "Downloaded Media",
+        "uploader": "Youtube",
+        "thumbnail": null,
+        "duration": "00:02",
+        "duration_seconds": 2,
+        "formats": [
+          {
+            "format_id": "audio_fast",
+            "label": "Fast",
+            "quality": "M4A (128K)",
+            "bitrate": "128k",
+            "ext": "m4a",
+            "filesize": "32 KB",
+            "type": "audio",
+            "description": "M4A (128K), best for mobile play",
+            "url": "https://media.example/audio.m4a",
+            "direct": false,
+            "requires_proxy": true,
+            "headers": {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+              "Accept": "*/*"
+            }
+          },
+          {
+            "format_id": "audio_mp3_70k",
+            "label": "Classic MP3 (70K)",
+            "badge": "Low",
+            "quality": "70K",
+            "ext": "mp3",
+            "filesize": "18 KB",
+            "type": "audio",
+            "bitrate": "70k",
+            "description": "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+            "url": "https://media.example/audio.m4a",
+            "direct": true,
+            "requires_proxy": true,
+            "headers": {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+              "Accept": "*/*"
+            }
+          },
+          {
+            "format_id": "audio_mp3_128k",
+            "label": "Classic MP3 (128K)",
+            "quality": "128K",
+            "ext": "mp3",
+            "filesize": "32 KB",
+            "type": "audio",
+            "bitrate": "128k",
+            "description": "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+            "url": "https://media.example/audio.m4a",
+            "direct": true,
+            "requires_proxy": true,
+            "headers": {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+              "Accept": "*/*"
+            }
+          },
+          {
+            "format_id": "audio_mp3_160k",
+            "label": "Classic MP3",
+            "quality": "160K",
+            "ext": "mp3",
+            "filesize": "40 KB",
+            "type": "audio",
+            "bitrate": "160k",
+            "description": "MP3 (160K), support Bluetooth speaker, mobile phone, car, watch etc.",
+            "url": "https://media.example/audio.m4a",
+            "direct": true,
+            "requires_proxy": true,
+            "headers": {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+              "Accept": "*/*"
+            }
+          },
+          {
+            "format_id": "audio_mp3_320k",
+            "label": "Classic MP3 (320K)",
+            "badge": "Slow",
+            "quality": "320K",
+            "ext": "mp3",
+            "filesize": "80 KB",
+            "type": "audio",
+            "bitrate": "320k",
+            "description": "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+            "url": "https://media.example/audio.m4a",
+            "direct": true,
+            "requires_proxy": true,
+            "headers": {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+              "Accept": "*/*"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "Direct video metadata without formats must remain video",
+      "pass": true,
+      "observed": {
+        "type": "video",
+        "platform": "youtube",
+        "title": "Downloaded Media",
+        "uploader": "Youtube",
+        "thumbnail": null,
+        "duration": "00:02",
+        "duration_seconds": 2,
+        "formats": [
+          {
+            "format_id": "audio_fast",
+            "label": "Fast",
+            "quality": "M4A (128K)",
+            "bitrate": "128k",
+            "ext": "m4a",
+            "filesize": "32 KB",
+            "type": "audio",
+            "description": "M4A (128K), best for mobile play",
+            "url": "https://media.example/video.mp4",
+            "direct": false,
+            "requires_proxy": true,
+            "headers": {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+              "Accept": "*/*"
+            }
+          },
+          {
+            "format_id": "audio_mp3_70k",
+            "label": "Classic MP3 (70K)",
+            "badge": "Low",
+            "quality": "70K",
+            "ext": "mp3",
+            "filesize": "18 KB",
+            "type": "audio",
+            "bitrate": "70k",
+            "description": "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+            "url": "https://media.example/video.mp4",
+            "direct": true,
+            "requires_proxy": true,
+            "headers": {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+              "Accept": "*/*"
+            }
+          },
+          {
+            "format_id": "audio_mp3_128k",
+            "label": "Classic MP3 (128K)",
+            "quality": "128K",
+            "ext": "mp3",
+            "filesize": "32 KB",
+            "type": "audio",
+            "bitrate": "128k",
+            "description": "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+            "url": "https://media.example/video.mp4",
+            "direct": true,
+            "requires_proxy": true,
+            "headers": {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+              "Accept": "*/*"
+            }
+          },
+          {
+            "format_id": "audio_mp3_160k",
+            "label": "Classic MP3",
+            "quality": "160K",
+            "ext": "mp3",
+            "filesize": "40 KB",
+            "type": "audio",
+            "bitrate": "160k",
+            "description": "MP3 (160K), support Bluetooth speaker, mobile phone, car, watch etc.",
+            "url": "https://media.example/video.mp4",
+            "direct": true,
+            "requires_proxy": true,
+            "headers": {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+              "Accept": "*/*"
+            }
+          },
+          {
+            "format_id": "audio_mp3_320k",
+            "label": "Classic MP3 (320K)",
+            "badge": "Slow",
+            "quality": "320K",
+            "ext": "mp3",
+            "filesize": "80 KB",
+            "type": "audio",
+            "bitrate": "320k",
+            "description": "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
+            "url": "https://media.example/video.mp4",
+            "direct": true,
+            "requires_proxy": true,
+            "headers": {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+              "Accept": "*/*"
+            }
+          },
+          {
+            "format_id": "video",
+            "label": "High quality (720p)",
+            "badge": null,
+            "description": "Clear view and quick play",
+            "quality": "720p",
+            "ext": "mp4",
+            "filesize": "0.2 MB",
+            "type": "video",
+            "url": "https://media.example/video.mp4",
+            "direct": true,
+            "requires_proxy": true,
+            "headers": {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+              "Accept": "*/*"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "Live stream explicitly rejected",
+      "pass": true
+    },
+    {
+      "case": "Over 4 hours explicitly rejected",
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "platform": "twitter",
+    "sample": "https://twitter.com/starwars/status/665052190608723968",
+    "app_accepts": true,
+    "downloads": [],
+    "status": 422,
+    "error": {
+      "detail": "Could not extract info: ERROR: [twitter:amplify] 93ad3568-03d2-47b9-a57b-624b88693acd: Unable to download webpage: HTTP Error 500: Domain Not Found (caused by <HTTPError 500: Domain Not Found>)"
+    }
+  },
+  {
+    "platform": "youtube",
+    "sample": "https://www.youtube.com/watch?v=WG8y1_y-kPw",
+    "app_accepts": true,
+    "downloads": [],
+    "status": 422,
+    "error": {
+      "detail": "Could not extract info: ERROR: [youtube] WG8y1_y-kPw: Sign in to confirm you\u2019re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies  for tips on effectively exporting YouTube cookies"
+    }
+  },
+  {
+    "platform": "snapchat",
+    "sample": "https://www.snapchat.com/spotlight/W7_EDlXWTBiXAEEniNoMPwAAYcnVjYWdwcGV1AZEaIYn5AZEaIYnrAAAAAQ",
+    "app_accepts": false,
+    "downloads": [],
+    "status": 422,
+    "error": {
+      "detail": "Could not extract info: ERROR: [SnapchatSpotlight] W7_EDlXWTBiXAEEniNoMPwAAYcnVjYWdwcGV1AZEaIYn5AZEaIYnrAAAAAQ: Unable to download webpage: HTTP Error 403: Forbidden (caused by <HTTPError 403: Forbidden>)"
+    }
+  }
+]

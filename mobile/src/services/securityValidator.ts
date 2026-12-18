@@ -48,6 +48,9 @@ const SUPPORTED_PLATFORM_DOMAINS = [
   /^redd\.it$/i,
   /(^|\.)threads\.net$/i,
   /(^|\.)linkedin\.com$/i,
+  /(^|\.)twitch\.tv$/i,
+  /(^|\.)snapchat\.com$/i,
+  /(^|\.)threads\.com$/i,
 ];
 
 export const SecurityValidator = {
@@ -125,7 +128,7 @@ export const SecurityValidator = {
     if (!matchesSupported) {
       return {
         isValid: false,
-        error: `Domain '${hostname}' is not a supported social platform (YouTube, Instagram, TikTok, Facebook, Twitter/X, Pinterest, Reddit).`,
+        error: `Domain '${hostname}' is not a supported social platform (YouTube, Instagram, TikTok, Facebook, Twitter/X, Pinterest, Reddit, Twitch, Snapchat).`,
       };
     }
 

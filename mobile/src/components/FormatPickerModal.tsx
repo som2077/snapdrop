@@ -32,17 +32,6 @@ interface FormatPickerModalProps {
   isDownloading?: boolean;
 }
 
-const parseDurationToSeconds = (durationStr?: string): number => {
-  if (!durationStr) return 0;
-  const parts = durationStr.split(":").map((p) => parseInt(p, 10));
-  if (parts.length === 3) {
-    return parts[0] * 3600 + parts[1] * 60 + parts[2];
-  } else if (parts.length === 2) {
-    return parts[0] * 60 + parts[1];
-  }
-  return parseInt(durationStr, 10) || 0;
-};
-
 const isUltraHD = (fmt?: ExtractedFormat | null): boolean => {
   if (!fmt) return false;
   const q = (fmt.quality || "").toLowerCase();
@@ -55,16 +44,6 @@ const isUltraHD = (fmt?: ExtractedFormat | null): boolean => {
   );
 };
 
-const formatBytes = (bytes: number): string => {
-  if (bytes <= 0) return "0 KB";
-  const mb = bytes / (1024 * 1024);
-  if (mb >= 1024) {
-    return `${(mb / 1024).toFixed(1)} GB`;
-  } else if (mb >= 1) {
-    return `${mb.toFixed(1)} MB`;
-  }
-  return `${Math.round(bytes / 1024)} KB`;
-};
 
 export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
   visible,
@@ -168,237 +147,12 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
       };
     }
 
-    const durationSec = parseDurationToSeconds(media.duration);
-
-    const audioFilesize = (kbps: number): string => {
-      if (durationSec > 0) {
-        return formatBytes((kbps * 1024 * durationSec) / 8);
-      }
-      const defaults: Record<number, string> = {
-        70: "184.1 KB",
-        128: "321.8 KB",
-        160: "365.7 KB",
-        320: "731.4 KB",
-      };
-      return defaults[kbps] || "500 KB";
-    };
-
-    const videoFilesize = (resP: number): string => {
-      if (durationSec > 0) {
-        const bitrates: Record<number, number> = {
-          144: 180,
-          240: 300,
-          360: 550,
-          480: 800,
-          720: 1300,
-          1080: 2800,
-          1440: 4500,
-          2160: 8000,
-        };
-        const kbps = bitrates[resP] || 600;
-        return formatBytes((kbps * 1024 * durationSec) / 8);
-      }
-      const defaults: Record<number, string> = {
-        144: "531.0 KB",
-        240: "772.2 KB",
-        360: "1.3 MB",
-        480: "1.8 MB",
-        720: "2.8 MB",
-        1080: "5.9 MB",
-      };
-      return defaults[resP] || "2.5 MB";
-    };
-
-    // 1. Resolve base audio stream
-    const rawAudio =
-      media.formats?.find(
-        (f) => f.type === "audio" || (f.url && f.ext === "m4a") || f.audio_url,
-      ) || media.formats?.[0];
-    const audioUrl = rawAudio?.url || rawAudio?.audio_url || "";
-    const isYt =
-      media.platform === "youtube" ||
-      audioUrl.includes("googlevideo.com") ||
-      rawAudio?.requires_proxy === true;
-
-    // 2. Build 5 SnapTube Audio Formats
-    const existingAudios =
-      media.formats?.filter((f) => f.type === "audio") || [];
-    let audioList: ExtractedFormat[] = [];
-
-    if (existingAudios.length >= 4) {
-      audioList = existingAudios;
-    } else {
-      audioList = [
-        {
-          format_id: "audio_fast_m4a",
-          label: "Fast",
-          quality: "128k",
-          ext: "m4a",
-          filesize: audioFilesize(128),
-          type: "audio",
-          description: "M4A (128K), best for mobile play",
-          url: audioUrl,
-          direct: true,
-          requires_proxy: isYt,
-          headers: rawAudio?.headers,
-        },
-        {
-          format_id: "audio_mp3_70k",
-          label: "Classic MP3 (70K)",
-          badge: "Low",
-          quality: "70K",
-          ext: "mp3",
-          bitrate: "70k",
-          filesize: audioFilesize(70),
-          type: "audio",
-          description:
-            "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
-          url: audioUrl,
-          direct: true,
-          requires_proxy: true,
-          headers: rawAudio?.headers,
-        },
-        {
-          format_id: "audio_mp3_128k",
-          label: "Classic MP3 (128K)",
-          quality: "128K",
-          ext: "mp3",
-          bitrate: "128k",
-          filesize: audioFilesize(128),
-          type: "audio",
-          description:
-            "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
-          url: audioUrl,
-          direct: true,
-          requires_proxy: true,
-          headers: rawAudio?.headers,
-        },
-        {
-          format_id: "audio_mp3_160k",
-          label: "Classic MP3",
-          quality: "160K",
-          ext: "mp3",
-          bitrate: "160k",
-          filesize: audioFilesize(160),
-          type: "audio",
-          description:
-            "MP3 (160K), support Bluetooth speaker, mobile phone, car, watch etc.",
-          url: audioUrl,
-          direct: true,
-          requires_proxy: true,
-          headers: rawAudio?.headers,
-        },
-        {
-          format_id: "audio_mp3_320k",
-          label: "Classic MP3 (320K)",
-          badge: "Slow",
-          quality: "320K",
-          ext: "mp3",
-          bitrate: "320k",
-          filesize: audioFilesize(320),
-          type: "audio",
-          description:
-            "Supports Bluetooth speakers, phones, car stereos, smartwatches, etc",
-          url: audioUrl,
-          direct: true,
-          requires_proxy: true,
-          headers: rawAudio?.headers,
-        },
-      ];
-    }
-
-    // 3. Build SnapTube Video Formats
-    const rawVideos = media.formats?.filter((f) => f.type !== "audio") || [];
-    const videoMap = new Map<string, ExtractedFormat>();
-
-    rawVideos.forEach((v) => {
-      const qDigits = parseInt(v.quality, 10);
-      const qKey = !isNaN(qDigits) ? `${qDigits}p` : v.quality.toLowerCase();
-      if (!videoMap.has(qKey)) {
-        videoMap.set(qKey, v);
-      }
-    });
-
-    // Standard SnapTube video resolutions definition
-    const standardVideoDefs: Array<{
-      key: string;
-      resP: number;
-      label: string;
-      badge?: string;
-      description: string;
-    }> = [
-      {
-        key: "144p",
-        resP: 144,
-        label: "Fast (144p)",
-        badge: "Low",
-        description: "Poor video quality",
-      },
-      {
-        key: "240p",
-        resP: 240,
-        label: "Fast (240p)",
-        description: "Low quality for quick play",
-      },
-      {
-        key: "360p",
-        resP: 360,
-        label: "Fast (360p)",
-        description: "Normal quality for quick play",
-      },
-      {
-        key: "480p",
-        resP: 480,
-        label: "Fast (480p)",
-        description: "Normal quality for quick play",
-      },
-      {
-        key: "720p",
-        resP: 720,
-        label: "High quality (720p)",
-        description: "Clear view and quick play",
-      },
-      {
-        key: "1080p",
-        resP: 1080,
-        label: "High quality (1080p)",
-        description: "High details for full screen play",
-      },
-    ];
-
-    // Base video format for fallback muxing
-    const baseVideo = rawVideos[0] || media.formats?.[0];
-    const videoList: ExtractedFormat[] = standardVideoDefs.map((def) => {
-      const found = videoMap.get(def.key);
-      if (found) {
-        return {
-          ...found,
-          label: def.label,
-          badge: found.badge || def.badge,
-          description: found.description || def.description,
-          filesize:
-            found.filesize && found.filesize !== "Unknown size"
-              ? found.filesize
-              : videoFilesize(def.resP),
-        };
-      }
-      // Synthesize standard resolution format based on available video/audio streams
-      return {
-        format_id: `video_${def.key}`,
-        label: def.label,
-        badge: def.badge,
-        quality: def.key,
-        ext: "mp4",
-        filesize: videoFilesize(def.resP),
-        type: baseVideo?.type === "video_mux" ? "video_mux" : "video",
-        url: baseVideo?.url,
-        video_url: baseVideo?.video_url || baseVideo?.url,
-        audio_url: baseVideo?.audio_url || audioUrl,
-        direct: false,
-        requires_proxy: true,
-        description: def.description,
-      };
-    });
+    // Offer only formats actually returned by the extractor. Relabeling a
+    // source stream does not create another resolution or an audio track.
+    const audioList = media.formats?.filter((f) => f.type === "audio") || [];
+    const videoList = media.formats?.filter(
+      (f) => f.type === "video" || f.type === "video_mux",
+    ) || [];
 
     // 4. Initial Bottomsheet selections matching Screenshot (Screenshot From 2026-10-26 20-53-24.png):
     // Music: Classic MP3 (clean label "Classic MP3", without filesize)
@@ -424,11 +178,7 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
       videoList.find((v) => v.quality === "HD") ||
       videoList[0];
 
-    const hasVideo =
-      media.type === "video" ||
-      (media.formats &&
-        media.formats.some((f) => f.type !== "audio" && f.type !== "image")) ||
-      rawVideos.length > 0;
+    const hasVideo = videoList.length > 0;
 
     const initVideo: ExtractedFormat[] =
       hasVideo && baseMp4
@@ -439,7 +189,7 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
               filesize:
                 baseMp4.filesize && baseMp4.filesize !== "Unknown size"
                   ? baseMp4.filesize
-                  : "31.9 MB",
+                  : "Unknown size",
             },
           ]
         : [];

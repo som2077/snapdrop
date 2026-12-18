@@ -1,0 +1,19 @@
+{
+  "scope": "Manual backend audio request; app does not offer this option",
+  "status": 200,
+  "bytes": 513581,
+  "probe": {
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "codec_name": "mp3",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "32.088000"
+    }
+  },
+  "probe_exit": 0
+}

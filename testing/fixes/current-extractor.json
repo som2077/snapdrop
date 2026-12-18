@@ -1,0 +1,197 @@
+[
+  {
+    "platform": "youtube",
+    "title": "Me at the zoo",
+    "formats": [
+      {
+        "ext": "mp4",
+        "vcodec": "none",
+        "acodec": null,
+        "protocol": "m3u8_native",
+        "format_id": "233"
+      },
+      {
+        "ext": "mp4",
+        "vcodec": "none",
+        "acodec": null,
+        "protocol": "m3u8_native",
+        "format_id": "234"
+      },
+      {
+        "ext": "m4a",
+        "vcodec": "none",
+        "acodec": "mp4a.40.5",
+        "protocol": "https",
+        "format_id": "139-drc"
+      },
+      {
+        "ext": "webm",
+        "vcodec": "none",
+        "acodec": "opus",
+        "protocol": "https",
+        "format_id": "249-drc"
+      },
+      {
+        "ext": "webm",
+        "vcodec": "none",
+        "acodec": "opus",
+        "protocol": "https",
+        "format_id": "250-drc"
+      },
+      {
+        "ext": "m4a",
+        "vcodec": "none",
+        "acodec": "mp4a.40.5",
+        "protocol": "https",
+        "format_id": "139"
+      },
+      {
+        "ext": "webm",
+        "vcodec": "none",
+        "acodec": "opus",
+        "protocol": "https",
+        "format_id": "249"
+      },
+      {
+        "ext": "webm",
+        "vcodec": "none",
+        "acodec": "opus",
+        "protocol": "https",
+        "format_id": "250"
+      },
+      {
+        "ext": "m4a",
+        "vcodec": "none",
+        "acodec": "mp4a.40.2",
+        "protocol": "https",
+        "format_id": "140-drc"
+      },
+      {
+        "ext": "webm",
+        "vcodec": "none",
+        "acodec": "opus",
+        "protocol": "https",
+        "format_id": "251-drc"
+      },
+      {
+        "ext": "m4a",
+        "vcodec": "none",
+        "acodec": "mp4a.40.2",
+        "protocol": "https",
+        "format_id": "140"
+      },
+      {
+        "ext": "webm",
+        "vcodec": "none",
+        "acodec": "opus",
+        "protocol": "https",
+        "format_id": "251"
+      },
+      {
+        "ext": "mp4",
+        "vcodec": "avc1.4D400B",
+        "acodec": "none",
+        "protocol": "m3u8_native",
+        "format_id": "269"
+      },
+      {
+        "ext": "mp4",
+        "vcodec": "avc1.4D400B",
+        "acodec": "none",
+        "protocol": "https",
+        "format_id": "160"
+      },
+      {
+        "ext": "mp4",
+        "vcodec": "vp09.00.10.08",
+        "acodec": "none",
+        "protocol": "m3u8_native",
+        "format_id": "602"
+      },
+      {
+        "ext": "mp4",
+        "vcodec": "vp09.00.11.08.01.05.01.06.00",
+        "acodec": "none",
+        "protocol": "m3u8_native",
+        "format_id": "603"
+      },
+      {
+        "ext": "webm",
+        "vcodec": "vp9",
+        "acodec": "none",
+        "protocol": "https",
+        "format_id": "278"
+      },
+      {
+        "ext": "mp4",
+        "vcodec": "avc1.4D400C",
+        "acodec": "none",
+        "protocol": "m3u8_native",
+        "format_id": "229"
+      },
+      {
+        "ext": "mp4",
+        "vcodec": "avc1.4D400C",
+        "acodec": "none",
+        "protocol": "m3u8_native",
+        "format_id": "230"
+      },
+      {
+        "ext": "mp4",
+        "vcodec": "avc1.4D400C",
+        "acodec": "none",
+        "protocol": "https",
+        "format_id": "134"
+      },
+      {
+        "ext": "mp4",
+        "vcodec": "avc1.4D400C",
+        "acodec": "none",
+        "protocol": "https",
+        "format_id": "133"
+      },
+      {
+        "ext": "mp4",
+        "vcodec": "vp09.00.20.08.01.05.01.06.00",
+        "acodec": "none",
+        "protocol": "m3u8_native",
+        "format_id": "604"
+      },
+      {
+        "ext": "webm",
+        "vcodec": "vp9",
+        "acodec": "none",
+        "protocol": "https",
+        "format_id": "242"
+      },
+      {
+        "ext": "mp4",
+        "vcodec": "av01.0.00M.08.0.110.05.01.06.0",
+        "acodec": "none",
+        "protocol": "https",
+        "format_id": "395"
+      }
+    ]
+  },
+  {
+    "platform": "facebook",
+    "error": "ERROR: [facebook] 3676516585958356: No video found. Check if this post is accessible in your browser without being logged-in. If it is not, then use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Otherwise, if the post is accessible in browser without being logged-in, please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U"
+  },
+  {
+    "platform": "snapchat",
+    "error": "ERROR: [SnapchatSpotlight] W7_EDlXWTBiXAEEniNoMPwAAYcnVjYWdwcGV1AZEaIYn5AZEaIYnrAAAAAQ: Unable to download webpage: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)"
+  },
+  {
+    "platform": "twitch",
+    "title": "EA Play 2016 Live from the Novo Theatre",
+    "formats": [
+      {
+        "ext": "mp4",
+        "vcodec": null,
+        "acodec": null,
+        "protocol": "https",
+        "format_id": "1080"
+      }
+    ]
+  }
+]

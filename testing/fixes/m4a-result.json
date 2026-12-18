@@ -1,0 +1,19 @@
+{
+  "status": 200,
+  "content_type": "audio/mp4",
+  "bytes": 545438,
+  "probe": {
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+      "duration": "32.064000"
+    }
+  }
+}

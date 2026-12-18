@@ -7,12 +7,14 @@ import html
 from typing import Dict, Any, List, Optional
 import httpx
 import yt_dlp
+from yt_dlp.networking.impersonate import ImpersonateTarget
 
 backend_dir = os.path.dirname(os.path.abspath(__file__))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
 from security import is_safe_url
+from snapchat import extract_spotlight
 
 import time
 import threading
@@ -66,23 +68,22 @@ def find_node_path() -> Optional[str]:
 NODE_PATH = find_node_path()
 
 def get_ydl_opts(url: str = "", player_clients: Optional[List[str]] = None) -> Dict[str, Any]:
-    clients = player_clients or ['ios', 'android', 'tv_embedded', 'mweb', 'web']
     opts = {
         'quiet': True,
         'no_warnings': True,
         'skip_download': True,
-        'nocheckcertificate': True,
         'socket_timeout': 15,       # Fast socket timeout for rapid failover
         'retries': 2,
         'fragment_retries': 2,
         'noplaylist': True,         # Single item extraction only
-        'extractor_args': {
-            'youtube': {
-                'player_client': clients,
-                'player_skip': ['configs', 'webpage'],
-            }
-        }
     }
+
+    # Use maintained extractor defaults; forcing old clients skips current challenges.
+    if player_clients:
+        opts['extractor_args'] = {'youtube': {'player_client': player_clients}}
+
+    if detect_platform(url) == 'facebook':
+        opts['impersonate'] = ImpersonateTarget.from_str('chrome')
 
     # Load cookies file if present (place cookies.txt in backend/ dir for extra auth)
     cookies_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cookies.txt')
@@ -110,7 +111,11 @@ def detect_platform(url: str) -> str:
         return 'pinterest'
     elif 'reddit.com' in url_lower or 'redd.it' in url_lower:
         return 'reddit'
-    elif 'threads.net' in url_lower:
+    elif 'twitch.tv' in url_lower:
+        return 'twitch'
+    elif 'snapchat.com' in url_lower:
+        return 'snapchat'
+    elif 'threads.net' in url_lower or 'threads.com' in url_lower:
         return 'threads'
     elif 'linkedin.com' in url_lower:
         return 'linkedin'
@@ -194,7 +199,7 @@ def get_quality_label(width: int, height: int) -> tuple[str, str, int]:
     if width > 0 and height > 0:
         effective_res = min(width, height)
     else:
-        effective_res = height or width or 720
+        effective_res = height or width or 0
 
     if effective_res >= 2160:
         return "4K (2160p)", "2160p", 2160
@@ -210,7 +215,7 @@ def get_quality_label(width: int, height: int) -> tuple[str, str, int]:
         return "360p (SD)", "360p", 360
     elif effective_res > 0:
         return f"{effective_res}p", f"{effective_res}p", effective_res
-    return "HD Video", "HD", 720
+    return "Original video", "Original", 0
 
 def get_download_headers(url: Optional[str]) -> Dict[str, str]:
     if not url:
@@ -481,6 +486,7 @@ def extract_reddit_fast_path(url: str) -> Optional[Dict[str, Any]]:
                             "format_id": "audio_fast",
                             "label": "Fast",
                             "quality": "M4A (128K)",
+                "bitrate": "128k",
                             "ext": "m4a",
                             "filesize": get_audio_size(128),
                             "type": "audio",
@@ -763,6 +769,8 @@ def extract_media_info(url: str) -> Dict[str, Any]:
                     info = fallback_ydl.extract_info(clean_url, download=False)
             except Exception:
                 raise RuntimeError(f"Could not extract info: {str(primary_err)}")
+        elif platform == 'snapchat':
+            info = extract_spotlight(clean_url)
         elif platform == 'reddit':
             try:
                 reddit_result = extract_reddit_fast_path(clean_url)
@@ -823,7 +831,15 @@ def extract_media_info(url: str) -> Dict[str, Any]:
     duration = info.get('duration')
     uploader = info.get('uploader') or info.get('channel') or platform.capitalize()
 
-    raw_formats = info.get('formats', [])
+    raw_formats = list(info.get('formats') or [])
+    # Some extractors return one direct media URL instead of a formats list.
+    image_exts = ('jpg', 'jpeg', 'png', 'webp', 'gif')
+    if not raw_formats and info.get('url') and info.get('ext') not in image_exts:
+        raw_formats = [info]
+    # Twitch clips and Facebook progressive MP4s omit codec metadata.
+    if platform in ('twitch', 'facebook'):
+        raw_formats = [dict(f, acodec='unknown') if f.get('ext') == 'mp4'
+                       and f.get('acodec') is None else f for f in raw_formats]
     formats: List[Dict[str, Any]] = []
     seen_qualities = set()
 
@@ -858,13 +874,14 @@ def extract_media_info(url: str) -> Dict[str, Any]:
                 "format_id": "audio_fast",
                 "label": "Fast",
                 "quality": "M4A (128K)",
+                "bitrate": "128k",
                 "ext": "m4a",
                 "filesize": get_audio_size(128),
                 "type": "audio",
                 "description": "M4A (128K), best for mobile play",
                 "url": audio_url,
-                "direct": True,
-                "requires_proxy": is_yt,
+                "direct": False,
+                "requires_proxy": True,
                 "headers": get_download_headers(audio_url),
             },
             {
@@ -964,7 +981,10 @@ def extract_media_info(url: str) -> Dict[str, Any]:
         badge = None
         desc = "Standard video quality"
         clean_label = label
-        if eff_res <= 144:
+        if eff_res == 0:
+            clean_label = "Original video"
+            desc = "Source resolution"
+        elif eff_res <= 144:
             clean_label = "Fast (144p)"
             badge = "Low"
             desc = "Poor video quality"
@@ -1073,22 +1093,8 @@ def extract_media_info(url: str) -> Dict[str, Any]:
         METADATA_CACHE.set(normalized_url, image_result)
         return image_result
 
-    # Universal fallback if no formats extracted from raw_formats
-    if not any(f['type'].startswith('video') for f in formats) and info.get('url'):
-        fallback_url = info.get('url')
-        is_yt = 'googlevideo.com' in (fallback_url or '').lower() or 'youtube' in platform
-        formats.append({
-            "format_id": "best",
-            "label": "HD Video (MP4)",
-            "quality": "HD",
-            "ext": "mp4",
-            "filesize": estimate_filesize(info, duration, effective_res=720, is_audio=False),
-            "type": "video",
-            "url": fallback_url,
-            "direct": True,
-            "requires_proxy": is_yt,
-            "headers": get_download_headers(fallback_url),
-        })
+    if not formats:
+        raise RuntimeError('No downloadable media formats found at this URL.')
 
     video_result = {
         "type": "video",

@@ -1,0 +1,121 @@
+[
+  {
+    "platform": "twitter",
+    "sample": "https://twitter.com/oshtru/status/1577855540407197696",
+    "app_accepts": true,
+    "downloads": [
+      {
+        "kind": "video",
+        "http_status": 200,
+        "bytes": 419118,
+        "probe": {
+          "programs": [],
+          "stream_groups": [],
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video"
+            },
+            {
+              "codec_name": "aac",
+              "codec_type": "audio"
+            }
+          ],
+          "format": {
+            "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+            "duration": "30.113422"
+          }
+        },
+        "complete": true,
+        "verified": true,
+        "contains_audio": true
+      },
+      {
+        "kind": "audio",
+        "http_status": 200,
+        "bytes": 240646,
+        "probe": {
+          "programs": [],
+          "stream_groups": [],
+          "streams": [
+            {
+              "codec_name": "mp3",
+              "codec_type": "audio"
+            }
+          ],
+          "format": {
+            "format_name": "mp3",
+            "duration": "30.072000"
+          }
+        },
+        "complete": true,
+        "verified": true,
+        "contains_audio": true
+      }
+    ],
+    "status": 200,
+    "title": "Oshtru - gm \u2728\ufe0f now I can post image and video. nice update.",
+    "duration": 30.03,
+    "media_type": "video",
+    "formats": [
+      {
+        "format_id": "audio_fast",
+        "type": "audio",
+        "ext": "m4a",
+        "quality": "M4A (128K)"
+      },
+      {
+        "format_id": "audio_mp3_70k",
+        "type": "audio",
+        "ext": "mp3",
+        "quality": "70K"
+      },
+      {
+        "format_id": "audio_mp3_128k",
+        "type": "audio",
+        "ext": "mp3",
+        "quality": "128K"
+      },
+      {
+        "format_id": "audio_mp3_160k",
+        "type": "audio",
+        "ext": "mp3",
+        "quality": "160K"
+      },
+      {
+        "format_id": "audio_mp3_320k",
+        "type": "audio",
+        "ext": "mp3",
+        "quality": "320K"
+      },
+      {
+        "format_id": "http-2176+hls-audio-128000-Audio",
+        "type": "video_mux",
+        "ext": "mp4",
+        "quality": "720p"
+      },
+      {
+        "format_id": "http-950+hls-audio-128000-Audio",
+        "type": "video_mux",
+        "ext": "mp4",
+        "quality": "480p"
+      },
+      {
+        "format_id": "http-632+hls-audio-128000-Audio",
+        "type": "video_mux",
+        "ext": "mp4",
+        "quality": "320p"
+      }
+    ]
+  },
+  {
+    "platform": "facebook",
+    "sample": "https://www.facebook.com/radiokicksfm/videos/3676516585958356/",
+    "app_accepts": true,
+    "downloads": [],
+    "status": 422,
+    "error": {
+      "detail": "Could not extract info: ERROR: [facebook] 3676516585958356: Cannot parse data; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U"
+    }
+  }
+]

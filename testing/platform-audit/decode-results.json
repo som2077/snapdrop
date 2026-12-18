@@ -1,0 +1,32 @@
+[
+  {
+    "file": "live-instagram-audio.mp3",
+    "decode_pass": true,
+    "errors": ""
+  },
+  {
+    "file": "live-instagram-video.mp4",
+    "decode_pass": true,
+    "errors": ""
+  },
+  {
+    "file": "live-twitch-manual-audio.mp3",
+    "decode_pass": true,
+    "errors": ""
+  },
+  {
+    "file": "live-twitch-video.mp4",
+    "decode_pass": true,
+    "errors": ""
+  },
+  {
+    "file": "retry/live-twitter-audio.mp3",
+    "decode_pass": true,
+    "errors": ""
+  },
+  {
+    "file": "retry/live-twitter-video.mp4",
+    "decode_pass": true,
+    "errors": ""
+  }
+]

@@ -19,14 +19,9 @@ class BackendAuditTests(unittest.TestCase):
 
     # 1. Edge cases in extractor.py
     def test_get_ydl_opts_clients(self):
-        # Default clients
+        # Keep yt-dlp's maintained defaults unless explicitly overridden.
         opts_default = extractor.get_ydl_opts()
-        self.assertIn('extractor_args', opts_default)
-        self.assertIn('player_client', opts_default['extractor_args']['youtube'])
-        self.assertEqual(
-            opts_default['extractor_args']['youtube']['player_client'],
-            ['ios', 'android', 'tv_embedded', 'mweb', 'web']
-        )
+        self.assertNotIn('extractor_args', opts_default)
 
         # Custom clients
         opts_custom = extractor.get_ydl_opts(player_clients=['tv_embedded', 'ios'])
@@ -35,11 +30,7 @@ class BackendAuditTests(unittest.TestCase):
             ['tv_embedded', 'ios']
         )
 
-        # Empty clients list
-        # Note: if [] is passed, does player_clients or ['ios', ...] evaluate?
-        # In Python: player_clients or default -> if player_clients is [], [] is falsy so it uses default!
-        opts_empty = extractor.get_ydl_opts(player_clients=[])
-        self.assertIsNotNone(opts_empty['extractor_args']['youtube']['player_client'])
+        self.assertNotIn('extractor_args', extractor.get_ydl_opts(player_clients=[]))
 
     def test_detect_platform(self):
         self.assertEqual(extractor.detect_platform("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), "youtube")
@@ -93,7 +84,7 @@ class BackendAuditTests(unittest.TestCase):
 
         # Zero or missing
         lbl_0, q_0, res_0 = extractor.get_quality_label(0, 0)
-        self.assertIn("HD", lbl_0)
+        self.assertEqual("Original video", lbl_0)
 
     def test_youtube_failover_mechanism(self):
         from unittest.mock import patch, MagicMock
