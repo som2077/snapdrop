@@ -325,7 +325,7 @@ export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
                 color={Colors.primary}
                 style={styles.spinner}
               />
-              <Text style={styles.title}>SnapTube Fallback Engine</Text>
+              <Text style={styles.title}>Local media fallback</Text>
             </View>
             <TouchableOpacity
               onPress={onClose}
@@ -337,8 +337,7 @@ export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
 
           <Text style={styles.statusText}>{statusMessage}</Text>
           <Text style={styles.subText}>
-            Server encountered an anti-bot challenge. Extracting directly
-            through local client engine...
+            Trying to find publicly accessible media on this device.
           </Text>
 
           <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>

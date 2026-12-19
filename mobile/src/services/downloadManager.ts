@@ -4,6 +4,7 @@ import { ExtractedFormat, ApiService } from "./api";
 import { NotificationService } from "./notificationService";
 import { SecurityValidator } from "./securityValidator";
 import { saveMediaToGallery } from "./gallery";
+import { LocalMedia } from "./localMedia";
 
 export type ProgressCallback = (
   progress: number,
@@ -51,6 +52,7 @@ export const DownloadManager = {
       return false;
     }
     isCancelledByUser = true;
+    LocalMedia.cancel();
     try {
       if (activeDownloadResumable) {
         await activeDownloadResumable.cancelAsync();
@@ -149,9 +151,89 @@ export const DownloadManager = {
     try {
       let result;
       try {
-        result = await runDownload(downloadUrl);
+        const direct = format.url || format.video_url;
+        // Server-extracted YouTube URLs may be bound to the server's IP.
+        const serverTransportRequired = format.requires_proxy === true &&
+          (platform === "youtube" || [format.url, format.video_url, format.audio_url].some(url => {
+            if (!url) return false;
+            try {
+              const host = new URL(url).hostname;
+              return host === "googlevideo.com" || host.endsWith(".googlevideo.com");
+            } catch { return false; }
+          }));
+        const useLocalTransport = LocalMedia.available && !serverTransportRequired;
+        const isManifest = (url: string) => /\.(m3u8|mpd)(?:[?#]|$)/i.test(url);
+        if (
+          useLocalTransport &&
+          format.type === "video_mux" &&
+          format.video_url &&
+          format.audio_url &&
+          !isManifest(format.video_url) &&
+          !isManifest(format.audio_url)
+        ) {
+          const video = localUri + ".video.tmp";
+          const audio = localUri + ".audio.tmp";
+          try {
+            await LocalMedia.download(
+              format.video_url,
+              video,
+              requestHeaders,
+              (p, w, t) => onProgress?.(p * 0.75, w, t),
+            );
+            await LocalMedia.download(
+              format.audio_url,
+              audio,
+              requestHeaders,
+              (p, w, t) => onProgress?.(0.75 + p * 0.2, w, t),
+            );
+            await LocalMedia.mux(video, audio, localUri);
+            result = { uri: localUri, status: 200 };
+          } finally {
+            await FileSystem.deleteAsync(video, { idempotent: true }).catch(
+              () => {},
+            );
+            await FileSystem.deleteAsync(audio, { idempotent: true }).catch(
+              () => {},
+            );
+            if (isCancelledByUser) {
+              await LocalMedia.removePartial(format.video_url);
+              await LocalMedia.removePartial(format.audio_url);
+            }
+          }
+        } else if (
+          useLocalTransport &&
+          direct &&
+          /\.m3u8(?:[?#]|$)/i.test(direct) &&
+          format.type === "video"
+        ) {
+          result = await LocalMedia.hls(
+            direct,
+            localUri,
+            requestHeaders,
+            onProgress,
+          );
+        } else if (
+          useLocalTransport &&
+          direct &&
+          !isManifest(direct) &&
+          (format.type === "video" ||
+            (format.type === "audio" &&
+              new RegExp(`\\.${ext}(?:[?#]|$)`, "i").test(direct)))
+        ) {
+          result = await LocalMedia.download(
+            direct,
+            localUri,
+            requestHeaders,
+            onProgress,
+          );
+        } else {
+          result = await runDownload(downloadUrl);
+        }
       } catch (directErr: any) {
         if (isCancelledByUser || directErr?.message === "DOWNLOAD_CANCELLED") {
+          for (const url of [format.url, format.video_url, format.audio_url]) {
+            if (url) await LocalMedia.removePartial(url);
+          }
           throw directErr;
         }
         // Direct download failed (CDN blocked or expired) -> fallback to server proxy
@@ -159,7 +241,10 @@ export const DownloadManager = {
           format,
           title,
         );
-        if (fallbackProxyUrl && fallbackProxyUrl !== downloadUrl) {
+        if (
+          fallbackProxyUrl &&
+          (fallbackProxyUrl !== downloadUrl || LocalMedia.available)
+        ) {
           result = await runDownload(fallbackProxyUrl);
         } else {
           throw directErr;
@@ -259,7 +344,9 @@ export const DownloadManager = {
 
       return historyItem;
     } catch (err: any) {
-      await FileSystem.deleteAsync(localUri, { idempotent: true }).catch(() => {});
+      await FileSystem.deleteAsync(localUri, { idempotent: true }).catch(
+        () => {},
+      );
       if (isCancelledByUser || err.message === "DOWNLOAD_CANCELLED") {
         throw new Error("DOWNLOAD_CANCELLED");
       }
@@ -279,8 +366,13 @@ export const DownloadManager = {
     sourceUrl?: string,
   ): Promise<DownloadItem> {
     const safeTitle = SecurityValidator.sanitizeFileName(title, "image");
-    const sourceExtension = new URL(imageUrl).pathname.match(/\.(jpe?g|png|webp)$/i)?.[1];
-    const extension = SecurityValidator.sanitizeExtension(sourceExtension, "image");
+    const sourceExtension = new URL(imageUrl).pathname.match(
+      /\.(jpe?g|png|webp)$/i,
+    )?.[1];
+    const extension = SecurityValidator.sanitizeExtension(
+      sourceExtension,
+      "image",
+    );
     const fileName = `${safeTitle}_${Date.now()}.${extension}`;
     const localUri = `${FileSystem.documentDirectory}${fileName}`;
 
@@ -289,50 +381,77 @@ export const DownloadManager = {
     activeLocalUri = localUri;
 
     try {
-      // 1. Try downloading via backend proxy to bypass CDN anti-hotlinking headers
-      try {
-        const proxyUrl = await ApiService.getStreamProxyUrl(
-          imageUrl,
-          fileName,
-          "image",
-        );
-        const downloadResumable = FileSystem.createDownloadResumable(
-          proxyUrl,
-          localUri,
-          {},
-          (downloadProgress) => {
-            if (isCancelledByUser) return;
-            const total = downloadProgress.totalBytesExpectedToWrite;
-            const written = downloadProgress.totalBytesWritten;
-            const progress = total > 0 ? written / total : 0.8;
-            if (onProgress) onProgress(progress, written, total);
-          },
-        );
-        activeDownloadResumable = downloadResumable;
-        const res = await downloadResumable.downloadAsync();
-        if (res && res.status >= 200 && res.status < 300 && res.uri) {
+      // Prefer a direct device transfer; use the proxy when the CDN rejects it.
+      if (LocalMedia.available) {
+        try {
+          const res = await LocalMedia.download(
+            imageUrl,
+            localUri,
+            {},
+            onProgress,
+          );
           downloadedUri = res.uri;
-          const info = await FileSystem.getInfoAsync(downloadedUri);
-          if (!info.exists || typeof info.size !== "number" || info.size < MIN_VALID_FILE_SIZE) {
-            throw new Error("Image proxy returned an empty file.");
+        } catch {
+          if (isCancelledByUser) {
+            await LocalMedia.removePartial(imageUrl);
+            throw new Error("DOWNLOAD_CANCELLED");
           }
-          const header = await FileSystem.readAsStringAsync(downloadedUri, {
-            encoding: FileSystem.EncodingType.Base64,
-            length: 64,
-            position: 0,
-          });
-          if (!SecurityValidator.verifyFileIntegrity(header, "image").isValid) {
-            throw new Error("Image proxy did not return an image.");
-          }
-        } else {
-          throw new Error(`Image proxy returned HTTP ${res?.status ?? "no response"}.`);
         }
-      } catch (e) {
-        downloadedUri = null;
-        await FileSystem.deleteAsync(localUri, { idempotent: true }).catch(() => {});
-        if (__DEV__)
-          console.warn("Proxy image download fallback triggered:", e);
       }
+      if (!downloadedUri)
+        try {
+          const proxyUrl = await ApiService.getStreamProxyUrl(
+            imageUrl,
+            fileName,
+            "image",
+          );
+          const downloadResumable = FileSystem.createDownloadResumable(
+            proxyUrl,
+            localUri,
+            {},
+            (downloadProgress) => {
+              if (isCancelledByUser) return;
+              const total = downloadProgress.totalBytesExpectedToWrite;
+              const written = downloadProgress.totalBytesWritten;
+              const progress = total > 0 ? written / total : 0.8;
+              if (onProgress) onProgress(progress, written, total);
+            },
+          );
+          activeDownloadResumable = downloadResumable;
+          const res = await downloadResumable.downloadAsync();
+          if (res && res.status >= 200 && res.status < 300 && res.uri) {
+            downloadedUri = res.uri;
+            const info = await FileSystem.getInfoAsync(downloadedUri);
+            if (
+              !info.exists ||
+              typeof info.size !== "number" ||
+              info.size < MIN_VALID_FILE_SIZE
+            ) {
+              throw new Error("Image proxy returned an empty file.");
+            }
+            const header = await FileSystem.readAsStringAsync(downloadedUri, {
+              encoding: FileSystem.EncodingType.Base64,
+              length: 64,
+              position: 0,
+            });
+            if (
+              !SecurityValidator.verifyFileIntegrity(header, "image").isValid
+            ) {
+              throw new Error("Image proxy did not return an image.");
+            }
+          } else {
+            throw new Error(
+              `Image proxy returned HTTP ${res?.status ?? "no response"}.`,
+            );
+          }
+        } catch (e) {
+          downloadedUri = null;
+          await FileSystem.deleteAsync(localUri, { idempotent: true }).catch(
+            () => {},
+          );
+          if (__DEV__)
+            console.warn("Proxy image download fallback triggered:", e);
+        }
 
       if (isCancelledByUser) {
         throw new Error("DOWNLOAD_CANCELLED");
@@ -427,7 +546,9 @@ export const DownloadManager = {
 
       return historyItem;
     } catch (err: any) {
-      await FileSystem.deleteAsync(localUri, { idempotent: true }).catch(() => {});
+      await FileSystem.deleteAsync(localUri, { idempotent: true }).catch(
+        () => {},
+      );
       if (isCancelledByUser || err.message === "DOWNLOAD_CANCELLED") {
         throw new Error("DOWNLOAD_CANCELLED");
       }
