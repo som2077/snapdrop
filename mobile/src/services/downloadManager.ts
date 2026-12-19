@@ -152,9 +152,19 @@ export const DownloadManager = {
       let result;
       try {
         const direct = format.url || format.video_url;
+        // Server-extracted YouTube URLs may be bound to the server's IP.
+        const serverTransportRequired = format.requires_proxy === true &&
+          (platform === "youtube" || [format.url, format.video_url, format.audio_url].some(url => {
+            if (!url) return false;
+            try {
+              const host = new URL(url).hostname;
+              return host === "googlevideo.com" || host.endsWith(".googlevideo.com");
+            } catch { return false; }
+          }));
+        const useLocalTransport = LocalMedia.available && !serverTransportRequired;
         const isManifest = (url: string) => /\.(m3u8|mpd)(?:[?#]|$)/i.test(url);
         if (
-          LocalMedia.available &&
+          useLocalTransport &&
           format.type === "video_mux" &&
           format.video_url &&
           format.audio_url &&
@@ -191,7 +201,7 @@ export const DownloadManager = {
             }
           }
         } else if (
-          LocalMedia.available &&
+          useLocalTransport &&
           direct &&
           /\.m3u8(?:[?#]|$)/i.test(direct) &&
           format.type === "video"
@@ -203,7 +213,7 @@ export const DownloadManager = {
             onProgress,
           );
         } else if (
-          LocalMedia.available &&
+          useLocalTransport &&
           direct &&
           !isManifest(direct) &&
           (format.type === "video" ||
