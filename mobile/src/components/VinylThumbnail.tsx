@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { View, Image, StyleSheet, Animated, Easing } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "../theme/colors";
@@ -14,7 +14,7 @@ export const VinylThumbnail: React.FC<VinylThumbnailProps> = ({
   size = 60,
   isSpinning = false,
 }) => {
-  const spinValue = useRef(new Animated.Value(0)).current;
+  const spinValue = useState(() => new Animated.Value(0))[0];
 
   useEffect(() => {
     let animation: Animated.CompositeAnimation | null = null;

@@ -18,17 +18,19 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as FileSystem from "expo-file-system/legacy";
-import * as MediaLibrary from "expo-media-library/legacy";
 import * as Sharing from "expo-sharing";
 import { Colors } from "../theme/colors";
 import { MediaPlayerModal } from "../components/MediaPlayerModal";
 import { PermissionService } from "../services/permissionService";
 import { NotificationService } from "../services/notificationService";
+import { saveMediaToGallery } from "../services/gallery";
+import { imageMimeType } from "../utils/mediaType";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const COLUMN_GAP = 12;
 const HORIZONTAL_PADDING = 16;
 const CARD_WIDTH = (SCREEN_WIDTH - HORIZONTAL_PADDING * 2 - COLUMN_GAP) / 2;
+const IS_ANDROID = Platform.OS === "android";
 
 export interface WhatsAppStatusItem {
   id: string;
@@ -67,8 +69,6 @@ export default function WhatsAppStatusScreen() {
     null,
   );
 
-  const isAndroid = Platform.OS === "android";
-
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -106,12 +106,14 @@ export default function WhatsAppStatusScreen() {
     }
   };
 
+  // Native file scanning runs only from events; React Compiler cannot retain this callback's memoization.
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const scanStatuses = useCallback(async () => {
     setLoading(true);
     const found: WhatsAppStatusItem[] = [];
 
     try {
-      if (isAndroid) {
+      if (IS_ANDROID) {
         const granted = await PermissionService.checkPermissionsGranted();
         setHasPermission(granted);
         if (!granted) {
@@ -166,7 +168,7 @@ export default function WhatsAppStatusScreen() {
       setStatuses(found);
       setLoading(false);
     }
-  }, [isAndroid]);
+  }, []);
 
   useEffect(() => {
     scanStatuses();
@@ -175,42 +177,18 @@ export default function WhatsAppStatusScreen() {
   const handleSaveToGallery = async (item: WhatsAppStatusItem) => {
     try {
       setSavingId(item.id);
-      const perm = await MediaLibrary.requestPermissionsAsync();
-      if (!perm.granted) {
-        Alert.alert(
-          "Permission Required",
-          "Storage permission is needed to save statuses to your Photos / Gallery.",
-        );
-        return;
-      }
-
-      let saved = false;
-      try {
-        const asset = await MediaLibrary.createAssetAsync(item.uri);
-        try {
-          await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
-        } catch {}
-        saved = true;
-      } catch {
-        try {
-          await MediaLibrary.saveToLibraryAsync(item.uri);
-          saved = true;
-        } catch (saveErr: any) {
-          throw new Error(
-            saveErr?.message || "Could not save status to gallery.",
-          );
-        }
-      }
-
-      if (saved) {
+      const result = await saveMediaToGallery(item.uri);
+      if (result.gallerySaved) {
         await NotificationService.notifyDownloadComplete(
           item.filename,
           item.uri,
         );
         Alert.alert(
           "Saved! 🎉",
-          "Status has been saved to your Photos / Gallery in the SnapDrop album.",
+          result.albumSaved ? "Status saved to Gallery in the SnapDrop album." : "Status saved to your device media library.",
         );
+      } else {
+        Alert.alert("Save Failed", result.galleryError || "Could not save status file.");
       }
     } catch (err: any) {
       Alert.alert("Save Failed", err?.message || "Could not save status file.");
@@ -227,7 +205,7 @@ export default function WhatsAppStatusScreen() {
         return;
       }
       await Sharing.shareAsync(item.uri, {
-        mimeType: item.isVideo ? "video/mp4" : "image/jpeg",
+        mimeType: item.isVideo ? "video/mp4" : imageMimeType(item.uri),
         dialogTitle: `Share ${item.filename}`,
       });
     } catch (err: any) {
@@ -276,7 +254,7 @@ export default function WhatsAppStatusScreen() {
       </View>
 
       {/* Filter Tabs (Shown when android & has statuses) */}
-      {isAndroid && (
+      {IS_ANDROID && (
         <View style={styles.tabsContainer}>
           {(["all", "video", "image"] as FilterType[]).map((tab) => {
             const isActive = filter === tab;
@@ -310,7 +288,7 @@ export default function WhatsAppStatusScreen() {
           <ActivityIndicator size="large" color={Colors.primary} />
           <Text style={styles.loadingText}>Scanning WhatsApp statuses...</Text>
         </View>
-      ) : !isAndroid ? (
+      ) : !IS_ANDROID ? (
         /* iOS / Non-Android Notice */
         <ScrollView
           contentContainerStyle={styles.emptyContainer}
@@ -408,7 +386,7 @@ export default function WhatsAppStatusScreen() {
               2. View status updates of your contacts
             </Text>
             <Text style={styles.guideStep}>
-              3. Return here and tap "Scan Again"
+              3. Return here and tap &quot;Scan Again&quot;
             </Text>
           </View>
 
@@ -509,7 +487,7 @@ export default function WhatsAppStatusScreen() {
             quality: "HD",
             platform: "whatsapp",
             mediaType: previewItem.isVideo ? "video" : "image",
-            createdAt: Date.now(),
+            createdAt: previewItem.modificationTime ?? 0,
           }}
           onClose={() => {
             setPreviewItem(null);

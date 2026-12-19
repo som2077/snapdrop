@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useEffectEvent, useRef } from "react";
 import {
   View,
   Text,
@@ -12,17 +12,10 @@ import {
   StatusBar,
   AppState,
   Platform,
-  Dimensions,
   useWindowDimensions,
   NativeSyntheticEvent,
   NativeScrollEvent,
-  Modal,
-  Animated,
-  PanResponder,
-  Easing,
-  KeyboardAvoidingView,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -35,6 +28,7 @@ import { WebViewExtractorModal } from "../components/WebViewExtractorModal";
 import { SocialBrowserModal } from "../components/SocialBrowserModal";
 import { AppBottomSheet } from "../components/AppBottomSheet";
 import { SecurityValidator } from "../services/securityValidator";
+import { extractSupportedMediaUrl } from "../utils/sharedUrl";
 import { AdService } from "../services/adService";
 import { Colors } from "../theme/colors";
 import { LinearGradient } from "expo-linear-gradient";
@@ -42,7 +36,6 @@ import { StandaloneTabBar } from "../components/CustomTabBar";
 import { HistoryContent } from "./history";
 import { SettingsContent } from "./settings";
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 type ScreenView = "home" | "search" | "sites";
 
@@ -131,6 +124,9 @@ function getSocialIcon(site: SiteItem) {
   return null;
 }
 
+// Read time only from event and asynchronous callbacks, never while rendering.
+const eventTimestamp = () => Date.now();
+
 export default function DownloaderScreen() {
   const router = useRouter();
   const [currentView, setCurrentView] = useState<ScreenView>("home");
@@ -149,7 +145,6 @@ export default function DownloaderScreen() {
   const searchInputRef = useRef<TextInput>(null);
 
   // Sites Management state (3.jpeg, 4.jpeg, 5.jpeg)
-  const insets = useSafeAreaInsets();
   const [sites, setSites] = useState<SiteItem[]>(DEFAULT_SITES);
   const [isEditSitesMode, setIsEditSitesMode] = useState(false);
   const [isAddSiteModalVisible, setIsAddSiteModalVisible] = useState(false);
@@ -238,7 +233,9 @@ export default function DownloaderScreen() {
     }
   };
 
-  const handlePagerMomentumEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+  const handlePagerMomentumEnd = (
+    e: NativeSyntheticEvent<NativeScrollEvent>,
+  ) => {
     isProgrammaticScroll.current = false;
     const offsetX = e.nativeEvent.contentOffset.x;
     const pageIndex = Math.round(offsetX / screenWidth);
@@ -247,63 +244,12 @@ export default function DownloaderScreen() {
     }
   };
 
-  useEffect(() => {
-    if (routerParams.tab !== undefined) {
-      const target = parseInt(routerParams.tab, 10);
-      if (!isNaN(target) && target >= 0 && target <= 2) {
-        handleTabPress(target);
-      }
-    }
-  }, [routerParams.tab]);
-
   const appStateRef = useRef(AppState.currentState);
-
-  useEffect(() => {
-    loadSites();
-    // Proactive background keep-alive to wake up Render server early
-    ApiService.pingBackend().catch(() => {});
-    checkInitialIntent();
-
-    const subscription = Linking.addEventListener("url", handleIncomingUrl);
-
-    const appStateSub = AppState.addEventListener("change", (nextAppState) => {
-      const prev = appStateRef.current;
-      appStateRef.current = nextAppState;
-      if (
-        nextAppState === "active" &&
-        (prev === "background" || prev === "inactive")
-      ) {
-        ApiService.pingBackend().catch(() => {});
-        checkInitialIntent();
-        checkClipboard();
-      }
-    });
-
-    checkClipboard();
-
-    return () => {
-      subscription.remove();
-      appStateSub.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    const incoming =
-      routerParams?.fetchUrl || routerParams?.text || routerParams?.url;
-    if (incoming) {
-      processSharedText(incoming);
-    }
-  }, [routerParams?.fetchUrl, routerParams?.text, routerParams?.url]);
-
-  const loadSites = async () => {
-    const loaded = await StorageService.getSites();
-    setSites(loaded);
-  };
 
   const handleIncomingUrl = ({ url: incomingUrl }: { url: string }) => {
     console.log("[SnapDrop] handleIncomingUrl event:", incomingUrl);
     if (incomingUrl) {
-      processSharedText(incomingUrl);
+      processSharedText(incomingUrl, eventTimestamp());
     }
   };
 
@@ -312,7 +258,7 @@ export default function DownloaderScreen() {
       const initialUrl = await Linking.getInitialURL();
       console.log("[SnapDrop] checkInitialIntent returned:", initialUrl);
       if (initialUrl) {
-        processSharedText(initialUrl);
+        processSharedText(initialUrl, eventTimestamp());
       }
     } catch (e) {
       console.warn("[SnapDrop] checkInitialIntent error:", e);
@@ -323,113 +269,13 @@ export default function DownloaderScreen() {
    * Extracts first valid http(s) URL from any shared text / deep-link.
    * Handles: raw URLs, deep-link query params, mixed text+URL, tracking params cleanup.
    */
-  const processSharedText = (text: string) => {
+  const processSharedText = (text: string, now: number) => {
     console.log("[SnapDrop] processSharedText called with text:", text);
     if (!text) return;
 
-    // Filter out internal Expo / Metro development launcher URLs
-    if (
-      text.includes("expo-development-client") ||
-      text.includes("expo-auth-session") ||
-      text.includes(":8081") ||
-      text.includes("localhost") ||
-      text.includes("127.0.0.1") ||
-      text.includes("exp+") ||
-      text.includes("10.211.") ||
-      text.includes("192.168.")
-    ) {
-      return;
-    }
+    const cleanUrl = extractSupportedMediaUrl(text);
+    if (!cleanUrl) return;
 
-    // 1. Try regex extraction of fetchUrl, url, or text query parameter from text
-    let candidate: string | null = null;
-    const paramMatch = text.match(/[?&](?:fetchUrl|url|text)=([^&]+)/i);
-    if (paramMatch && paramMatch[1]) {
-      try {
-        candidate = decodeURIComponent(paramMatch[1]);
-      } catch (_) {
-        candidate = paramMatch[1];
-      }
-    }
-
-    // 2. Try URL searchParams
-    if (!candidate) {
-      try {
-        const parsed = new URL(text);
-        candidate =
-          parsed.searchParams.get("fetchUrl") ||
-          parsed.searchParams.get("url") ||
-          parsed.searchParams.get("text") ||
-          null;
-      } catch (_) {}
-    }
-
-    // 3. If candidate contains surrounding text (e.g. "Check out https://..."), extract the URL
-    if (candidate) {
-      const match = candidate.match(/https?:\/\/[^\s"'>]+/);
-      if (match) {
-        candidate = match[0];
-      }
-    }
-
-    // 4. Fallback: decode text and scan for any https?://
-    if (!candidate) {
-      let decoded = text;
-      try {
-        decoded = decodeURIComponent(text);
-      } catch (_) {}
-      const match = decoded.match(/https?:\/\/[^\s"'>]+/);
-      candidate = match ? match[0] : null;
-    }
-
-    // 5. Fallback: scan for domain-like text (e.g. instagram.com/reel/..., pin.it/...)
-    if (!candidate) {
-      const match = text.match(
-        /(?:(?:www\.)?(?:instagram\.com|youtube\.com|youtu\.be|tiktok\.com|facebook\.com|fb\.watch|twitter\.com|x\.com|pinterest\.com|pin\.it|reddit\.com|redd\.it|threads\.net|threads\.com|linkedin\.com|twitch\.tv|snapchat\.com)\/[^\s"'>]+)/i,
-      );
-      if (match) {
-        candidate = `https://${match[0]}`;
-      }
-    }
-
-    if (!candidate) return;
-
-    // Reject internal / dev candidate URLs
-    if (
-      candidate.includes(":8081") ||
-      candidate.includes("localhost") ||
-      candidate.includes("127.0.0.1") ||
-      candidate.includes("10.211.") ||
-      candidate.includes("192.168.") ||
-      candidate.includes("expo-development-client")
-    ) {
-      return;
-    }
-
-    // 4. Strip tracking parameters and trailing punctuation
-    let cleanUrl = candidate
-      .replace(/[?&](igsh|si|ref|fbclid|share_id)=[^&]*/gi, "")
-      .replace(/[?&]utm_[^&]*/gi, "")
-      .replace(/[?&]+$/, "")
-      .replace(/\)+$/, "")
-      .replace(/[.,;>'"]+$/, "");
-
-    if (!cleanUrl.includes("?") && cleanUrl.includes("&")) {
-      cleanUrl = cleanUrl.replace("&", "?");
-    }
-
-    if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
-      cleanUrl = `https://${cleanUrl}`;
-    }
-
-    // 5. Strict security and domain validation
-    const validation = SecurityValidator.validateIncomingUrl(cleanUrl);
-    if (!validation.isValid || !validation.cleanUrl) {
-      return;
-    }
-    cleanUrl = validation.cleanUrl;
-
-    const now = Date.now();
     if (
       cleanUrl === lastProcessedUrl.current &&
       now - lastProcessedTime.current < 2000
@@ -607,7 +453,9 @@ export default function DownloaderScreen() {
       Alert.alert(
         "Download Complete! 🎉",
         savedDownload.gallerySaved
-          ? (savedDownload.mediaType === "audio" ? "Saved to your device audio library and Downloads." : "Saved to Gallery and Downloads.")
+          ? savedDownload.mediaType === "audio"
+            ? "Saved to your device audio library and Downloads."
+            : "Saved to Gallery and Downloads."
           : `Saved in the app's Downloads.${savedDownload.galleryError ? ` Device library save failed: ${savedDownload.galleryError}` : " Gallery saving is disabled."}`,
         [
           {
@@ -655,7 +503,8 @@ export default function DownloaderScreen() {
       );
       Alert.alert(
         "Download Complete! 🎉",
-        savedImage.gallerySaved ? "Photo saved to Gallery and Downloads."
+        savedImage.gallerySaved
+          ? "Photo saved to Gallery and Downloads."
           : `Photo saved in the app's Downloads.${savedImage.galleryError ? ` Gallery save failed: ${savedImage.galleryError}` : " Gallery saving is disabled."}`,
         [
           {
@@ -924,22 +773,60 @@ export default function DownloaderScreen() {
     await StorageService.saveSites(updated);
   };
 
-  const handleResetSites = async () => {
-    Alert.alert("Reset Sites", "Restore original default sites list?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Reset",
-        onPress: async () => {
-          const reset = await StorageService.resetSites();
-          setSites(reset);
-        },
-      },
-    ]);
-  };
+  const onTabParameter = useEffectEvent(handleTabPress);
+  const onInitialIntent = useEffectEvent(checkInitialIntent);
+  const onDeepLink = useEffectEvent(handleIncomingUrl);
+  const onClipboardCheck = useEffectEvent(checkClipboard);
+  const onSharedText = useEffectEvent(processSharedText);
 
-  // ----------------------------------------------------
-  // VIEW 3: SITES SCREEN (3.jpeg, 4.jpeg, 5.jpeg)
-  // ----------------------------------------------------
+  useEffect(() => {
+    if (routerParams.tab !== undefined) {
+      const target = parseInt(routerParams.tab, 10);
+      if (!isNaN(target) && target >= 0 && target <= 2) {
+        const frame = requestAnimationFrame(() => onTabParameter(target));
+        return () => cancelAnimationFrame(frame);
+      }
+    }
+  }, [routerParams.tab]);
+
+  useEffect(() => {
+    StorageService.getSites().then(setSites);
+    // Proactive background keep-alive to wake up Render server early
+    ApiService.pingBackend().catch(() => {});
+    onInitialIntent();
+
+    const subscription = Linking.addEventListener("url", onDeepLink);
+
+    const appStateSub = AppState.addEventListener("change", (nextAppState) => {
+      const prev = appStateRef.current;
+      appStateRef.current = nextAppState;
+      if (
+        nextAppState === "active" &&
+        (prev === "background" || prev === "inactive")
+      ) {
+        ApiService.pingBackend().catch(() => {});
+        onInitialIntent();
+        onClipboardCheck();
+      }
+    });
+
+    const clipboardFrame = requestAnimationFrame(() => { void onClipboardCheck(); });
+
+    return () => {
+      subscription.remove();
+      appStateSub.remove();
+      cancelAnimationFrame(clipboardFrame);
+    };
+  }, []);
+
+  useEffect(() => {
+    const incoming =
+      routerParams?.fetchUrl || routerParams?.text || routerParams?.url;
+    if (incoming) {
+      onSharedText(incoming, eventTimestamp());
+    }
+  }, [routerParams?.fetchUrl, routerParams?.text, routerParams?.url]);
+
   if (currentView === "sites") {
     return (
       <View style={styles.container}>
@@ -1371,7 +1258,7 @@ export default function DownloaderScreen() {
             {/* Hero Background Banner matching 1.jpeg */}
             <View style={styles.heroBackgroundContainer} pointerEvents="none">
               <Image
-                source={require("../../assets/images/hero_banner.jpg")}
+                source={require("../../assets/images/hero_banner.png")}
                 style={[
                   styles.heroBackgroundImage,
                   {
@@ -1383,466 +1270,482 @@ export default function DownloaderScreen() {
               />
               <LinearGradient
                 colors={[
-                  "rgba(23, 23, 23, 0.35)",
-                  "rgba(23, 23, 23, 0.0)",
-                  "rgba(23, 23, 23, 0.7)",
-                  "#171717",
+                  "rgba(0, 0, 0, 0.12)",
+                  "rgba(0, 0, 0, 0.0)",
+                  "rgba(0, 0, 0, 0.65)",
+                  "#000000",
                 ]}
                 locations={[0, 0.22, 0.75, 1]}
                 style={StyleSheet.absoluteFill}
               />
             </View>
 
-      <ScrollView
-        contentContainerStyle={styles.homeScrollContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Spacer allowing the 3D angled app tiles to shine prominently */}
-        <View style={styles.homeHeroSpacing} />
-
-        {/* Centered SnapDrop Title */}
-        <View style={styles.snapdropTitleContainer}>
-          <Text style={styles.snapdropTitle}>SnapDrop</Text>
-        </View>
-
-        {/* iOS Search & Paste Bar */}
-        <View style={styles.searchBarWrapper}>
-          <TouchableOpacity
-            style={styles.homeSearchPill}
-            onPress={() => setCurrentView("search")}
-            activeOpacity={0.85}
-          >
-            <Ionicons
-              name="search"
-              size={18}
-              color={Colors.textSecondary}
-              style={{ marginLeft: 16 }}
-            />
-            <Text style={styles.homeSearchPlaceholder}>
-              Search or paste media link...
-            </Text>
-
-            <TouchableOpacity
-              style={styles.homePasteBtn}
-              onPress={async () => {
-                const text = await Clipboard.getStringAsync();
-                if (text && text.trim()) {
-                  setUrl(text.trim());
-                  handleFetch(text.trim());
-                } else {
-                  setCurrentView("search");
-                }
-              }}
-              activeOpacity={0.8}
+            <ScrollView
+              contentContainerStyle={styles.homeScrollContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
             >
-              <Ionicons
-                name="clipboard-outline"
-                size={14}
-                color={Colors.primary}
-                style={{ marginRight: 4 }}
-              />
-              <Text style={styles.homePasteBtnText}>Paste</Text>
-            </TouchableOpacity>
+              {/* Spacer allowing the 3D angled app tiles to shine prominently */}
+              <View style={styles.homeHeroSpacing} />
 
-            <View style={styles.homeSearchCircleBtn}>
-              <Ionicons name="arrow-forward" size={17} color="#000000" />
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        {/* iOS Quick Platform Launchpad */}
-        <View style={styles.quickPlatformsContainer}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.quickPlatformsScroll}
-          >
-            {sites.map((site) => {
-              const iconSource = getSocialIcon(site);
-              return (
+              {/* iOS Search & Paste Bar */}
+              <View style={styles.searchBarWrapper}>
                 <TouchableOpacity
-                  key={site.id}
-                  style={styles.quickPlatformItem}
-                  onPress={() => {
-                    handleOpenSocialSite(site);
-                  }}
-                  activeOpacity={0.75}
-                >
-                  <View style={styles.quickPlatformIconSquircle}>
-                    {iconSource ? (
-                      <Image
-                        source={iconSource}
-                        style={styles.quickPlatformIconImg}
-                        resizeMode="contain"
-                      />
-                    ) : (
-                      <Ionicons
-                        name="globe-outline"
-                        size={22}
-                        color="#FFFFFF"
-                      />
-                    )}
-                  </View>
-                  <Text style={styles.quickPlatformLabel} numberOfLines={1}>
-                    {site.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        {/* Clipboard Link Notification Banner */}
-        {clipboardDetectedUrl && (
-          <View style={styles.clipboardCard}>
-            <View style={styles.clipboardLeft}>
-              <Ionicons name="link" size={20} color={Colors.primary} />
-              <View style={{ marginLeft: 12, flex: 1 }}>
-                <Text style={styles.clipboardTitle}>
-                  Link detected on clipboard
-                </Text>
-                <Text style={styles.clipboardUrl} numberOfLines={1}>
-                  {clipboardDetectedUrl}
-                </Text>
-              </View>
-            </View>
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
-            >
-              <TouchableOpacity
-                style={styles.clipboardFetchBtn}
-                onPress={() => {
-                  const target = clipboardDetectedUrl;
-                  setClipboardDetectedUrl(null);
-                  setUrl(target);
-                  handleFetch(target);
-                }}
-              >
-                <Text style={styles.clipboardFetchText}>Fetch</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={{ padding: 4 }}
-                onPress={() => setClipboardDetectedUrl(null)}
-              >
-                <Ionicons name="close" size={18} color={Colors.textMuted} />
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
-        {/* Active Download Progress Banner */}
-        {isDownloading && (
-          <View style={styles.progressCard}>
-            <View style={styles.progressHeader}>
-              <View style={{ flex: 1, marginRight: 10 }}>
-                <Text style={styles.progressStatusLabel}>DOWNLOADING FILE</Text>
-                <Text style={styles.progressTitle} numberOfLines={1}>
-                  {currentDownloadTitle}
-                </Text>
-              </View>
-              <View style={styles.progressRightRow}>
-                <Text style={styles.progressPercent}>{downloadProgress}%</Text>
-                <TouchableOpacity
-                  style={styles.cancelDownloadBtn}
-                  onPress={handleCancelDownload}
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Ionicons name="close-circle" size={22} color="#EF4444" />
-                </TouchableOpacity>
-              </View>
-            </View>
-            <View style={styles.progressBarTrack}>
-              <View
-                style={[
-                  styles.progressBarFill,
-                  { width: `${downloadProgress}%` },
-                ]}
-              />
-            </View>
-            <View style={styles.progressFooterRow}>
-              <Text style={styles.progressFooterText}>
-                Saving to DCIM / SnapDrop Gallery...
-              </Text>
-              <TouchableOpacity
-                onPress={handleCancelDownload}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.cancelDownloadText}>Cancel</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
-        {/* Non-blocking background processing banner */}
-        {loading && (
-          <View style={styles.backgroundLoadingCard}>
-            <ActivityIndicator
-              size="small"
-              color="#FFC000"
-              style={{ marginRight: 10 }}
-            />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.backgroundLoadingTitle}>
-                Processing link in background...
-              </Text>
-              <Text style={styles.backgroundLoadingUrl} numberOfLines={1}>
-                {url}
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => setLoading(false)}
-              style={styles.backgroundCancelBtn}
-            >
-              <Ionicons name="close" size={18} color="#94A3B8" />
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Media Preview Card */}
-        {mediaData && (
-          <View style={styles.previewCard}>
-            {mediaData.thumbnail && (
-              <View style={styles.previewThumbContainer}>
-                <Image
-                  source={{ uri: mediaData.thumbnail }}
-                  style={styles.previewThumb}
-                />
-                {mediaData.duration && (
-                  <View style={styles.previewDurationBadge}>
-                    <Text style={styles.previewDurationText}>
-                      {mediaData.duration}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            )}
-
-            <View style={styles.previewBody}>
-              <Text style={styles.previewTitle} numberOfLines={2}>
-                {mediaData.title}
-              </Text>
-              {mediaData.uploader && (
-                <Text style={styles.previewUploader}>
-                  By {mediaData.uploader}
-                </Text>
-              )}
-
-              {mediaData.type === "video" && (
-                <TouchableOpacity
-                  style={styles.chooseFormatBtn}
-                  onPress={() => setFormatModalVisible(true)}
+                  style={styles.homeSearchPill}
+                  onPress={() => setCurrentView("search")}
                   activeOpacity={0.85}
                 >
                   <Ionicons
-                    name="options-outline"
+                    name="search"
                     size={18}
-                    color={Colors.primaryText}
-                    style={{ marginRight: 8 }}
+                    color={Colors.textSecondary}
+                    style={{ marginLeft: 16 }}
                   />
-                  <Text style={styles.chooseFormatBtnText}>
-                    Select Formats & Download
+                  <Text style={styles.homeSearchPlaceholder}>
+                    Search or paste media link...
                   </Text>
-                </TouchableOpacity>
-              )}
 
-              {mediaData.type === "image" && (
-                <TouchableOpacity
-                  style={styles.chooseFormatBtn}
-                  onPress={startDownloadSingleImage}
-                  activeOpacity={0.85}
-                  disabled={isDownloading}
-                >
-                  <Ionicons
-                    name="image-outline"
-                    size={18}
-                    color={Colors.primaryText}
-                    style={{ marginRight: 8 }}
-                  />
-                  <Text style={styles.chooseFormatBtnText}>
-                    {isDownloading
-                      ? `Downloading... ${downloadProgress}%`
-                      : "Download HD Photo"}
-                  </Text>
-                </TouchableOpacity>
-              )}
-
-              {mediaData.type === "carousel" && (
-                <View style={styles.carouselContainer}>
-                  <View style={styles.carouselHeaderRow}>
-                    <View style={styles.carouselHeaderLeft}>
-                      <Text style={styles.carouselHeaderText}>
-                        📸 Album ({mediaData.items?.length || 0})
-                      </Text>
-                      <TouchableOpacity
-                        style={styles.selectModeBtn}
-                        onPress={() =>
-                          setIsCarouselSelectMode(!isCarouselSelectMode)
-                        }
-                        activeOpacity={0.7}
-                      >
-                        <Text style={styles.selectModeBtnText}>
-                          {isCarouselSelectMode ? "Done" : "Select"}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-
-                    <View style={styles.carouselHeaderActions}>
-                      {isCarouselSelectMode && (
-                        <TouchableOpacity
-                          style={styles.selectAllBtn}
-                          onPress={handleToggleSelectAll}
-                          activeOpacity={0.7}
-                        >
-                          <Text style={styles.selectAllBtnText}>
-                            {selectedCarouselIndices.size ===
-                            (mediaData.items?.length || 0)
-                              ? "Deselect"
-                              : "Select All"}
-                          </Text>
-                        </TouchableOpacity>
-                      )}
-
-                      <TouchableOpacity
-                        style={[
-                          styles.downloadAllBtn,
-                          isCarouselSelectMode &&
-                            selectedCarouselIndices.size > 0 &&
-                            styles.downloadSelectedActiveBtn,
-                        ]}
-                        onPress={
-                          isCarouselSelectMode &&
-                          selectedCarouselIndices.size > 0
-                            ? handleDownloadSelectedCarousel
-                            : handleDownloadAllCarousel
-                        }
-                        disabled={isDownloadingAll}
-                        activeOpacity={0.8}
-                      >
-                        <Ionicons
-                          name="cloud-download-outline"
-                          size={15}
-                          color="#FFF"
-                          style={{ marginRight: 5 }}
-                        />
-                        <Text style={styles.downloadAllBtnText}>
-                          {isDownloadingAll
-                            ? `Saving ${downloadAllProgress.current}/${downloadAllProgress.total}`
-                            : isCarouselSelectMode &&
-                                selectedCarouselIndices.size > 0
-                              ? `Save (${selectedCarouselIndices.size})`
-                              : "Download All"}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.carouselList}
+                  <TouchableOpacity
+                    style={styles.homePasteBtn}
+                    onPress={async () => {
+                      const text = await Clipboard.getStringAsync();
+                      if (text && text.trim()) {
+                        setUrl(text.trim());
+                        handleFetch(text.trim());
+                      } else {
+                        setCurrentView("search");
+                      }
+                    }}
+                    activeOpacity={0.8}
                   >
-                    {mediaData.items?.map((item, idx) => {
-                      const isSelected = selectedCarouselIndices.has(idx);
-                      return (
-                        <TouchableOpacity
-                          key={item.id || idx}
-                          style={[
-                            styles.carouselItemCard,
-                            isSelected && styles.carouselItemCardSelected,
-                          ]}
-                          activeOpacity={0.85}
-                          onPress={() => {
-                            if (isCarouselSelectMode) {
-                              toggleCarouselItemSelection(idx);
-                            }
-                          }}
-                        >
-                          <Image
-                            source={{ uri: item.thumbnail || item.url }}
-                            style={styles.carouselItemThumb}
-                          />
+                    <Ionicons
+                      name="clipboard-outline"
+                      size={14}
+                      color={Colors.primary}
+                      style={{ marginRight: 4 }}
+                    />
+                    <Text style={styles.homePasteBtnText}>Paste</Text>
+                  </TouchableOpacity>
 
-                          {/* Checkbox overlay when select mode is active or item selected */}
-                          {(isCarouselSelectMode || isSelected) && (
-                            <TouchableOpacity
-                              style={styles.carouselItemCheckbox}
-                              onPress={() => toggleCarouselItemSelection(idx)}
-                              activeOpacity={0.7}
-                            >
-                              <Ionicons
-                                name={
-                                  isSelected ? "checkbox" : "square-outline"
-                                }
-                                size={22}
-                                color={isSelected ? "#FFC000" : "#FFFFFF"}
-                              />
-                            </TouchableOpacity>
-                          )}
+                  <View style={styles.homeSearchCircleBtn}>
+                    <Ionicons name="arrow-forward" size={17} color="#000000" />
+                  </View>
+                </TouchableOpacity>
+              </View>
 
-                          <View style={styles.carouselItemBadge}>
-                            <Text style={styles.carouselItemBadgeText}>
-                              {item.type.toUpperCase()}
-                            </Text>
-                          </View>
-
-                          <TouchableOpacity
-                            style={styles.carouselItemDownloadBtn}
-                            onPress={() =>
-                              handleDownloadCarouselItem(item, idx)
-                            }
-                            disabled={
-                              downloadingItemIndex === idx || isDownloadingAll
-                            }
-                          >
-                            <Ionicons
-                              name="arrow-down-circle"
-                              size={16}
-                              color="#FFF"
-                              style={{ marginRight: 4 }}
+              {/* iOS Quick Platform Launchpad */}
+              <View style={styles.quickPlatformsContainer}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.quickPlatformsScroll}
+                >
+                  {sites.map((site) => {
+                    const iconSource = getSocialIcon(site);
+                    return (
+                      <TouchableOpacity
+                        key={site.id}
+                        style={styles.quickPlatformItem}
+                        onPress={() => {
+                          handleOpenSocialSite(site);
+                        }}
+                        activeOpacity={0.75}
+                      >
+                        <View style={styles.quickPlatformIconSquircle}>
+                          {iconSource ? (
+                            <Image
+                              source={iconSource}
+                              style={styles.quickPlatformIconImg}
+                              resizeMode="contain"
                             />
-                            <Text style={styles.carouselItemDownloadText}>
-                              {downloadingItemIndex === idx
-                                ? "Saving..."
-                                : "Save"}
-                            </Text>
-                          </TouchableOpacity>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
+                          ) : (
+                            <Ionicons
+                              name="globe-outline"
+                              size={22}
+                              color="#FFFFFF"
+                            />
+                          )}
+                        </View>
+                        <Text
+                          style={styles.quickPlatformLabel}
+                          numberOfLines={1}
+                        >
+                          {site.name}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+
+              {/* Clipboard Link Notification Banner */}
+              {clipboardDetectedUrl && (
+                <View style={styles.clipboardCard}>
+                  <View style={styles.clipboardLeft}>
+                    <Ionicons name="link" size={20} color={Colors.primary} />
+                    <View style={{ marginLeft: 12, flex: 1 }}>
+                      <Text style={styles.clipboardTitle}>
+                        Link detected on clipboard
+                      </Text>
+                      <Text style={styles.clipboardUrl} numberOfLines={1}>
+                        {clipboardDetectedUrl}
+                      </Text>
+                    </View>
+                  </View>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                    }}
+                  >
+                    <TouchableOpacity
+                      style={styles.clipboardFetchBtn}
+                      onPress={() => {
+                        const target = clipboardDetectedUrl;
+                        setClipboardDetectedUrl(null);
+                        setUrl(target);
+                        handleFetch(target);
+                      }}
+                    >
+                      <Text style={styles.clipboardFetchText}>Fetch</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={{ padding: 4 }}
+                      onPress={() => setClipboardDetectedUrl(null)}
+                    >
+                      <Ionicons
+                        name="close"
+                        size={18}
+                        color={Colors.textMuted}
+                      />
+                    </TouchableOpacity>
+                  </View>
                 </View>
               )}
-            </View>
+
+              {/* Active Download Progress Banner */}
+              {isDownloading && (
+                <View style={styles.progressCard}>
+                  <View style={styles.progressHeader}>
+                    <View style={{ flex: 1, marginRight: 10 }}>
+                      <Text style={styles.progressStatusLabel}>
+                        DOWNLOADING FILE
+                      </Text>
+                      <Text style={styles.progressTitle} numberOfLines={1}>
+                        {currentDownloadTitle}
+                      </Text>
+                    </View>
+                    <View style={styles.progressRightRow}>
+                      <Text style={styles.progressPercent}>
+                        {downloadProgress}%
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.cancelDownloadBtn}
+                        onPress={handleCancelDownload}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Ionicons
+                          name="close-circle"
+                          size={22}
+                          color="#EF4444"
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                  <View style={styles.progressBarTrack}>
+                    <View
+                      style={[
+                        styles.progressBarFill,
+                        { width: `${downloadProgress}%` },
+                      ]}
+                    />
+                  </View>
+                  <View style={styles.progressFooterRow}>
+                    <Text style={styles.progressFooterText}>
+                      Saving to DCIM / SnapDrop Gallery...
+                    </Text>
+                    <TouchableOpacity
+                      onPress={handleCancelDownload}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.cancelDownloadText}>Cancel</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
+              {/* Non-blocking background processing banner */}
+              {loading && (
+                <View style={styles.backgroundLoadingCard}>
+                  <ActivityIndicator
+                    size="small"
+                    color="#FFC000"
+                    style={{ marginRight: 10 }}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.backgroundLoadingTitle}>
+                      Processing link in background...
+                    </Text>
+                    <Text style={styles.backgroundLoadingUrl} numberOfLines={1}>
+                      {url}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => setLoading(false)}
+                    style={styles.backgroundCancelBtn}
+                  >
+                    <Ionicons name="close" size={18} color="#94A3B8" />
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* Media Preview Card */}
+              {mediaData && (
+                <View style={styles.previewCard}>
+                  {mediaData.thumbnail && (
+                    <View style={styles.previewThumbContainer}>
+                      <Image
+                        source={{ uri: mediaData.thumbnail }}
+                        style={styles.previewThumb}
+                      />
+                      {mediaData.duration && (
+                        <View style={styles.previewDurationBadge}>
+                          <Text style={styles.previewDurationText}>
+                            {mediaData.duration}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  )}
+
+                  <View style={styles.previewBody}>
+                    <Text style={styles.previewTitle} numberOfLines={2}>
+                      {mediaData.title}
+                    </Text>
+                    {mediaData.uploader && (
+                      <Text style={styles.previewUploader}>
+                        By {mediaData.uploader}
+                      </Text>
+                    )}
+
+                    {mediaData.type === "video" && (
+                      <TouchableOpacity
+                        style={styles.chooseFormatBtn}
+                        onPress={() => setFormatModalVisible(true)}
+                        activeOpacity={0.85}
+                      >
+                        <Ionicons
+                          name="options-outline"
+                          size={18}
+                          color={Colors.primaryText}
+                          style={{ marginRight: 8 }}
+                        />
+                        <Text style={styles.chooseFormatBtnText}>
+                          Select Formats & Download
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
+                    {mediaData.type === "image" && (
+                      <TouchableOpacity
+                        style={styles.chooseFormatBtn}
+                        onPress={startDownloadSingleImage}
+                        activeOpacity={0.85}
+                        disabled={isDownloading}
+                      >
+                        <Ionicons
+                          name="image-outline"
+                          size={18}
+                          color={Colors.primaryText}
+                          style={{ marginRight: 8 }}
+                        />
+                        <Text style={styles.chooseFormatBtnText}>
+                          {isDownloading
+                            ? `Downloading... ${downloadProgress}%`
+                            : "Download HD Photo"}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
+                    {mediaData.type === "carousel" && (
+                      <View style={styles.carouselContainer}>
+                        <View style={styles.carouselHeaderRow}>
+                          <View style={styles.carouselHeaderLeft}>
+                            <Text style={styles.carouselHeaderText}>
+                              📸 Album ({mediaData.items?.length || 0})
+                            </Text>
+                            <TouchableOpacity
+                              style={styles.selectModeBtn}
+                              onPress={() =>
+                                setIsCarouselSelectMode(!isCarouselSelectMode)
+                              }
+                              activeOpacity={0.7}
+                            >
+                              <Text style={styles.selectModeBtnText}>
+                                {isCarouselSelectMode ? "Done" : "Select"}
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+
+                          <View style={styles.carouselHeaderActions}>
+                            {isCarouselSelectMode && (
+                              <TouchableOpacity
+                                style={styles.selectAllBtn}
+                                onPress={handleToggleSelectAll}
+                                activeOpacity={0.7}
+                              >
+                                <Text style={styles.selectAllBtnText}>
+                                  {selectedCarouselIndices.size ===
+                                  (mediaData.items?.length || 0)
+                                    ? "Deselect"
+                                    : "Select All"}
+                                </Text>
+                              </TouchableOpacity>
+                            )}
+
+                            <TouchableOpacity
+                              style={[
+                                styles.downloadAllBtn,
+                                isCarouselSelectMode &&
+                                  selectedCarouselIndices.size > 0 &&
+                                  styles.downloadSelectedActiveBtn,
+                              ]}
+                              onPress={
+                                isCarouselSelectMode &&
+                                selectedCarouselIndices.size > 0
+                                  ? handleDownloadSelectedCarousel
+                                  : handleDownloadAllCarousel
+                              }
+                              disabled={isDownloadingAll}
+                              activeOpacity={0.8}
+                            >
+                              <Ionicons
+                                name="cloud-download-outline"
+                                size={15}
+                                color="#FFF"
+                                style={{ marginRight: 5 }}
+                              />
+                              <Text style={styles.downloadAllBtnText}>
+                                {isDownloadingAll
+                                  ? `Saving ${downloadAllProgress.current}/${downloadAllProgress.total}`
+                                  : isCarouselSelectMode &&
+                                      selectedCarouselIndices.size > 0
+                                    ? `Save (${selectedCarouselIndices.size})`
+                                    : "Download All"}
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+
+                        <ScrollView
+                          horizontal
+                          showsHorizontalScrollIndicator={false}
+                          contentContainerStyle={styles.carouselList}
+                        >
+                          {mediaData.items?.map((item, idx) => {
+                            const isSelected = selectedCarouselIndices.has(idx);
+                            return (
+                              <TouchableOpacity
+                                key={item.id || idx}
+                                style={[
+                                  styles.carouselItemCard,
+                                  isSelected && styles.carouselItemCardSelected,
+                                ]}
+                                activeOpacity={0.85}
+                                onPress={() => {
+                                  if (isCarouselSelectMode) {
+                                    toggleCarouselItemSelection(idx);
+                                  }
+                                }}
+                              >
+                                <Image
+                                  source={{ uri: item.thumbnail || item.url }}
+                                  style={styles.carouselItemThumb}
+                                />
+
+                                {/* Checkbox overlay when select mode is active or item selected */}
+                                {(isCarouselSelectMode || isSelected) && (
+                                  <TouchableOpacity
+                                    style={styles.carouselItemCheckbox}
+                                    onPress={() =>
+                                      toggleCarouselItemSelection(idx)
+                                    }
+                                    activeOpacity={0.7}
+                                  >
+                                    <Ionicons
+                                      name={
+                                        isSelected
+                                          ? "checkbox"
+                                          : "square-outline"
+                                      }
+                                      size={22}
+                                      color={isSelected ? "#FFC000" : "#FFFFFF"}
+                                    />
+                                  </TouchableOpacity>
+                                )}
+
+                                <View style={styles.carouselItemBadge}>
+                                  <Text style={styles.carouselItemBadgeText}>
+                                    {item.type.toUpperCase()}
+                                  </Text>
+                                </View>
+
+                                <TouchableOpacity
+                                  style={styles.carouselItemDownloadBtn}
+                                  onPress={() =>
+                                    handleDownloadCarouselItem(item, idx)
+                                  }
+                                  disabled={
+                                    downloadingItemIndex === idx ||
+                                    isDownloadingAll
+                                  }
+                                >
+                                  <Ionicons
+                                    name="arrow-down-circle"
+                                    size={16}
+                                    color="#FFF"
+                                    style={{ marginRight: 4 }}
+                                  />
+                                  <Text style={styles.carouselItemDownloadText}>
+                                    {downloadingItemIndex === idx
+                                      ? "Saving..."
+                                      : "Save"}
+                                  </Text>
+                                </TouchableOpacity>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </ScrollView>
+                      </View>
+                    )}
+                  </View>
+                </View>
+              )}
+            </ScrollView>
           </View>
-        )}
-      </ScrollView>
-    </View>
 
-    {/* TAB 1: LIBRARY */}
-    <View style={[styles.pagerPage, { width: screenWidth }]}>
-      <HistoryContent
-        embedded
-        isActive={activeTab === 1}
-        onGoToDownload={() => handleTabPress(0)}
-      />
-    </View>
+          {/* TAB 1: LIBRARY */}
+          <View style={[styles.pagerPage, { width: screenWidth }]}>
+            <HistoryContent
+              embedded
+              isActive={activeTab === 1}
+              onGoToDownload={() => handleTabPress(0)}
+            />
+          </View>
 
-    {/* TAB 2: SETTINGS */}
-    <View style={[styles.pagerPage, { width: screenWidth }]}>
-      <SettingsContent embedded />
-    </View>
-  </ScrollView>
-</View>
+          {/* TAB 2: SETTINGS */}
+          <View style={[styles.pagerPage, { width: screenWidth }]}>
+            <SettingsContent embedded />
+          </View>
+        </ScrollView>
+      </View>
 
-{/* Standalone Tab Bar (Bottom Navbar) */}
-<StandaloneTabBar
-  activeIndex={activeTab}
-  onTabPress={handleTabPress}
-/>
+      {/* Standalone Tab Bar (Bottom Navbar) */}
+      <StandaloneTabBar activeIndex={activeTab} onTabPress={handleTabPress} />
 
-{/* Format Selection Bottom Sheet Modal */}
+      {/* Format Selection Bottom Sheet Modal */}
       <FormatPickerModal
         visible={formatModalVisible}
         loading={loading}

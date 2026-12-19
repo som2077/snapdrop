@@ -6,14 +6,14 @@
  */
 export const Colors = {
   // Backgrounds - Matched from refence/1.jpeg & 2.jpeg (RGB 23, 23, 23 = #171717)
-  background: "#171717",
-  backgroundCard: "#1F1F21",
-  backgroundElevated: "#28282B",
-  backgroundInput: "#141416",
-  backgroundGlass: "rgba(23, 23, 23, 0.92)",
-  backgroundSecondary: "#1F1F21",
-  backgroundTertiary: "#28282B",
-  backgroundQuaternary: "#343438",
+  background: "#000000",
+  backgroundCard: "#0A0A0A",
+  backgroundElevated: "#111111",
+  backgroundInput: "#050505",
+  backgroundGlass: "rgba(0, 0, 0, 0.92)",
+  backgroundSecondary: "#0A0A0A",
+  backgroundTertiary: "#111111",
+  backgroundQuaternary: "#1A1A1A",
   systemFill: "rgba(255, 255, 255, 0.08)",
   secondarySystemFill: "rgba(255, 255, 255, 0.06)",
   tertiarySystemFill: "rgba(255, 255, 255, 0.04)",
@@ -73,7 +73,7 @@ export const Colors = {
   tagHqText: "#30D158",
 
   // iOS Navigation Bar & Tab Bar (Navbar) matching refence/1.jpeg & 2.jpeg
-  tabBarBg: "#171717",
+  tabBarBg: "#000000",
   tabBarBorder: "transparent",
   tabActivePill: "rgba(255, 255, 255, 0.10)",
   tabActiveIcon: "#FFFFFF",

@@ -58,16 +58,16 @@ export const SocialBrowserModal: React.FC<SocialBrowserModalProps> = ({
   const [canGoBack, setCanGoBack] = useState(false);
   const [canGoForward, setCanGoForward] = useState(false);
   const [loadingProgress, setLoadingProgress] = useState(0);
-  const [pageTitle, setPageTitle] = useState(siteTitle);
   const [hasMediaDetected, setHasMediaDetected] = useState(false);
 
   // Pulse animation for floating download button
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const pulseAnim = useState(() => new Animated.Value(1))[0];
 
   useEffect(() => {
     if (visible) {
+      // Opening a different site resets browser navigation state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setCurrentUrl(initialUrl);
-      setPageTitle(siteTitle);
       setHasMediaDetected(false);
     }
   }, [visible, initialUrl, siteTitle]);
@@ -90,12 +90,12 @@ export const SocialBrowserModal: React.FC<SocialBrowserModalProps> = ({
     );
 
     return () => backHandler.remove();
-  }, [visible, canGoBack]);
+  }, [visible, canGoBack, onClose]);
 
   // Start subtle pulsing when media is detected
   useEffect(() => {
     if (hasMediaDetected) {
-      Animated.loop(
+      const pulse = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
             toValue: 1.12,
@@ -108,11 +108,13 @@ export const SocialBrowserModal: React.FC<SocialBrowserModalProps> = ({
             useNativeDriver: true,
           }),
         ]),
-      ).start();
+      );
+      pulse.start();
+      return () => pulse.stop();
     } else {
       pulseAnim.setValue(1);
     }
-  }, [hasMediaDetected]);
+  }, [hasMediaDetected, pulseAnim]);
 
   // Check if current URL matches known downloadable media patterns
   const isDownloadableUrl = useMemo(() => {
@@ -135,9 +137,6 @@ export const SocialBrowserModal: React.FC<SocialBrowserModalProps> = ({
     setCanGoForward(navState.canGoForward);
     if (navState.url) {
       setCurrentUrl(navState.url);
-    }
-    if (navState.title) {
-      setPageTitle(navState.title);
     }
   };
 

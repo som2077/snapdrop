@@ -6,10 +6,12 @@ let BannerAd: any = null;
 let BannerAdSize: any = null;
 
 try {
+  // The native ads module is absent in Expo Go; defer loading until available.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const gma = require("react-native-google-mobile-ads");
   BannerAd = gma.BannerAd;
   BannerAdSize = gma.BannerAdSize;
-} catch (e) {
+} catch {
   // Not available in web or unlinked dev
 }
 

@@ -3,6 +3,7 @@ import sys
 import re
 import subprocess
 import shutil
+import urllib.parse
 import httpx
 from typing import AsyncGenerator, Dict, Any, Optional
 
@@ -90,12 +91,24 @@ async def proxy_stream(media_url: str, custom_headers: Optional[Dict[str, str]] 
     if not is_safe_url(media_url):
         raise ValueError("Invalid or restricted media stream URL.")
 
-    headers = get_headers_for_url(media_url, custom_headers)
-    async with httpx.AsyncClient(follow_redirects=True, timeout=120.0) as client:
-        async with client.stream("GET", media_url, headers=headers) as resp:
-            resp.raise_for_status()
-            async for chunk in resp.aiter_bytes(chunk_size=CHUNK_SIZE):
-                yield chunk
+    async with httpx.AsyncClient(follow_redirects=False, timeout=120.0) as client:
+        current_url = media_url
+        for _ in range(6):
+            if not is_safe_url(current_url):
+                raise ValueError("Invalid or restricted media redirect URL.")
+            headers = get_headers_for_url(current_url, custom_headers)
+            async with client.stream("GET", current_url, headers=headers) as resp:
+                if resp.is_redirect:
+                    location = resp.headers.get("location")
+                    if not location:
+                        raise ValueError("Media redirect has no destination.")
+                    current_url = urllib.parse.urljoin(current_url, location)
+                    continue
+                resp.raise_for_status()
+                async for chunk in resp.aiter_bytes(chunk_size=CHUNK_SIZE):
+                    yield chunk
+                return
+        raise ValueError("Media URL redirected too many times.")
 
 def mux_and_stream(video_url: str, audio_url: str, custom_headers: Optional[Dict[str, str]] = None):
     """

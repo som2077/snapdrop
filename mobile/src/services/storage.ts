@@ -84,7 +84,7 @@ export interface AppSettings {
 }
 
 export const defaultSettings: AppSettings = {
-  backendUrl: "https://snapdrop-yu8c.onrender.com",
+  backendUrl: "https://snapdrop-api-production.up.railway.app",
   autoDetectClipboard: true,
   saveToGallery: true,
   preferredQuality: "ask",
@@ -101,10 +101,11 @@ export const StorageService = {
         (await AsyncStorage.getItem(LEGACY_SETTINGS_KEY));
       if (data) {
         const parsed = JSON.parse(data);
-        // Auto-migrate legacy 127.0.0.1/localhost to live cloud Render backend
+        // Migrate the previous default and localhost to the current cloud backend.
         if (
           parsed.backendUrl &&
-          (parsed.backendUrl.includes("127.0.0.1") ||
+          (parsed.backendUrl.replace(/\/+$/, "") === "https://snapdrop-yu8c.onrender.com" ||
+            parsed.backendUrl.includes("127.0.0.1") ||
             parsed.backendUrl.includes("localhost"))
         ) {
           parsed.backendUrl = defaultSettings.backendUrl;

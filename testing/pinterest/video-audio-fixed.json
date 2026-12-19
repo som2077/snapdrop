@@ -1,0 +1,121 @@
+{
+  "platform": "pinterest",
+  "sample": "https://www.pinterest.com/pin/664281013778109217/",
+  "app_accepts": "Check current validator results separately",
+  "downloads": [
+    {
+      "kind": "video",
+      "http_status": 200,
+      "bytes": 2544436,
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio"
+          }
+        ],
+        "format": {
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "duration": "57.766667"
+        }
+      },
+      "complete": true,
+      "verified": true,
+      "contains_audio": true
+    },
+    {
+      "kind": "audio",
+      "http_status": 200,
+      "bytes": 461705,
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "mp3",
+            "codec_type": "audio"
+          }
+        ],
+        "format": {
+          "format_name": "mp3",
+          "duration": "57.704375"
+        }
+      },
+      "complete": true,
+      "verified": true,
+      "contains_audio": true
+    }
+  ],
+  "status": 200,
+  "title": "Origami",
+  "duration": 57.7,
+  "media_type": "video",
+  "formats": [
+    {
+      "format_id": "audio_fast",
+      "type": "audio",
+      "ext": "m4a",
+      "quality": "M4A (128K)"
+    },
+    {
+      "format_id": "audio_mp3_70k",
+      "type": "audio",
+      "ext": "mp3",
+      "quality": "70K"
+    },
+    {
+      "format_id": "audio_mp3_128k",
+      "type": "audio",
+      "ext": "mp3",
+      "quality": "128K"
+    },
+    {
+      "format_id": "audio_mp3_160k",
+      "type": "audio",
+      "ext": "mp3",
+      "quality": "160K"
+    },
+    {
+      "format_id": "audio_mp3_320k",
+      "type": "audio",
+      "ext": "mp3",
+      "quality": "320K"
+    },
+    {
+      "format_id": "V_720P+V_HLSV4-501",
+      "type": "video_mux",
+      "ext": "mp4",
+      "quality": "1080p"
+    },
+    {
+      "format_id": "V_HLSV4-2460",
+      "type": "video",
+      "ext": "mp4",
+      "quality": "720p"
+    },
+    {
+      "format_id": "V_HLSV4-1613",
+      "type": "video",
+      "ext": "mp4",
+      "quality": "480p"
+    },
+    {
+      "format_id": "V_HLSV4-781",
+      "type": "video",
+      "ext": "mp4",
+      "quality": "360p"
+    },
+    {
+      "format_id": "V_HLSV4-501",
+      "type": "video",
+      "ext": "mp4",
+      "quality": "240p"
+    }
+  ]
+}

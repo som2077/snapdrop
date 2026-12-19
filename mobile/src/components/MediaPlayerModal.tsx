@@ -16,10 +16,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useEvent } from "expo";
 import * as Sharing from "expo-sharing";
-import * as MediaLibrary from "expo-media-library/legacy";
 import { DownloadItem } from "../services/storage";
 import { VinylThumbnail } from "./VinylThumbnail";
 import { Colors } from "../theme/colors";
+import { saveMediaToGallery } from "../services/gallery";
+import { imageMimeType } from "../utils/mediaType";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -29,17 +30,17 @@ interface MediaPlayerModalProps {
   onDelete?: (id: string) => void;
 }
 
+type ActiveMediaPlayerProps = MediaPlayerModalProps & { item: DownloadItem };
+
 /**
  * Dedicated viewer for downloaded images / photos.
  * Prevents invoking useVideoPlayer on static image files and provides native gallery saving.
  */
-const ImageViewerModal: React.FC<MediaPlayerModalProps> = ({
+const ImageViewerModal: React.FC<ActiveMediaPlayerProps> = ({
   item,
   onClose,
   onDelete,
 }) => {
-  if (!item) return null;
-
   const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
 
@@ -48,7 +49,7 @@ const ImageViewerModal: React.FC<MediaPlayerModalProps> = ({
       const isAvailable = await Sharing.isAvailableAsync();
       if (isAvailable) {
         await Sharing.shareAsync(item.fileUri, {
-          mimeType: "image/jpeg",
+          mimeType: imageMimeType(item.fileUri),
           dialogTitle: `Share ${item.title}`,
         });
       } else {
@@ -65,19 +66,14 @@ const ImageViewerModal: React.FC<MediaPlayerModalProps> = ({
   const handleSaveToGallery = async () => {
     setSaving(true);
     try {
-      const { status } = await MediaLibrary.requestPermissionsAsync();
-      if (status === "granted") {
-        const asset = await MediaLibrary.createAssetAsync(item.fileUri);
-        await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
+      const result = await saveMediaToGallery(item.fileUri);
+      if (result.gallerySaved) {
         Alert.alert(
           "Saved to Gallery! 📸",
-          "Photo saved to your Photos/Gallery in the SnapDrop album.",
+          result.albumSaved ? "Photo saved to your Photos/Gallery in the SnapDrop album." : "Photo saved to your device media library.",
         );
       } else {
-        Alert.alert(
-          "Permission Required",
-          "Storage permission is required to save photos.",
-        );
+        Alert.alert("Save Failed", result.galleryError || "Could not save photo to gallery.");
       }
     } catch (e: any) {
       Alert.alert(
@@ -223,13 +219,11 @@ const ImageViewerModal: React.FC<MediaPlayerModalProps> = ({
 /**
  * Player for Audio (spinning vinyl record) and Video (VideoView).
  */
-const AudioVideoPlayerModal: React.FC<MediaPlayerModalProps> = ({
+const AudioVideoPlayerModal: React.FC<ActiveMediaPlayerProps> = ({
   item,
   onClose,
   onDelete,
 }) => {
-  if (!item) return null;
-
   const insets = useSafeAreaInsets();
   const isAudio = item.mediaType === "audio";
 

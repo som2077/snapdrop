@@ -50,3 +50,5 @@ Results apply to public sample posts, not every post, private content, live stre
 
 ## Phone playback
 Both saved Twitch files were opened from SnapDrop's Library. Video rendered the downloaded clip in the native player (phone-playback.png); MP3 opened the music player with its active Pause control (phone-audio-playback.png). The MP3 was also fully decoded after pulling it from Music. Playback was paused and the phone returned to Library. Audible speaker output was not independently recorded. An attempted audio UI XML dump could not reach idle state during animation; playback-audio.xml is stale and is not evidence of the audio screen—use the screenshot instead.
+
+Pinterest/Spotify follow-up: [testing/pinterest/REPORT.md](../pinterest/REPORT.md).

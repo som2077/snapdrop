@@ -10,6 +10,8 @@ let RewardedAdEventType: any = null;
 let TestIds: any = null;
 
 try {
+  // Expo Go cannot load this optional native module.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const gma = require("react-native-google-mobile-ads");
   MobileAdsModule = gma.default || gma.MobileAds;
   InterstitialAd = gma.InterstitialAd;
@@ -56,7 +58,7 @@ class AdServiceClass {
       if (stored) {
         this.lastInterstitialTimestamp = parseInt(stored, 10) || 0;
       }
-    } catch (e) {
+    } catch {
       // ignore
     }
   }
@@ -168,7 +170,7 @@ class AdServiceClass {
           return true;
         }
       }
-    } catch (e) {
+    } catch {
       // ignore
     }
     return false;

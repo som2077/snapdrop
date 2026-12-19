@@ -2,7 +2,6 @@ import React, {
   useState,
   useCallback,
   useMemo,
-  useRef,
   useEffect,
 } from "react";
 import {
@@ -15,18 +14,11 @@ import {
   Alert,
   TextInput,
   StatusBar,
-  Platform,
   Dimensions,
-  Modal,
-  Animated,
-  PanResponder,
-  Easing,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
-import * as MediaLibrary from "expo-media-library/legacy";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { StorageService, DownloadItem } from "../services/storage";
@@ -35,11 +27,10 @@ import { VinylThumbnail } from "../components/VinylThumbnail";
 import { BannerAdComponent } from "../components/BannerAdComponent";
 import { AppBottomSheet } from "../components/AppBottomSheet";
 import { Colors } from "../theme/colors";
+import { saveMediaToGallery } from "../services/gallery";
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
-const COLUMN_GAP = 10;
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const HORIZONTAL_PADDING = 12;
-const COLUMN_WIDTH = (SCREEN_WIDTH - HORIZONTAL_PADDING * 2 - COLUMN_GAP) / 2;
 
 type FilterType = "all" | "audio" | "video" | "image";
 
@@ -69,8 +60,8 @@ export function HistoryContent({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [history, setHistory] = useState<DownloadItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [filterType, setFilterType] = useState<FilterType>("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [selectedItem, setSelectedItem] = useState<DownloadItem | null>(null);
   const [actionMenuItem, setActionMenuItem] = useState<DownloadItem | null>(
     null,
@@ -82,8 +73,7 @@ export function HistoryContent({
     if (callback) callback();
   };
 
-  const loadHistory = async () => {
-    setLoading(true);
+  const loadHistory = useCallback(async () => {
     let items = await StorageService.getHistory();
 
     // Purge any legacy sample items so library is completely clean & empty by default
@@ -95,7 +85,6 @@ export function HistoryContent({
     }
 
     setHistory(items);
-    setLoading(false);
 
     // Asynchronously audit file presence on disk without slowing down list render
     const missing = new Set<string>();
@@ -112,25 +101,19 @@ export function HistoryContent({
       }
     }
     setMissingFileIds(missing);
-  };
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
-      loadHistory();
-    }, []),
+      if (isActive) void loadHistory();
+    }, [isActive, loadHistory]),
   );
-
-  useEffect(() => {
-    if (isActive) {
-      loadHistory();
-    }
-  }, [isActive]);
 
   const activeDataset = history;
 
   const filteredItems = useMemo(() => {
     return activeDataset.filter((item) => {
-      // Filter by category tab
+      if (searchQuery.trim() && !item.title.toLowerCase().includes(searchQuery.trim().toLowerCase())) return false;
       if (filterType !== "all") {
         if (filterType === "audio" && item.mediaType !== "audio") return false;
         if (filterType === "video" && item.mediaType !== "video") return false;
@@ -138,38 +121,7 @@ export function HistoryContent({
       }
       return true;
     });
-  }, [activeDataset, filterType]);
-
-  // Distribute items into left and right columns for the 2342.png masonry aesthetic
-  const { leftCol, rightCol } = useMemo(() => {
-    const left: { item: DownloadItem; height: number }[] = [];
-    const right: { item: DownloadItem; height: number }[] = [];
-    let leftAccumulated = 0;
-    let rightAccumulated = 0;
-
-    filteredItems.forEach((item, index) => {
-      // Height calculation for the staggered Pinterest/Masonry effect:
-      // Index 1 (top right) is tall portrait (310px) matching 2342.png!
-      let h = 210;
-      if (item.mediaType === "audio") {
-        h = 195;
-      } else if (item.mediaType === "video") {
-        h = index % 3 === 1 ? 310 : 220;
-      } else {
-        h = index % 2 === 0 ? 180 : 250;
-      }
-
-      if (leftAccumulated <= rightAccumulated) {
-        left.push({ item, height: h });
-        leftAccumulated += h + COLUMN_GAP;
-      } else {
-        right.push({ item, height: h });
-        rightAccumulated += h + COLUMN_GAP;
-      }
-    });
-
-    return { leftCol: left, rightCol: right };
-  }, [filteredItems]);
+  }, [activeDataset, filterType, searchQuery]);
 
   const handleCardPress = async (item: DownloadItem) => {
     if (item.fileUri) {
@@ -222,20 +174,11 @@ export function HistoryContent({
 
   const handleSaveToGallery = async (item: DownloadItem) => {
     setActionMenuItem(null);
-    try {
-      const { status } = await MediaLibrary.requestPermissionsAsync();
-      if (status === "granted" && item.fileUri) {
-        const asset = await MediaLibrary.createAssetAsync(item.fileUri);
-        await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
-        Alert.alert("Saved! 📸", "File saved to Gallery (SnapDrop album).");
-      } else {
-        Alert.alert(
-          "Permission Denied",
-          "Storage permission is required to save to Gallery.",
-        );
-      }
-    } catch (e: any) {
-      Alert.alert("Save Error", e.message || "Could not save file to Gallery.");
+    const result = await saveMediaToGallery(item.fileUri);
+    if (result.gallerySaved) {
+      Alert.alert("Saved! 📸", result.albumSaved ? "File saved to Gallery (SnapDrop album)." : "File saved to your device media library.");
+    } else {
+      Alert.alert("Save Error", result.galleryError || "Could not save file to Gallery.");
     }
   };
 
@@ -271,51 +214,18 @@ export function HistoryContent({
     );
   };
 
-  const handleClearAll = () => {
-    if (history.length === 0) return;
-    Alert.alert(
-      "Clear All Downloads",
-      "Do you want to delete all downloaded files from your device history?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Clear All",
-          style: "destructive",
-          onPress: async () => {
-            for (const item of history) {
-              try {
-                if (item.fileUri) {
-                  const info = await FileSystem.getInfoAsync(item.fileUri);
-                  if (info.exists) {
-                    await FileSystem.deleteAsync(item.fileUri);
-                  }
-                }
-              } catch (e) {
-                // Continue deleting rest
-              }
-            }
-            await StorageService.clearHistory();
-            setHistory([]);
-          },
-        },
-      ],
-    );
-  };
-
   const renderMediaCard = (item: DownloadItem, height: number) => {
     const isAudio = item.mediaType === "audio";
     const isVideo = item.mediaType === "video";
-    const isImage = item.mediaType === "image";
 
     return (
       <TouchableOpacity
         key={item.id}
-        style={[styles.mediaCard, { height }]}
+        style={styles.mediaCard}
         onPress={() => handleCardPress(item)}
         onLongPress={() => setActionMenuItem(item)}
         activeOpacity={0.88}
       >
-        {/* Card Background / Thumbnail */}
         {item.thumbnail ? (
           <Image
             source={{ uri: item.thumbnail }}
@@ -324,7 +234,7 @@ export function HistoryContent({
           />
         ) : isAudio ? (
           <View style={styles.audioPlaceholderBg}>
-            <VinylThumbnail uri={item.thumbnail} size={84} isSpinning={false} />
+            <VinylThumbnail uri={item.thumbnail} size={52} isSpinning={false} />
           </View>
         ) : (
           <View style={styles.fallbackPlaceholderBg}>
@@ -336,81 +246,14 @@ export function HistoryContent({
           </View>
         )}
 
-        {/* Top Floating Badge (#music, #video, #image) */}
-        <View style={styles.cardTopBadgeRow}>
-          <View style={styles.cardTypeBadge}>
-            <Ionicons
-              name={
-                isAudio ? "musical-notes" : isVideo ? "play-circle" : "image"
-              }
-              size={12}
-              color="#FFFFFF"
-              style={{ marginRight: 4 }}
-            />
-            <Text style={styles.cardTypeBadgeText}>
-              {isAudio ? "#music" : isVideo ? "#video" : "#image"}
-            </Text>
-          </View>
-
-          {missingFileIds.has(item.id) ? (
-            <View style={styles.fileMissingBadge}>
-              <Ionicons
-                name="alert-circle"
-                size={11}
-                color="#EF4444"
-                style={{ marginRight: 3 }}
-              />
-              <Text style={styles.fileMissingBadgeText}>Removed</Text>
-            </View>
-          ) : item.quality ? (
-            <View style={styles.qualityPill}>
-              <Text style={styles.qualityPillText}>{item.quality}</Text>
-            </View>
-          ) : null}
-        </View>
-
-        {/* Center Action Icon */}
-        {missingFileIds.has(item.id) ? (
-          <View style={styles.cardPlayCenter}>
-            <View
-              style={[
-                styles.cardPlayCircle,
-                { backgroundColor: "rgba(239, 68, 68, 0.75)" },
-              ]}
-            >
-              <Ionicons
-                name="cloud-download-outline"
-                size={18}
-                color="#FFFFFF"
-              />
-            </View>
-          </View>
-        ) : !isImage ? (
-          <View style={styles.cardPlayCenter}>
-            <View style={styles.cardPlayCircle}>
-              <Ionicons
-                name={isAudio ? "musical-note" : "play"}
-                size={18}
-                color="#FFFFFF"
-                style={isVideo ? { marginLeft: 2 } : {}}
-              />
-            </View>
-          </View>
-        ) : null}
-
-        {/* Gradient Overlay for Title & Metadata at Bottom */}
-        <LinearGradient
-          colors={["transparent", "rgba(0,0,0,0.45)", "rgba(0,0,0,0.92)"]}
-          locations={[0, 0.4, 1]}
-          style={styles.cardBottomGradient}
-        >
+        <View style={styles.rowContent}>
+          <Text style={styles.rowEyebrow}>{item.platform.toUpperCase()} · {isAudio ? "AUDIO" : isVideo ? "VIDEO" : "PHOTO"}</Text>
           <Text style={styles.cardTitle} numberOfLines={2}>
             {item.title}
           </Text>
-
           <View style={styles.cardFooterRow}>
             <Text style={styles.cardMetaText} numberOfLines={1}>
-              {item.fileSize || item.platform.toUpperCase()}
+              {missingFileIds.has(item.id) ? "File removed" : item.fileSize || "Saved"}{item.quality ? ` · ${item.quality}` : ""}
             </Text>
 
             <TouchableOpacity
@@ -421,7 +264,7 @@ export function HistoryContent({
               <Ionicons name="ellipsis-horizontal" size={16} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
-        </LinearGradient>
+        </View>
       </TouchableOpacity>
     );
   };
@@ -439,25 +282,13 @@ export function HistoryContent({
         style={[styles.header, { paddingTop: Math.max(insets.top, 16) + 10 }]}
       >
         <View style={styles.headerTopRow}>
-          <View>
-            <Text style={styles.largeTitle}>Library</Text>
-            <Text style={styles.headerSubtitle}>
-              {history.length}{" "}
-              {history.length === 1 ? "saved file" : "saved files"}
-            </Text>
+          <View style={styles.searchBox}>
+            <Ionicons name="search" size={17} color="#71767B" />
+            <TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Search" placeholderTextColor="#71767B" style={styles.searchInput} />
+            {!!searchQuery && <TouchableOpacity onPress={() => setSearchQuery("")}><Ionicons name="close-circle" size={17} color="#71767B" /></TouchableOpacity>}
           </View>
-          {history.length > 0 && (
-            <TouchableOpacity
-              style={styles.headerRightAction}
-              onPress={handleClearAll}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Ionicons name="trash-outline" size={18} color="#8E8E93" />
-            </TouchableOpacity>
-          )}
         </View>
 
-        {/* Segmented Control */}
         <View style={styles.segmentedControl}>
           {CATEGORY_TABS.map((tab) => {
             const isActive = filterType === tab.id;
@@ -485,11 +316,11 @@ export function HistoryContent({
         </View>
       </View>
 
-      {/* Masonry / Staggered 2-Column Grid or Empty State */}
+      {/* Timeline list or empty state */}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
-          styles.masonryScrollContent,
+          styles.timelineContent,
           filteredItems.length === 0 && styles.emptyScrollContent,
         ]}
       >
@@ -528,18 +359,8 @@ export function HistoryContent({
             </TouchableOpacity>
           </View>
         ) : (
-          <View style={styles.columnsRow}>
-            {/* Left Column */}
-            <View style={styles.column}>
-              {leftCol.map(({ item, height }) => renderMediaCard(item, height))}
-            </View>
-
-            {/* Right Column */}
-            <View style={styles.column}>
-              {rightCol.map(({ item, height }) =>
-                renderMediaCard(item, height),
-              )}
-            </View>
+          <View style={styles.timelineList}>
+            {filteredItems.map((item) => renderMediaCard(item, 0))}
           </View>
         )}
 
@@ -798,74 +619,60 @@ const styles = StyleSheet.create({
   // ------------------------------------
   header: {
     backgroundColor: Colors.background,
-    paddingHorizontal: 20,
-    paddingBottom: 10,
+    paddingHorizontal: 16,
+    paddingBottom: 0,
   },
   headerTopRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 12,
+    minHeight: 74,
   },
-  largeTitle: {
-    fontSize: 20,
-    fontWeight: "600",
-    color: "#FFFFFF",
-    letterSpacing: -0.1,
-  },
-  headerSubtitle: {
-    fontSize: 12.5,
-    color: "#8E8E93",
-    marginTop: 2,
-    fontWeight: "500",
-  },
-  headerRightAction: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
+  searchBox: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: 999,
+    backgroundColor: "#16181C",
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    paddingHorizontal: 14,
+    gap: 9,
+    marginBottom: 0,
   },
+  searchInput: { flex: 1, color: "#FFFFFF", fontSize: 14, paddingVertical: 7 },
   segmentedControl: {
     flexDirection: "row",
-    backgroundColor: "#000000",
-    borderRadius: 9,
-    padding: 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#2F3336",
   },
   segmentItem: {
     flex: 1,
-    paddingVertical: 7,
+    paddingVertical: 11,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 7,
+    borderRadius: 0,
+    borderBottomWidth: 3,
+    borderBottomColor: "transparent",
   },
   segmentItemActive: {
-    backgroundColor: "#FFFFFF",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.25,
-    shadowRadius: 2,
-    elevation: 2,
+    borderBottomColor: "#1D9BF0",
   },
   segmentText: {
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: "500",
-    color: "#8E8E93",
+    color: "#71767B",
   },
   segmentTextActive: {
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: "700",
-    color: "#000000",
+    color: "#FFFFFF",
   },
 
   // ------------------------------------
   // Masonry Layout
   // ------------------------------------
-  masonryScrollContent: {
-    paddingHorizontal: HORIZONTAL_PADDING,
+  timelineContent: {
     paddingBottom: 90,
-    paddingTop: 4,
+    paddingTop: 0,
   },
   emptyScrollContent: {
     flexGrow: 1,
@@ -873,44 +680,46 @@ const styles = StyleSheet.create({
     alignItems: "center",
     minHeight: 460,
   },
-  columnsRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  column: {
-    width: COLUMN_WIDTH,
-  },
+  timelineList: { width: "100%" },
 
   // ------------------------------------
   // Media Card (2342.png)
   // ------------------------------------
   mediaCard: {
-    width: COLUMN_WIDTH,
-    borderRadius: 20,
-    backgroundColor: "#161A24",
-    overflow: "hidden",
-    marginBottom: COLUMN_GAP,
-    position: "relative",
+    width: "100%",
+    minHeight: 104,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#2F3336",
+    backgroundColor: "#000000",
   },
   cardImage: {
-    width: "100%",
-    height: "100%",
-    position: "absolute",
-    top: 0,
-    left: 0,
+    width: 72,
+    height: 72,
+    borderRadius: 12,
+    backgroundColor: "#16181C",
   },
   audioPlaceholderBg: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "#12141C",
+    width: 72,
+    height: 72,
+    borderRadius: 12,
+    backgroundColor: "#16181C",
     justifyContent: "center",
     alignItems: "center",
   },
   fallbackPlaceholderBg: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "#161B26",
+    width: 72,
+    height: 72,
+    borderRadius: 12,
+    backgroundColor: "#16181C",
     justifyContent: "center",
     alignItems: "center",
   },
+  rowContent: { flex: 1, marginLeft: 13, minWidth: 0 },
+  rowEyebrow: { color: "#71767B", fontSize: 10, fontWeight: "700", letterSpacing: 0.5, marginBottom: 4 },
 
   // Top Badge
   cardTopBadgeRow: {
@@ -997,23 +806,20 @@ const styles = StyleSheet.create({
     zIndex: 3,
   },
   cardTitle: {
-    color: "#FFFFFF",
-    fontSize: 13.5,
+    color: "#E7E9EA",
+    fontSize: 14,
     fontWeight: "600",
-    lineHeight: 18,
-    textShadowColor: "rgba(0, 0, 0, 0.75)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
+    lineHeight: 19,
   },
   cardFooterRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 4,
+    marginTop: 3,
   },
   cardMetaText: {
-    color: "#8E8E93",
-    fontSize: 11.5,
+    color: "#71767B",
+    fontSize: 12,
     fontWeight: "500",
     flex: 1,
   },

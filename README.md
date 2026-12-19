@@ -67,6 +67,7 @@ snapdrop/
 │   ├── extractor.py             # yt-dlp / gallery-dl metadata engine
 │   ├── streamer.py              # FFmpeg streaming & mux logic
 │   ├── security.py              # SSRF protection, rate limiter
+│   ├── tests/                   # Backend regression tests
 │   ├── requirements.txt         # Python dependencies
 │   ├── Dockerfile               # Production Docker image
 │   └── start.sh                 # Dev/prod start script
@@ -78,11 +79,15 @@ snapdrop/
 │   │   └── _layout.tsx          # Tab navigation layout
 │   ├── src/components/          # Reusable UI components
 │   ├── src/services/            # API, download, storage services
-│   └── src/theme/               # Color palette & theme
+│   ├── src/utils/               # Shared URL parsing helpers
+│   ├── src/theme/               # Color palette & theme
+│   └── tests/                   # Mobile unit tests
 │
 ├── render.yaml                  # Render.com auto-deploy config
 └── README.md
 ```
+
+Module responsibilities and local verification commands are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 

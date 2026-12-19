@@ -1,23 +1,24 @@
 import React from "react";
 import {
   View,
-  Text,
   TouchableOpacity,
   StyleSheet,
   Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import LottieView, { type AnimationObject } from "lottie-react-native";
+import IconSettingsOutline from "@tabler/icons-react-native/IconSettings";
+import IconSettingsFilled from "@tabler/icons-react-native/IconSettingsFilled";
 import { Colors } from "../theme/colors";
 
 export interface CustomTabBarProps {
   state: {
     index: number;
-    routes: Array<{
+    routes: {
       key: string;
       name: string;
       params?: any;
-    }>;
+    }[];
   };
   descriptors: Record<string, any>;
   navigation: {
@@ -28,25 +29,27 @@ export interface CustomTabBarProps {
 
 interface TabConfig {
   label: string;
-  activeIcon: keyof typeof Ionicons.glyphMap;
-  inactiveIcon: keyof typeof Ionicons.glyphMap;
+  activeIcon?: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+  inactiveIcon?: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+  animation?: AnimationObject;
 }
+
+const HOME_ICON = require("../../assets/lookai-nav/home.json") as AnimationObject;
+const EXPLORE_ICON = require("../../assets/lookai-nav/explore.json") as AnimationObject;
 
 const TAB_CONFIGS: Record<string, TabConfig> = {
   index: {
     label: "Download",
-    activeIcon: "arrow-down-circle",
-    inactiveIcon: "arrow-down-circle-outline",
+    animation: HOME_ICON,
   },
   history: {
     label: "Library",
-    activeIcon: "play-circle",
-    inactiveIcon: "play-circle-outline",
+    animation: EXPLORE_ICON,
   },
   settings: {
     label: "Settings",
-    activeIcon: "settings",
-    inactiveIcon: "settings-outline",
+    activeIcon: IconSettingsFilled,
+    inactiveIcon: IconSettingsOutline,
   },
 };
 
@@ -60,7 +63,7 @@ export const StandaloneTabBar: React.FC<StandaloneTabBarProps> = ({
   onTabPress,
 }) => {
   const insets = useSafeAreaInsets();
-  const tabs: Array<{ key: string; config: TabConfig }> = [
+  const tabs: { key: string; config: TabConfig }[] = [
     { key: "index", config: TAB_CONFIGS.index },
     { key: "history", config: TAB_CONFIGS.history },
     { key: "settings", config: TAB_CONFIGS.settings },
@@ -85,24 +88,22 @@ export const StandaloneTabBar: React.FC<StandaloneTabBarProps> = ({
               style={styles.tabItem}
               activeOpacity={0.75}
             >
-              <View style={styles.iconContainer}>
-                <Ionicons
-                  name={isFocused ? config.activeIcon : config.inactiveIcon}
-                  size={23}
-                  color={
-                    isFocused ? Colors.tabActiveIcon : Colors.tabInactiveIcon
-                  }
-                />
+              <View style={[styles.iconContainer, isFocused && styles.iconContainerActive]}>
+                {config.animation ? (
+                  <LottieView
+                    source={config.animation}
+                    progress={isFocused ? 1 : 0}
+                    autoPlay={false}
+                    loop={false}
+                    style={styles.lottieIcon}
+                  />
+                ) : config.activeIcon ? React.createElement(isFocused ? config.activeIcon : config.inactiveIcon!, {
+                  size: 25,
+                  color: isFocused ? Colors.tabActiveIcon : Colors.tabInactiveIcon,
+                  strokeWidth: 2,
+                }) : null}
               </View>
 
-              <Text
-                style={[
-                  styles.tabLabel,
-                  isFocused ? styles.tabLabelActive : styles.tabLabelInactive,
-                ]}
-              >
-                {config.label}
-              </Text>
             </TouchableOpacity>
           );
         })}
@@ -187,25 +188,16 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
               activeOpacity={0.75}
             >
               {/* Apple HIG Tab Icon */}
-              <View style={styles.iconContainer}>
-                <Ionicons
-                  name={isFocused ? config.activeIcon : config.inactiveIcon}
-                  size={23}
-                  color={
-                    isFocused ? Colors.tabActiveIcon : Colors.tabInactiveIcon
-                  }
-                />
+              <View style={[styles.iconContainer, isFocused && styles.iconContainerActive]}>
+                {config.animation ? (
+                  <LottieView source={config.animation} progress={isFocused ? 1 : 0} autoPlay={false} loop={false} style={styles.lottieIcon} />
+                ) : config.activeIcon ? React.createElement(isFocused ? config.activeIcon : config.inactiveIcon!, {
+                  size: 25,
+                  color: isFocused ? Colors.tabActiveIcon : Colors.tabInactiveIcon,
+                  strokeWidth: 2,
+                }) : null}
               </View>
 
-              {/* Apple HIG Tab Label */}
-              <Text
-                style={[
-                  styles.tabLabel,
-                  isFocused ? styles.tabLabelActive : styles.tabLabelInactive,
-                ]}
-              >
-                {config.label}
-              </Text>
             </TouchableOpacity>
           );
         })}
@@ -216,39 +208,38 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
 
 const styles = StyleSheet.create({
   tabBarContainer: {
-    backgroundColor: Colors.tabBarBg,
-    paddingTop: 8,
+    backgroundColor: "rgba(0, 0, 0, 0.94)",
+    paddingTop: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(255, 255, 255, 0.14)",
+    overflow: "hidden",
   },
   tabBarInner: {
     flexDirection: "row",
-    justifyContent: "space-around",
     alignItems: "center",
+    height: 46,
     paddingHorizontal: 12,
   },
   tabItem: {
     flex: 1,
+    height: 46,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 2,
+    paddingHorizontal: 0,
   },
   iconContainer: {
-    width: 32,
-    height: 28,
+    width: 60,
+    height: 36,
     justifyContent: "center",
     alignItems: "center",
+    borderRadius: 999,
+    overflow: "hidden",
   },
-  tabLabel: {
-    fontSize: 10.5,
-    marginTop: 3,
-    textAlign: "center",
-    letterSpacing: 0.15,
+  iconContainerActive: {
+    backgroundColor: "rgba(255, 255, 255, 0.14)",
   },
-  tabLabelActive: {
-    fontWeight: "600",
-    color: Colors.tabActiveText,
-  },
-  tabLabelInactive: {
-    fontWeight: "500",
-    color: Colors.tabInactiveText,
+  lottieIcon: {
+    width: 25,
+    height: 25,
   },
 });

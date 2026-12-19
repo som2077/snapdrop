@@ -28,7 +28,7 @@ export interface ExtractedMedia {
   thumbnail?: string;
   duration?: string;
   formats?: ExtractedFormat[];
-  items?: Array<{
+  items?: {
     id: string;
     type: "video" | "image";
     title: string;
@@ -38,7 +38,7 @@ export interface ExtractedMedia {
     height?: number;
     requires_proxy?: boolean;
     headers?: Record<string, string>;
-  }>;
+  }[];
 }
 
 let cachedActiveBackend: string | null = null;
@@ -86,11 +86,11 @@ export const ApiService = {
       }
     }
 
-    // 2. Fall back to settings or cloud Render backend
+    // 2. Fall back to settings or cloud backend
     const settings = await StorageService.getSettings();
-    let fallback = settings.backendUrl || "https://snapdrop-yu8c.onrender.com";
+    let fallback = settings.backendUrl || "https://snapdrop-api-production.up.railway.app";
     if (fallback.includes("127.0.0.1") || fallback.includes("localhost")) {
-      fallback = "https://snapdrop-yu8c.onrender.com";
+      fallback = "https://snapdrop-api-production.up.railway.app";
     }
     cachedActiveBackend = fallback.replace(/\/+$/, "");
     lastHealthCheck = now;
@@ -130,10 +130,8 @@ export const ApiService = {
 
     // Prepare failover endpoints in case primary is rate-limited or sleeping
     const candidateEndpoints = [primaryUrl];
-    if (primaryUrl.includes("render.com")) {
-      candidateEndpoints.push("http://127.0.0.1:8000");
-    } else {
-      candidateEndpoints.push("https://snapdrop-yu8c.onrender.com");
+    if (primaryUrl !== "https://snapdrop-api-production.up.railway.app") {
+      candidateEndpoints.push("https://snapdrop-api-production.up.railway.app");
     }
 
     let lastError: any = null;
@@ -142,7 +140,7 @@ export const ApiService = {
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
           const controller = new AbortController();
-          // Generous 65s timeout to survive Render cold-start wakeups
+          // Allow time for backend cold starts
           const timeoutId = setTimeout(() => controller.abort(), 65000);
 
           const response = await fetch(`${baseUrl}/api/extract`, {
@@ -255,7 +253,12 @@ export const ApiService = {
     type: "video" | "audio" | "image" = "image",
   ): Promise<string> {
     const baseUrl = await this.getBackendUrl();
-    const safeName = SecurityValidator.sanitizeFileName(filename, "download");
+    // Keep the media extension: the backend uses it for Content-Type and
+    // gallery indexing. sanitizeFileName deliberately removes dots.
+    const extension = filename.match(/\.([a-z0-9]+)$/i)?.[1];
+    const safeExtension = SecurityValidator.sanitizeExtension(extension, type);
+    const stem = extension ? filename.slice(0, -(extension.length + 1)) : filename;
+    const safeName = `${SecurityValidator.sanitizeFileName(stem, "download")}.${safeExtension}`;
     return `${baseUrl}/api/stream?url=${encodeURIComponent(mediaUrl)}&filename=${encodeURIComponent(safeName)}&type=${type}`;
   },
 };

@@ -1,0 +1,10 @@
+{
+  "platform": "linkedin",
+  "sample": "https://www.linkedin.com/posts/the-mathworks_2_what-is-mathworks-cloud-center-activity-7151241570371948544-4Gu7",
+  "app_accepts": "Check current validator results separately",
+  "downloads": [],
+  "status": 422,
+  "error": {
+    "detail": "Could not extract info: ERROR: [LinkedIn] 7151241570371948544: Unable to extract video; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U"
+  }
+}

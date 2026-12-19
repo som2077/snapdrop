@@ -1,0 +1,49 @@
+{
+  "platform": "linkedin",
+  "sample": "https://www.linkedin.com/posts/the-mathworks_2_what-is-mathworks-cloud-center-activity-7151241570371948544-4Gu7",
+  "app_accepts": "Check current validator results separately",
+  "downloads": [
+    {
+      "kind": "video",
+      "http_status": 200,
+      "bytes": 3305080,
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio"
+          }
+        ],
+        "format": {
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "duration": "161.866009"
+        }
+      },
+      "complete": true,
+      "verified": true,
+      "contains_audio": true
+    },
+    {
+      "kind": "audio",
+      "error": "No matching format offered"
+    }
+  ],
+  "status": 200,
+  "title": "What Is MathWorks Cloud Center? | MathWorks",
+  "duration": null,
+  "media_type": "video",
+  "formats": [
+    {
+      "format_id": "0",
+      "type": "video",
+      "ext": "mp4",
+      "quality": "Original"
+    }
+  ]
+}

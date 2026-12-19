@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useMemo } from "react";
+import React, { useRef, useState, useEffect, useEffectEvent, useMemo } from "react";
 import {
   Modal,
   View,
@@ -223,18 +223,22 @@ export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
     return buildInjectedScraperJs(isKnownVideo);
   }, [isKnownVideo]);
 
+  const onTimeout = useEffectEvent(() => {
+    onError("Fallback extractor timed out. The post may be strictly private or require login.");
+    onClose();
+  });
+
   useEffect(() => {
     if (visible) {
+      // Each extraction attempt starts with a fresh status message.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setStatusMessage(
         isKnownVideo
           ? "Extracting video stream..."
           : "Extracting media stream...",
       );
       timerRef.current = setTimeout(() => {
-        onError(
-          "Fallback extractor timed out. The post may be strictly private or require login.",
-        );
-        onClose();
+        onTimeout();
       }, 18000);
     } else {
       if (timerRef.current) clearTimeout(timerRef.current);
