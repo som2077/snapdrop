@@ -1,9 +1,9 @@
 import * as FileSystem from "expo-file-system/legacy";
-import * as MediaLibrary from "expo-media-library/legacy";
 import { StorageService, DownloadItem } from "./storage";
 import { ExtractedFormat, ApiService } from "./api";
 import { NotificationService } from "./notificationService";
 import { SecurityValidator } from "./securityValidator";
+import { saveMediaToGallery } from "./gallery";
 
 export type ProgressCallback = (
   progress: number,
@@ -41,25 +41,6 @@ function parseFileSizeToBytes(sizeStr?: string): number {
 let activeDownloadResumable: FileSystem.DownloadResumable | null = null;
 let activeLocalUri: string | null = null;
 let isCancelledByUser = false;
-
-async function saveToGallery(uri: string): Promise<{ gallerySaved: boolean; galleryError?: string }> {
-  try {
-    const { status } = await MediaLibrary.requestPermissionsAsync();
-    if (status !== "granted") {
-      return { gallerySaved: false, galleryError: "Media permission was not granted." };
-    }
-    const asset = await MediaLibrary.createAssetAsync(uri);
-    // Audio is indexed in the device's audio library rather than a photo album.
-    if (asset.mediaType !== "audio") {
-      const album = await MediaLibrary.getAlbumAsync("SnapDrop");
-      if (album) await MediaLibrary.addAssetsToAlbumAsync([asset], album, false);
-      else await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
-    }
-    return { gallerySaved: true };
-  } catch (error) {
-    return { gallerySaved: false, galleryError: error instanceof Error ? error.message : "Could not save to device media library." };
-  }
-}
 
 export const DownloadManager = {
   /**
@@ -250,7 +231,7 @@ export const DownloadManager = {
       const settings = await StorageService.getSettings();
 
       const gallery = settings.saveToGallery
-        ? await saveToGallery(result.uri)
+        ? await saveMediaToGallery(result.uri)
         : { gallerySaved: false };
 
       // Save to local download history with sourceUrl
@@ -278,6 +259,7 @@ export const DownloadManager = {
 
       return historyItem;
     } catch (err: any) {
+      await FileSystem.deleteAsync(localUri, { idempotent: true }).catch(() => {});
       if (isCancelledByUser || err.message === "DOWNLOAD_CANCELLED") {
         throw new Error("DOWNLOAD_CANCELLED");
       }
@@ -297,7 +279,9 @@ export const DownloadManager = {
     sourceUrl?: string,
   ): Promise<DownloadItem> {
     const safeTitle = SecurityValidator.sanitizeFileName(title, "image");
-    const fileName = `${safeTitle}_${Date.now()}.jpg`;
+    const sourceExtension = new URL(imageUrl).pathname.match(/\.(jpe?g|png|webp)$/i)?.[1];
+    const extension = SecurityValidator.sanitizeExtension(sourceExtension, "image");
+    const fileName = `${safeTitle}_${Date.now()}.${extension}`;
     const localUri = `${FileSystem.documentDirectory}${fileName}`;
 
     let downloadedUri: string | null = null;
@@ -326,10 +310,26 @@ export const DownloadManager = {
         );
         activeDownloadResumable = downloadResumable;
         const res = await downloadResumable.downloadAsync();
-        if (res && res.uri) {
+        if (res && res.status >= 200 && res.status < 300 && res.uri) {
           downloadedUri = res.uri;
+          const info = await FileSystem.getInfoAsync(downloadedUri);
+          if (!info.exists || typeof info.size !== "number" || info.size < MIN_VALID_FILE_SIZE) {
+            throw new Error("Image proxy returned an empty file.");
+          }
+          const header = await FileSystem.readAsStringAsync(downloadedUri, {
+            encoding: FileSystem.EncodingType.Base64,
+            length: 64,
+            position: 0,
+          });
+          if (!SecurityValidator.verifyFileIntegrity(header, "image").isValid) {
+            throw new Error("Image proxy did not return an image.");
+          }
+        } else {
+          throw new Error(`Image proxy returned HTTP ${res?.status ?? "no response"}.`);
         }
       } catch (e) {
+        downloadedUri = null;
+        await FileSystem.deleteAsync(localUri, { idempotent: true }).catch(() => {});
         if (__DEV__)
           console.warn("Proxy image download fallback triggered:", e);
       }
@@ -341,6 +341,9 @@ export const DownloadManager = {
       // 2. Fallback to direct download if proxy failed
       if (!downloadedUri) {
         const directRes = await FileSystem.downloadAsync(imageUrl, localUri);
+        if (directRes.status < 200 || directRes.status >= 300) {
+          throw new Error(`Image server returned HTTP ${directRes.status}.`);
+        }
         downloadedUri = directRes.uri;
       }
 
@@ -397,7 +400,7 @@ export const DownloadManager = {
       const exactSizeStr = formatBytes(fileInfo.size);
       const settings = await StorageService.getSettings();
       const gallery = settings.saveToGallery
-        ? await saveToGallery(downloadedUri)
+        ? await saveMediaToGallery(downloadedUri)
         : { gallerySaved: false };
 
       const historyItem: DownloadItem = {
@@ -424,6 +427,7 @@ export const DownloadManager = {
 
       return historyItem;
     } catch (err: any) {
+      await FileSystem.deleteAsync(localUri, { idempotent: true }).catch(() => {});
       if (isCancelledByUser || err.message === "DOWNLOAD_CANCELLED") {
         throw new Error("DOWNLOAD_CANCELLED");
       }

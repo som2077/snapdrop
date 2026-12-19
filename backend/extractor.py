@@ -6,6 +6,7 @@ import json
 import html
 from typing import Dict, Any, List, Optional
 import httpx
+import requests
 import yt_dlp
 from yt_dlp.networking.impersonate import ImpersonateTarget
 
@@ -780,6 +781,20 @@ def extract_media_info(url: str) -> Dict[str, Any]:
             except Exception:
                 pass
             raise RuntimeError(f"Could not extract info: {str(primary_err)}")
+        elif ((platform == 'pinterest' and 'No video formats found' in str(primary_err)) or
+              (platform == 'instagram' and 'There is no video in this post' in str(primary_err))):
+            # These extractors can reject public photo posts as video errors.
+            page = requests.get(clean_url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=15)
+            page.raise_for_status()
+            image = re.search(r'<meta[^>]+(?:property="og:image"[^>]+content="([^"]+)"|content="([^"]+)"[^>]+property="og:image")', page.text)
+            if not image:
+                raise RuntimeError(f"Could not extract info: {primary_err}")
+            image_url = html.unescape(image.group(1) or image.group(2))
+            if not is_safe_url(image_url):
+                raise RuntimeError('Image URL was invalid.')
+            info = {'title': f'{platform.capitalize()} image', 'url': image_url,
+                    'ext': image_url.split('?', 1)[0].rsplit('.', 1)[-1].lower(),
+                    'thumbnail': image_url}
         else:
             raise RuntimeError(f"Could not extract info: {str(primary_err)}")
 
@@ -836,8 +851,8 @@ def extract_media_info(url: str) -> Dict[str, Any]:
     image_exts = ('jpg', 'jpeg', 'png', 'webp', 'gif')
     if not raw_formats and info.get('url') and info.get('ext') not in image_exts:
         raw_formats = [info]
-    # Twitch clips and Facebook progressive MP4s omit codec metadata.
-    if platform in ('twitch', 'facebook'):
+    # Some progressive MP4 extractors omit audio codec metadata.
+    if platform in ('twitch', 'facebook', 'linkedin'):
         raw_formats = [dict(f, acodec='unknown') if f.get('ext') == 'mp4'
                        and f.get('acodec') is None else f for f in raw_formats]
     formats: List[Dict[str, Any]] = []
@@ -977,6 +992,7 @@ def extract_media_info(url: str) -> Dict[str, Any]:
         size_str = estimate_filesize(f, duration, effective_res=eff_res, is_audio=False)
         v_url = f.get('url')
         is_yt = 'googlevideo.com' in (v_url or '').lower() or 'youtube' in platform
+        is_hls = f.get('protocol') in ('m3u8', 'm3u8_native') or '.m3u8' in (v_url or '').lower()
 
         badge = None
         desc = "Standard video quality"
@@ -1022,7 +1038,7 @@ def extract_media_info(url: str) -> Dict[str, Any]:
                 "type": "video",
                 "url": v_url,
                 "direct": True,
-                "requires_proxy": is_yt,
+                "requires_proxy": is_yt or is_hls,
                 "headers": get_download_headers(v_url),
             })
         elif best_audio and best_audio.get('url'):
@@ -1054,7 +1070,7 @@ def extract_media_info(url: str) -> Dict[str, Any]:
                 "type": "video",
                 "url": v_url,
                 "direct": True,
-                "requires_proxy": is_yt,
+                "requires_proxy": is_yt or is_hls,
                 "headers": get_download_headers(v_url),
             })
 

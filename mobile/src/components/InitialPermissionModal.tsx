@@ -25,22 +25,16 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
   const [requesting, setRequesting] = useState(false);
 
   useEffect(() => {
-    checkFirstLaunch();
+    let active = true;
+    PermissionService.hasRequestedInitialPermissions().then(async (requested) => {
+      if (requested) return;
+      const granted = await PermissionService.checkPermissionsGranted();
+      if (!active) return;
+      if (granted) await PermissionService.markInitialPermissionsRequested();
+      else setVisible(true);
+    });
+    return () => { active = false; };
   }, []);
-
-  const checkFirstLaunch = async () => {
-    const hasRequested =
-      await PermissionService.hasRequestedInitialPermissions();
-    if (!hasRequested) {
-      const alreadyGranted =
-        await PermissionService.checkPermissionsGranted();
-      if (!alreadyGranted) {
-        setVisible(true);
-      } else {
-        await PermissionService.markInitialPermissionsRequested();
-      }
-    }
-  };
 
   const handleGrant = async () => {
     setRequesting(true);

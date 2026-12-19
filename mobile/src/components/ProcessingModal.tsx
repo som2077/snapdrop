@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -38,13 +38,15 @@ export const ProcessingModal: React.FC<ProcessingModalProps> = ({
   subtitle,
   onCancel,
 }) => {
-  const spinAnim = useRef(new Animated.Value(0)).current;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const spinAnim = useState(() => new Animated.Value(0))[0];
+  const pulseAnim = useState(() => new Animated.Value(1))[0];
+  const fadeAnim = useState(() => new Animated.Value(0))[0];
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
 
   useEffect(() => {
     if (visible) {
+      // A newly opened progress dialog starts at its first step.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setCurrentStepIndex(0);
 
       // Fade in modal card
@@ -98,7 +100,7 @@ export const ProcessingModal: React.FC<ProcessingModalProps> = ({
         fadeAnim.setValue(0);
       };
     }
-  }, [visible]);
+  }, [visible, fadeAnim, pulseAnim, spinAnim]);
 
   if (!visible) return null;
 

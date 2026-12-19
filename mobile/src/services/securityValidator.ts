@@ -109,6 +109,13 @@ export const SecurityValidator = {
 
     const hostname = parsed.hostname.toLowerCase();
 
+    if (hostname === "open.spotify.com" || hostname === "spotify.com") {
+      return {
+        isValid: false,
+        error: "Spotify songs cannot be saved as MP3 from a Spotify link. Use Spotify's own offline download in the Spotify app.",
+      };
+    }
+
     // 6. Anti-SSRF check: Reject local, loopback, or private IP addresses
     for (const pattern of FORBIDDEN_IP_PATTERNS) {
       if (pattern.test(hostname)) {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   View,
   Text,
@@ -58,7 +58,7 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
     null,
   );
   const [isMoreFormatsView, setIsMoreFormatsView] = useState(false);
-  const panY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+  const panY = useState(() => new Animated.Value(SCREEN_HEIGHT))[0];
 
   // Slide up on visible, reset view on close
   useEffect(() => {
@@ -71,12 +71,14 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
         useNativeDriver: true,
       }).start();
     } else {
+      // Reset local selection when the sheet closes for a new media item.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsMoreFormatsView(false);
       setSelectedFormat(null);
     }
-  }, [visible]);
+  }, [visible, panY]);
 
-  const dismissSheet = (callback?: () => void) => {
+  const dismissSheet = useCallback((callback?: () => void) => {
     Animated.timing(panY, {
       toValue: SCREEN_HEIGHT,
       duration: 220,
@@ -86,9 +88,9 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
       onClose();
       if (callback) callback();
     });
-  };
+  }, [panY, onClose]);
 
-  const panResponder = useRef(
+  const panResponder = useMemo(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_, gestureState) => {
@@ -114,7 +116,7 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
         }
       },
     }),
-  ).current;
+  [panY, dismissSheet]);
 
   const toggleMoreFormats = (show: boolean) => {
     if (
@@ -250,6 +252,8 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
   // Default select "MP4" (video) matching screenshot! Or "HD Photo" for photo posts!
   useEffect(() => {
     if (initialVideo.length > 0) {
+      // New extractor results intentionally replace the previous default selection.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelectedFormat(initialVideo[0]);
     } else if (initialPhoto.length > 0) {
       setSelectedFormat(initialPhoto[0]);

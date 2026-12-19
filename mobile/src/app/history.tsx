@@ -2,7 +2,6 @@ import React, {
   useState,
   useCallback,
   useMemo,
-  useRef,
   useEffect,
 } from "react";
 import {
@@ -15,18 +14,11 @@ import {
   Alert,
   TextInput,
   StatusBar,
-  Platform,
   Dimensions,
-  Modal,
-  Animated,
-  PanResponder,
-  Easing,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
-import * as MediaLibrary from "expo-media-library/legacy";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { StorageService, DownloadItem } from "../services/storage";
@@ -35,8 +27,9 @@ import { VinylThumbnail } from "../components/VinylThumbnail";
 import { BannerAdComponent } from "../components/BannerAdComponent";
 import { AppBottomSheet } from "../components/AppBottomSheet";
 import { Colors } from "../theme/colors";
+import { saveMediaToGallery } from "../services/gallery";
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const HORIZONTAL_PADDING = 12;
 
 type FilterType = "all" | "audio" | "video" | "image";
@@ -67,7 +60,6 @@ export function HistoryContent({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [history, setHistory] = useState<DownloadItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [filterType, setFilterType] = useState<FilterType>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedItem, setSelectedItem] = useState<DownloadItem | null>(null);
@@ -81,8 +73,7 @@ export function HistoryContent({
     if (callback) callback();
   };
 
-  const loadHistory = async () => {
-    setLoading(true);
+  const loadHistory = useCallback(async () => {
     let items = await StorageService.getHistory();
 
     // Purge any legacy sample items so library is completely clean & empty by default
@@ -94,7 +85,6 @@ export function HistoryContent({
     }
 
     setHistory(items);
-    setLoading(false);
 
     // Asynchronously audit file presence on disk without slowing down list render
     const missing = new Set<string>();
@@ -111,19 +101,13 @@ export function HistoryContent({
       }
     }
     setMissingFileIds(missing);
-  };
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
-      loadHistory();
-    }, []),
+      if (isActive) void loadHistory();
+    }, [isActive, loadHistory]),
   );
-
-  useEffect(() => {
-    if (isActive) {
-      loadHistory();
-    }
-  }, [isActive]);
 
   const activeDataset = history;
 
@@ -190,20 +174,11 @@ export function HistoryContent({
 
   const handleSaveToGallery = async (item: DownloadItem) => {
     setActionMenuItem(null);
-    try {
-      const { status } = await MediaLibrary.requestPermissionsAsync();
-      if (status === "granted" && item.fileUri) {
-        const asset = await MediaLibrary.createAssetAsync(item.fileUri);
-        await MediaLibrary.createAlbumAsync("SnapDrop", asset, false);
-        Alert.alert("Saved! 📸", "File saved to Gallery (SnapDrop album).");
-      } else {
-        Alert.alert(
-          "Permission Denied",
-          "Storage permission is required to save to Gallery.",
-        );
-      }
-    } catch (e: any) {
-      Alert.alert("Save Error", e.message || "Could not save file to Gallery.");
+    const result = await saveMediaToGallery(item.fileUri);
+    if (result.gallerySaved) {
+      Alert.alert("Saved! 📸", result.albumSaved ? "File saved to Gallery (SnapDrop album)." : "File saved to your device media library.");
+    } else {
+      Alert.alert("Save Error", result.galleryError || "Could not save file to Gallery.");
     }
   };
 
@@ -239,41 +214,9 @@ export function HistoryContent({
     );
   };
 
-  const handleClearAll = () => {
-    if (history.length === 0) return;
-    Alert.alert(
-      "Clear All Downloads",
-      "Do you want to delete all downloaded files from your device history?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Clear All",
-          style: "destructive",
-          onPress: async () => {
-            for (const item of history) {
-              try {
-                if (item.fileUri) {
-                  const info = await FileSystem.getInfoAsync(item.fileUri);
-                  if (info.exists) {
-                    await FileSystem.deleteAsync(item.fileUri);
-                  }
-                }
-              } catch (e) {
-                // Continue deleting rest
-              }
-            }
-            await StorageService.clearHistory();
-            setHistory([]);
-          },
-        },
-      ],
-    );
-  };
-
   const renderMediaCard = (item: DownloadItem, height: number) => {
     const isAudio = item.mediaType === "audio";
     const isVideo = item.mediaType === "video";
-    const isImage = item.mediaType === "image";
 
     return (
       <TouchableOpacity

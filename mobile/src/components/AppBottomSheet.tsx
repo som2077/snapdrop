@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useMemo } from "react";
+import React, { useEffect, useRef, useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -52,7 +52,7 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
   children,
 }) => {
   const insets = useSafeAreaInsets();
-  const panY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+  const panY = useState(() => new Animated.Value(SCREEN_HEIGHT))[0];
   const isClosingRef = useRef(false);
 
   useEffect(() => {
@@ -68,9 +68,9 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
     } else {
       panY.setValue(SCREEN_HEIGHT);
     }
-  }, [visible]);
+  }, [visible, panY]);
 
-  const dismiss = (callback?: () => void) => {
+  const dismiss = React.useCallback((callback?: () => void) => {
     if (isClosingRef.current) return;
     isClosingRef.current = true;
     Animated.timing(panY, {
@@ -82,13 +82,15 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
       onClose();
       if (callback) callback();
     });
-  };
+  }, [onClose, panY]);
 
   const panResponder = useMemo(() => {
     if (!enablePanDownToClose) {
       return PanResponder.create({});
     }
 
+    // Gesture callbacks read the closing ref after a touch, never during render.
+    // eslint-disable-next-line react-hooks/refs
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_, gestureState) => {
@@ -115,7 +117,7 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
         }
       },
     });
-  }, [enablePanDownToClose]);
+  }, [enablePanDownToClose, panY, dismiss]);
 
   if (!visible) return null;
 

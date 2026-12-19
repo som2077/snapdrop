@@ -6,24 +6,19 @@ import {
   Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
 import LottieView, { type AnimationObject } from "lottie-react-native";
-import IconSmartHome from "@tabler/icons-react-native/dist/esm/icons/IconSmartHome";
-import IconSmartHomeFilled from "@tabler/icons-react-native/dist/esm/icons/IconSmartHomeFilled";
-import IconPlayerPlay from "@tabler/icons-react-native/dist/esm/icons/IconPlayerPlay";
-import IconPlayerPlayFilled from "@tabler/icons-react-native/dist/esm/icons/IconPlayerPlayFilled";
-import IconSettingsOutline from "@tabler/icons-react-native/dist/esm/icons/IconSettings";
-import IconSettingsFilled from "@tabler/icons-react-native/dist/esm/icons/IconSettingsFilled";
+import IconSettingsOutline from "@tabler/icons-react-native/IconSettings";
+import IconSettingsFilled from "@tabler/icons-react-native/IconSettingsFilled";
 import { Colors } from "../theme/colors";
 
 export interface CustomTabBarProps {
   state: {
     index: number;
-    routes: Array<{
+    routes: {
       key: string;
       name: string;
       params?: any;
-    }>;
+    }[];
   };
   descriptors: Record<string, any>;
   navigation: {
@@ -68,7 +63,7 @@ export const StandaloneTabBar: React.FC<StandaloneTabBarProps> = ({
   onTabPress,
 }) => {
   const insets = useSafeAreaInsets();
-  const tabs: Array<{ key: string; config: TabConfig }> = [
+  const tabs: { key: string; config: TabConfig }[] = [
     { key: "index", config: TAB_CONFIGS.index },
     { key: "history", config: TAB_CONFIGS.history },
     { key: "settings", config: TAB_CONFIGS.settings },

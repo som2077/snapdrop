@@ -1,0 +1,27 @@
+/home/aw7som/Desktop/snapdrop/backend/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+2026-12-19 08:41:51,451 [INFO] httpx: HTTP Request: POST http://testserver/api/extract "HTTP/1.1 400 Bad Request"
+2026-12-19 08:41:51,454 [WARNING] snapdrop-api: Validation error for http://127.0.0.1:8000/api/health: Invalid or restricted URL. Only public HTTP/HTTPS links are supported.
+2026-12-19 08:41:51,455 [INFO] httpx: HTTP Request: POST http://testserver/api/extract "HTTP/1.1 400 Bad Request"
+2026-12-19 08:41:51,457 [WARNING] snapdrop-api: Validation error for http://192.168.1.5/test: Invalid or restricted URL. Only public HTTP/HTTPS links are supported.
+2026-12-19 08:41:51,457 [INFO] httpx: HTTP Request: POST http://testserver/api/extract "HTTP/1.1 400 Bad Request"
+2026-12-19 08:41:51,459 [WARNING] snapdrop-api: Validation error for http://169.254.169.254/latest/meta-data/: Invalid or restricted URL. Only public HTTP/HTTPS links are supported.
+2026-12-19 08:41:51,459 [INFO] httpx: HTTP Request: POST http://testserver/api/extract "HTTP/1.1 400 Bad Request"
+2026-12-19 08:41:51,467 [WARNING] snapdrop-api: Validation error for https://nonexistent-domain-123456789.org/video: Invalid or restricted URL. Only public HTTP/HTTPS links are supported.
+2026-12-19 08:41:51,467 [INFO] httpx: HTTP Request: POST http://testserver/api/extract "HTTP/1.1 400 Bad Request"
+.2026-12-19 08:41:51,469 [INFO] httpx: HTTP Request: GET http://testserver/api/health "HTTP/1.1 200 OK"
+.2026-12-19 08:41:51,471 [INFO] httpx: HTTP Request: GET http://testserver/api/stream "HTTP/1.1 400 Bad Request"
+2026-12-19 08:41:51,473 [INFO] httpx: HTTP Request: GET http://testserver/api/stream?url=http://127.0.0.1:8000/secret "HTTP/1.1 400 Bad Request"
+2026-12-19 08:41:51,475 [INFO] httpx: HTTP Request: GET http://testserver/api/stream?video_url=http://127.0.0.1/v&audio_url=https://example.com/a "HTTP/1.1 400 Bad Request"
+2026-12-19 08:41:51,477 [INFO] httpx: HTTP Request: GET http://testserver/api/stream?type=audio&url=http://localhost/audio.m4a&bitrate=192k "HTTP/1.1 400 Bad Request"
+......2026-12-19 08:41:52,472 [INFO] httpx: HTTP Request: GET https://www.reddit.com/r/TwentiesIndia/s/hhPzbmZGAA "HTTP/1.1 301 Moved Permanently"
+2026-12-19 08:41:52,549 [INFO] httpx: HTTP Request: GET https://www.reddit.com/r/TwentiesIndia/comments/1xeyc17/hard_times_create_strong_men/?share_id=pPZu6UOCrzEMB0X4I9lmr&utm_content=1&utm_medium=android_app&utm_name=androidcss&utm_source=share&utm_term=2 "HTTP/1.1 200 OK"
+2026-12-19 08:41:53,330 [INFO] httpx: HTTP Request: GET https://www.reddit.com/r/TwentiesIndia/comments/1xeyc17/hard_times_create_strong_men/?solution=8322dc4d562dea8a8322dc4d562dea8a&js_challenge=1&jsc_token=2824be10929bdc604753c70a67a1c331c43e7798d5b1e3927ca23e8e4770bfe4&jsc_orig_r= "HTTP/1.1 200 OK"
+...2026-12-19 08:41:56,068 [INFO] httpx: HTTP Request: HEAD https://httpbin.org/image/jpeg "HTTP/1.1 200 OK"
+...2026-12-19 08:42:03,230 [INFO] httpx: HTTP Request: GET http://testserver/api/stream?url=https%3A%2F%2Fmedia.example%2Finput&type=audio&filename=audio.m4a "HTTP/1.1 200 OK"
+2026-12-19 08:42:03,232 [INFO] httpx: HTTP Request: GET http://testserver/api/stream?url=https%3A%2F%2Fmedia.example%2Finput&type=audio&filename=audio.mp3 "HTTP/1.1 200 OK"
+......
+----------------------------------------------------------------------
+Ran 20 tests in 11.798s
+
+OK

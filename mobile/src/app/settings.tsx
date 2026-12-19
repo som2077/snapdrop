@@ -147,14 +147,14 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
   const devTapTimerRef = useRef<any>(null);
 
   useEffect(() => {
-    loadSettings();
+    let active = true;
+    StorageService.getSettings().then((s) => {
+      if (!active) return;
+      setSettings(s);
+      setBackendUrl(s.backendUrl || defaultSettings.backendUrl);
+    });
+    return () => { active = false; };
   }, []);
-
-  const loadSettings = async () => {
-    const s = await StorageService.getSettings();
-    setSettings(s);
-    setBackendUrl(s.backendUrl || defaultSettings.backendUrl);
-  };
 
   const handleSelectQuality = async (qualityId: string) => {
     setSettings((prev) => ({ ...prev, preferredQuality: qualityId }));
@@ -234,7 +234,7 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
       } else {
         Alert.alert("Server Responded", `HTTP Status: ${res.status}`);
       }
-    } catch (err: any) {
+    } catch {
       Alert.alert("Connection Failed", `Could not reach ${backendUrl}.`);
     } finally {
       setTestingServer(false);
@@ -624,7 +624,7 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
             style={styles.serverInput}
             value={backendUrl}
             onChangeText={setBackendUrl}
-            placeholder="https://your-service.onrender.com"
+            placeholder="https://your-service.up.railway.app"
             placeholderTextColor={Colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}

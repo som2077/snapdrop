@@ -41,9 +41,8 @@ app.add_middleware(
 rate_limiter = InMemoryRateLimiter(requests_per_minute=60)
 
 def get_client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    # Request headers are client-controlled. Uvicorn may replace request.client
+    # with a trusted proxy value; never trust X-Forwarded-For here directly.
     return request.client.host if request.client else "127.0.0.1"
 
 class ExtractRequest(BaseModel):
