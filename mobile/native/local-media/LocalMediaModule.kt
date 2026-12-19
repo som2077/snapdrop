@@ -75,7 +75,13 @@ class LocalMediaModule(private val context: ReactApplicationContext) : ReactCont
 
   private fun release(c: HttpURLConnection) { connections.remove(c); c.disconnect() }
 
-  private fun progress(uri: String, written: Long, total: Long) {
+  private var lastProgressTime = 0L
+  private var lastProgressUri = ""
+  @Synchronized private fun progress(uri: String, written: Long, total: Long) {
+    val now = android.os.SystemClock.elapsedRealtime()
+    if (uri == lastProgressUri && now - lastProgressTime < 200 && (total <= 0 || written < total)) return
+    lastProgressUri = uri
+    lastProgressTime = now
     val map = Arguments.createMap()
     map.putString("uri", uri)
     map.putDouble("written", written.toDouble())
@@ -158,7 +164,8 @@ class LocalMediaModule(private val context: ReactApplicationContext) : ReactCont
         clean()
         return
       } catch (e: Exception) {
-        // Keep completed ranges for a retry after a network interruption.
+        // Stop sibling requests promptly and retain verified partial ranges.
+        connections.forEach { it.disconnect() }
         throw e
       } finally { pool.shutdownNow(); while (!pool.isTerminated) Thread.sleep(10) }
     }

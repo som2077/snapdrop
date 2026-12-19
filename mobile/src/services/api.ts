@@ -54,16 +54,16 @@ export const ApiService = {
     }
 
     // 1. Check local reverse-port / ADB reverse / emulator endpoints first (high speed, no cloud rate limits)
-    const localCandidates: string[] = [
+    const localCandidates: string[] = __DEV__ ? [
       "http://127.0.0.1:8000",
       "http://localhost:8000",
-    ];
+    ] : [];
 
     const debuggerHost =
       Constants.expoConfig?.hostUri ||
       (Constants as any).manifest?.debuggerHost ||
       (Constants as any).manifest2?.extra?.expoClient?.hostUri;
-    if (debuggerHost) {
+    if (__DEV__ && debuggerHost) {
       const hostIp = debuggerHost.split(":")[0];
       if (hostIp && hostIp !== "localhost" && hostIp !== "127.0.0.1") {
         localCandidates.unshift(`http://${hostIp}:8000`);

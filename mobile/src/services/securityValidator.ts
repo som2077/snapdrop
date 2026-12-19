@@ -31,6 +31,11 @@ const FORBIDDEN_IP_PATTERNS = [
 
 // Valid registered domains for supported platforms
 const SUPPORTED_PLATFORM_DOMAINS = [
+  /(^|\.)vimeo\.com$/i,
+  /(^|\.)dailymotion\.com$/i,
+  /^dai\.ly$/i,
+  /(^|\.)bilibili\.com$/i,
+  /^b23\.tv$/i,
   /(^|\.)youtube\.com$/i,
   /^youtu\.be$/i,
   /(^|\.)instagram\.com$/i,

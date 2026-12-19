@@ -48,3 +48,12 @@ test('shares images using their actual file type', () => {
   assert.equal(imageMimeType('file:///photos/post.png'), 'image/png');
   assert.equal(imageMimeType('file:///photos/post.jpg'), 'image/jpeg');
 });
+
+test('accepts added platforms and rejects lookalike hosts', () => {
+  for (const url of ['https://vimeo.com/123', 'https://www.dailymotion.com/video/x123', 'https://www.bilibili.com/video/BV123', 'https://b23.tv/abc']) {
+    assert.equal(SecurityValidator.validateIncomingUrl(url).isValid, true);
+  }
+  for (const url of ['https://evilvimeo.com/123', 'https://bilibili.com.evil.example/video', 'https://notdailymotion.com/video']) {
+    assert.equal(SecurityValidator.validateIncomingUrl(url).isValid, false);
+  }
+});

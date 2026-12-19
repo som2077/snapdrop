@@ -99,6 +99,13 @@ def get_ydl_opts(url: str = "", player_clients: Optional[List[str]] = None) -> D
 
 def detect_platform(url: str) -> str:
     url_lower = url.lower()
+    from urllib.parse import urlparse
+    host = (urlparse(url).hostname or "").lower()
+    for platform, domains in (("vimeo", ("vimeo.com",)),
+                              ("dailymotion", ("dailymotion.com", "dai.ly")),
+                              ("bilibili", ("bilibili.com", "b23.tv"))):
+        if any(host == domain or host.endswith("." + domain) for domain in domains):
+            return platform
     if 'youtube.com' in url_lower or 'youtu.be' in url_lower:
         return 'youtube'
     elif 'instagram.com' in url_lower:
