@@ -95,7 +95,8 @@
           "optimizeInitialization": true,
           "optimizeAdLoading": true
         }
-      ]
+      ],
+      "./plugins/withLocalMedia"
     ],
     "experiments": {
       "typedRoutes": true,

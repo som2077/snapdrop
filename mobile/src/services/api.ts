@@ -1,6 +1,8 @@
 import Constants from "expo-constants";
+import { Platform } from "react-native";
 import { StorageService } from "./storage";
 import { SecurityValidator } from "./securityValidator";
+import { extractLocally } from "./localExtractor";
 
 export interface ExtractedFormat {
   format_id: string;
@@ -88,7 +90,8 @@ export const ApiService = {
 
     // 2. Fall back to settings or cloud backend
     const settings = await StorageService.getSettings();
-    let fallback = settings.backendUrl || "https://snapdrop-api-production.up.railway.app";
+    let fallback =
+      settings.backendUrl || "https://snapdrop-api-production.up.railway.app";
     if (fallback.includes("127.0.0.1") || fallback.includes("localhost")) {
       fallback = "https://snapdrop-api-production.up.railway.app";
     }
@@ -126,6 +129,10 @@ export const ApiService = {
     }
 
     const verifiedUrl = validation.cleanUrl;
+    if (Platform.OS === "android") {
+      const local = await extractLocally(verifiedUrl);
+      if (local) return local;
+    }
     const primaryUrl = await this.getBackendUrl();
 
     // Prepare failover endpoints in case primary is rate-limited or sleeping
@@ -170,6 +177,8 @@ export const ApiService = {
           if (
             msg.includes("rate-limit") ||
             msg.includes("login") ||
+            msg.includes("authentication") ||
+            msg.includes("sign in") ||
             msg.includes("bot") ||
             msg.includes("redirected to the login page")
           ) {
@@ -194,7 +203,12 @@ export const ApiService = {
     forceProxy = false,
   ): Promise<string> {
     // Direct Fast-Path (SnapTube style CDN download without routing through Render bandwidth)
-    if (!forceProxy && format.type !== "audio" && format.requires_proxy === false && format.url) {
+    if (
+      !forceProxy &&
+      format.type !== "audio" &&
+      format.requires_proxy === false &&
+      format.url
+    ) {
       return format.url;
     }
 
@@ -233,7 +247,9 @@ export const ApiService = {
             : "video",
       );
       const fname = `${safeTitle}_${safeQuality}.${ext}`;
-      const bitrateParam = format.bitrate ? `&bitrate=${encodeURIComponent(format.bitrate)}` : "";
+      const bitrateParam = format.bitrate
+        ? `&bitrate=${encodeURIComponent(format.bitrate)}`
+        : "";
       return `${baseUrl}/api/stream?url=${mUrl}&filename=${encodeURIComponent(fname)}&type=${format.type}${bitrateParam}`;
     }
 
@@ -257,7 +273,9 @@ export const ApiService = {
     // gallery indexing. sanitizeFileName deliberately removes dots.
     const extension = filename.match(/\.([a-z0-9]+)$/i)?.[1];
     const safeExtension = SecurityValidator.sanitizeExtension(extension, type);
-    const stem = extension ? filename.slice(0, -(extension.length + 1)) : filename;
+    const stem = extension
+      ? filename.slice(0, -(extension.length + 1))
+      : filename;
     const safeName = `${SecurityValidator.sanitizeFileName(stem, "download")}.${safeExtension}`;
     return `${baseUrl}/api/stream?url=${encodeURIComponent(mediaUrl)}&filename=${encodeURIComponent(safeName)}&type=${type}`;
   },

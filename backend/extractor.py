@@ -16,6 +16,7 @@ if backend_dir not in sys.path:
 
 from security import is_safe_url
 from snapchat import extract_spotlight
+from reddit_public import extract_public_reddit
 
 import time
 import threading
@@ -748,7 +749,13 @@ def extract_media_info(url: str) -> Dict[str, Any]:
             METADATA_CACHE.set(normalized_url, fast_result)
             return fast_result
 
-    # 3. Fast-Path Reddit Snooserv Anti-Bot Challenge Solver
+    if platform == 'reddit':
+        public_result = extract_public_reddit(clean_url)
+        if public_result:
+            METADATA_CACHE.set(normalized_url, public_result)
+            return public_result
+
+    # Existing Reddit fallback
     if platform == 'reddit':
         reddit_result = extract_reddit_fast_path(clean_url)
         if reddit_result:
@@ -773,13 +780,8 @@ def extract_media_info(url: str) -> Dict[str, Any]:
         elif platform == 'snapchat':
             info = extract_spotlight(clean_url)
         elif platform == 'reddit':
-            try:
-                reddit_result = extract_reddit_fast_path(clean_url)
-                if reddit_result:
-                    METADATA_CACHE.set(normalized_url, reddit_result)
-                    return reddit_result
-            except Exception:
-                pass
+            if "authentication" in str(primary_err).lower() or "sign in" in str(primary_err).lower():
+                raise RuntimeError("Reddit requires authentication for this post or server. Check that the post is public and accessible in your browser.")
             raise RuntimeError(f"Could not extract info: {str(primary_err)}")
         elif ((platform == 'pinterest' and 'No video formats found' in str(primary_err)) or
               (platform == 'instagram' and 'There is no video in this post' in str(primary_err))):
