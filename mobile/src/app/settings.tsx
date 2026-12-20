@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import { Design } from "../theme/design";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "expo-router";
 import {
   View,
@@ -24,47 +25,10 @@ import {
 } from "../services/storage";
 import { Colors } from "../theme/colors";
 import { AppBottomSheet } from "../components/AppBottomSheet";
+import { NavbarBlurTarget, NavbarGlass } from "../components/NavbarGlass";
+import { SearchBar } from "../components/ui/search-bar";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
-
-interface QualityOption {
-  id: string;
-  label: string;
-  badge: string;
-  badgeColor: string;
-  desc: string;
-}
-
-const QUALITY_OPTIONS: QualityOption[] = [
-  {
-    id: "ask",
-    label: "Ask Every Time",
-    badge: "Ask",
-    badgeColor: "#8E8E93",
-    desc: "Choose resolution and format each time you download",
-  },
-  {
-    id: "1080p",
-    label: "Best (1080p FHD)",
-    badge: "1080p FHD",
-    badgeColor: "#0A84FF",
-    desc: "Full HD clarity with crisp video fidelity",
-  },
-  {
-    id: "720p",
-    label: "Standard (720p HD)",
-    badge: "720p HD",
-    badgeColor: "#30D158",
-    desc: "Balanced file size and fast download speed",
-  },
-  {
-    id: "audio",
-    label: "Audio Only (MP3)",
-    badge: "MP3 320K",
-    badgeColor: "#BF5AF2",
-    desc: "Extract clean audio track without video stream",
-  },
-];
 
 interface SupportedPlatform {
   name: string;
@@ -126,14 +90,12 @@ const PLATFORMS: SupportedPlatform[] = [
   },
 ];
 
-type ActiveSheet = "none" | "quality" | "platforms" | "policy" | "server";
+type ActiveSheet = "none" | "platforms" | "policy" | "server";
 
-export interface SettingsContentProps {
-  embedded?: boolean;
-}
-
-export function SettingsContent({ embedded = false }: SettingsContentProps) {
+export function SettingsContent() {
   const insets = useSafeAreaInsets();
+  const headerBlurTarget = useRef<View>(null);
+  const [headerHeight, setHeaderHeight] = useState(150);
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
   const [backendUrl, setBackendUrl] = useState(defaultSettings.backendUrl);
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>("none");
@@ -155,12 +117,6 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
     });
     return () => { active = false; };
   }, []);
-
-  const handleSelectQuality = async (qualityId: string) => {
-    setSettings((prev) => ({ ...prev, preferredQuality: qualityId }));
-    await StorageService.saveSettings({ preferredQuality: qualityId });
-    setActiveSheet("none");
-  };
 
   const toggleClipboard = async (val: boolean) => {
     setSettings((prev) => ({ ...prev, autoDetectClipboard: val }));
@@ -252,13 +208,6 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
     }, 250);
   };
 
-  const currentQualityObj = useMemo(() => {
-    return (
-      QUALITY_OPTIONS.find((o) => o.id === (settings.preferredQuality || "ask")) ||
-      QUALITY_OPTIONS[0]
-    );
-  }, [settings.preferredQuality]);
-
   const matchesSettingsSearch = (value: string) =>
     value.toLowerCase().includes(settingsSearch.trim().toLowerCase());
 
@@ -266,57 +215,21 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
-      {/* Top Header: Simple Left-Aligned Title matching refence/1.jpeg */}
-      <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 20) + 12 }]}>
-        <Text style={styles.headerTitle}>Settings and activity</Text>
-        <View style={styles.searchContainer}>
-          <Ionicons name="search" size={17} color={Colors.textSecondary} />
-          <TextInput
-            value={settingsSearch}
-            onChangeText={setSettingsSearch}
-            placeholder="Search settings"
-            placeholderTextColor={Colors.textSecondary}
-            style={styles.searchInput}
-            returnKeyType="search"
-          />
-          {!!settingsSearch && (
-            <TouchableOpacity onPress={() => setSettingsSearch("")} accessibilityLabel="Clear search">
-              <Ionicons name="close-circle" size={18} color={Colors.textSecondary} />
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
-
+      <NavbarBlurTarget ref={headerBlurTarget} style={styles.scroll}>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: Math.max(insets.bottom, 24) + 60 },
-        ]}
+        contentContainerStyle={{
+          paddingTop: headerHeight,
+          paddingBottom: Math.max(insets.bottom, 24) + 60,
+        }}
         showsVerticalScrollIndicator={false}
       >
         {/* ======================================================== */}
         {/* SECTION 1: General */}
         {/* ======================================================== */}
-        {(!settingsSearch || ["General", "Download settings", "Save to Gallery", "Auto-detect copied links"].some(matchesSettingsSearch)) && <Text style={styles.sectionHeader}>General</Text>}
+        {(!settingsSearch || ["General", "Save to Gallery", "Auto-detect copied links"].some(matchesSettingsSearch)) && <Text style={styles.sectionHeader}>General</Text>}
 
-        {/* 1. Download settings */}
-        {matchesSettingsSearch("Download settings") && <TouchableOpacity
-          style={styles.flatRow}
-          activeOpacity={0.7}
-          onPress={() => setActiveSheet("quality")}
-        >
-          <View style={styles.flatRowLeft}>
-            <Ionicons name="arrow-down-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
-            <Text style={styles.rowTitle}>Download settings</Text>
-          </View>
-          <View style={styles.flatRowRight}>
-            <Text style={styles.rightSubtext}>{currentQualityObj.badge}</Text>
-            <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
-          </View>
-        </TouchableOpacity>}
-
-        {/* 2. Save to Gallery */}
+        {/* Save to Gallery */}
         {matchesSettingsSearch("Save to Gallery") && <View style={styles.flatRow}>
           <View style={styles.flatRowLeft}>
             <Ionicons name="images-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
@@ -334,7 +247,7 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
           />
         </View>}
 
-        {/* 3. Auto-detect copied links */}
+        {/* Auto-detect copied links */}
         {matchesSettingsSearch("Auto-detect copied links") && <View style={styles.flatRow}>
           <View style={styles.flatRowLeft}>
             <Ionicons name="link-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
@@ -469,67 +382,32 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
           <Text style={styles.copyrightLabel}>Download Anything. From Anywhere.</Text>
         </View>
       </ScrollView>
+      </NavbarBlurTarget>
+      <View onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
+        style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 16) + 10 }]}>
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <NavbarGlass target={headerBlurTarget} />
+        </View>
+        <View style={styles.headerRow}>
+          <Text style={styles.headerTitle}>Settings and activity</Text>
+        </View>
+        <SearchBar
+          value={settingsSearch}
+          onChangeText={setSettingsSearch}
+          onClear={() => setSettingsSearch("")}
+          placeholder="Search settings"
+          variant="filled"
+          size="md"
+          showCancel={false}
+          style={{ marginBottom: 10 }}
+        />
+      </View>
 
       {/* ======================================================== */}
       {/* INDUSTRY-STANDARD DRAG-TO-DISMISS BOTTOM SHEETS           */}
       {/* ======================================================== */}
 
-      {/* 1. QUALITY SELECTION SHEET */}
-      <AppBottomSheet
-        visible={activeSheet === "quality"}
-        onClose={() => setActiveSheet("none")}
-        title="Download Settings"
-        subtitle="Select your default resolution preference. Higher resolutions like 4K and 2K remain selectable in download options."
-        rightAction={
-          <TouchableOpacity onPress={() => setActiveSheet("none")} style={styles.sheetDoneBtn}>
-            <Text style={styles.sheetDoneText}>Done</Text>
-          </TouchableOpacity>
-        }
-      >
-        <View style={styles.qualityList}>
-          {QUALITY_OPTIONS.map((opt) => {
-            const isSelected = (settings.preferredQuality || "ask") === opt.id;
-            return (
-              <TouchableOpacity
-                key={opt.id}
-                style={[
-                  styles.qualityRow,
-                  isSelected && styles.qualityRowSelected,
-                ]}
-                onPress={() => handleSelectQuality(opt.id)}
-                activeOpacity={0.7}
-              >
-                <View style={styles.qualityRowLeft}>
-                  <View style={styles.qualityTitleRow}>
-                    <Text style={styles.qualityRowTitle}>{opt.label}</Text>
-                    <View
-                      style={[
-                        styles.qualityBadge,
-                        { backgroundColor: opt.badgeColor },
-                      ]}
-                    >
-                      <Text style={styles.qualityBadgeText}>{opt.badge}</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.qualityRowDesc}>{opt.desc}</Text>
-                </View>
-                <View
-                  style={[
-                    styles.radioCircle,
-                    isSelected && styles.radioCircleSelected,
-                  ]}
-                >
-                  {isSelected && (
-                    <Ionicons name="checkmark" size={13} color="#000000" />
-                  )}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </AppBottomSheet>
-
-      {/* 2. SUPPORTED PLATFORMS SHEET */}
+      {/* SUPPORTED PLATFORMS SHEET */}
       <AppBottomSheet
         visible={activeSheet === "platforms"}
         onClose={() => setActiveSheet("none")}
@@ -560,7 +438,7 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
         ))}
       </AppBottomSheet>
 
-      {/* 3. PRIVACY & FAIR-USE POLICY SHEET */}
+      {/* PRIVACY & FAIR-USE POLICY SHEET */}
       <AppBottomSheet
         visible={activeSheet === "policy"}
         onClose={() => setActiveSheet("none")}
@@ -606,7 +484,7 @@ export function SettingsContent({ embedded = false }: SettingsContentProps) {
         </View>
       </AppBottomSheet>
 
-      {/* 4. DEVELOPER SERVER SHEET */}
+      {/* DEVELOPER SERVER SHEET */}
       <AppBottomSheet
         visible={activeSheet === "server"}
         onClose={() => setActiveSheet("none")}
@@ -663,7 +541,7 @@ export default function SettingsScreen() {
     router.replace({ pathname: "/", params: { tab: "2" } });
   }, [router]);
 
-  return <SettingsContent embedded={false} />;
+  return <SettingsContent />;
 }
 
 const styles = StyleSheet.create({
@@ -672,37 +550,28 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background, // Deep Dark #171717 matching refence/1.jpeg
   },
   headerContainer: {
-    paddingHorizontal: 20,
-    paddingBottom: 10,
-    backgroundColor: Colors.background,
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    paddingHorizontal: Design.space.base,
+    backgroundColor: "transparent",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(255,255,255,0.10)",
+  },
+  headerRow: {
+    minHeight: 52,
+    justifyContent: "center",
   },
   headerTitle: {
-    fontSize: 22,
+    fontSize: Design.type.screen,
     fontWeight: "700",
     color: "#FFFFFF",
     letterSpacing: -0.1,
   },
-  searchContainer: {
-    marginTop: 14,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: "#171717",
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 9,
-  },
-  searchInput: {
-    flex: 1,
-    color: "#FFFFFF",
-    fontSize: 14,
-    paddingVertical: 0,
-  },
   scroll: {
     flex: 1,
-  },
-  content: {
-    paddingTop: 2,
   },
 
   // Flat Minimalist Section Header from refence/1.jpeg
@@ -710,7 +579,7 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: "500",
     color: "#8E8E93",
-    paddingHorizontal: 20,
+    paddingHorizontal: Design.space.base,
     marginTop: 20,
     marginBottom: 6,
   },
@@ -720,9 +589,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
+    paddingHorizontal: Design.space.base,
     paddingVertical: 13,
-    minHeight: 48,
+    minHeight: Design.size.touch,
   },
   flatRowLeft: {
     flexDirection: "row",
@@ -808,69 +677,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
 
-  // Quality Selection Rows
-  qualityList: {
-    gap: 8,
-    paddingTop: 8,
-  },
-  qualityRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "#252528",
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
-  },
-  qualityRowSelected: {
-    borderColor: Colors.primary,
-    backgroundColor: "rgba(255, 193, 7, 0.08)",
-  },
-  qualityRowLeft: {
-    flex: 1,
-    marginRight: 12,
-  },
-  qualityTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  qualityRowTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#FFFFFF",
-  },
-  qualityBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 4,
-  },
-  qualityBadgeText: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: "#FFFFFF",
-  },
-  qualityRowDesc: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    marginTop: 3,
-  },
-  radioCircle: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
-    borderColor: "rgba(255, 255, 255, 0.3)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  radioCircleSelected: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-
   // Supported Platforms List
   platformRow: {
     flexDirection: "row",
@@ -915,7 +721,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
-    backgroundColor: "#252528",
+    backgroundColor: Design.color.raised,
     padding: 14,
     borderRadius: 14,
     borderWidth: 1,
@@ -942,7 +748,7 @@ const styles = StyleSheet.create({
   },
   serverInput: {
     flex: 1,
-    backgroundColor: "#252528",
+    backgroundColor: Design.color.raised,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.1)",
@@ -969,7 +775,7 @@ const styles = StyleSheet.create({
   },
   presetChip: {
     flex: 1,
-    backgroundColor: "#252528",
+    backgroundColor: Design.color.raised,
     borderRadius: 10,
     paddingVertical: 9,
     alignItems: "center",

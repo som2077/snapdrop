@@ -1,20 +1,35 @@
-import React from "react";
-import { StyleSheet, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { Design } from "../theme/design";
+import React, { type RefObject } from "react";
+import { BlurView } from "expo-blur";
+import { Platform, StyleSheet, View } from "react-native";
+import type { View as NativeView } from "react-native";
 
-/** Black glass finish compatible with existing native builds. */
+/** Dark sheet surface. Text and controls render above this layer. */
 export function SheetGlassBackground() {
+  return <View pointerEvents="none" style={styles.surface} />;
+}
+
+/** Blur the app behind a modal while keeping the sheet itself sharp. */
+export function SheetBlurBackdrop({
+  target,
+}: {
+  target?: RefObject<NativeView | null>;
+}) {
   return (
-    <View pointerEvents="none" style={styles.surface}>
-      <LinearGradient
-        colors={["#242426", "#141416", "#0B0B0D"]}
-        locations={[0, 0.32, 1]}
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <BlurView
         style={StyleSheet.absoluteFill}
+        tint="dark"
+        intensity={Platform.OS === "ios" ? 65 : 45}
+        blurTarget={target}
+        blurMethod={target ? "dimezisBlurViewSdk31Plus" : "none"}
       />
+      <View style={[StyleSheet.absoluteFill, styles.dim]} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  surface: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "#101012" },
+  surface: { ...StyleSheet.absoluteFill, backgroundColor: Design.color.sheet },
+  dim: { backgroundColor: Design.color.modalDim },
 });

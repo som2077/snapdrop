@@ -1,3 +1,4 @@
+import { Design } from "../theme/design";
 import React, { type RefObject } from "react";
 import { NavbarGlass } from "./NavbarGlass";
 import {
@@ -226,12 +227,12 @@ const styles = StyleSheet.create({
   tabBarInner: {
     flexDirection: "row",
     alignItems: "center",
-    height: 46,
-    paddingHorizontal: 12,
+    height: Design.size.nav,
+    paddingHorizontal: Design.space.md,
   },
   tabItem: {
     flex: 1,
-    height: 46,
+    height: Design.size.nav,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 0,

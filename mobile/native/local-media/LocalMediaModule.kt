@@ -1,8 +1,11 @@
 package com.socialdownloader.app
 
+import android.content.ClipboardManager
+import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaMuxer
 import android.net.Uri
+import android.os.Build
 import com.facebook.react.bridge.*
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import java.io.File
@@ -25,6 +28,20 @@ class LocalMediaModule(private val context: ReactApplicationContext) : ReactCont
 
   @ReactMethod fun addListener(eventName: String) {}
   @ReactMethod fun removeListeners(count: Double) {}
+
+  @ReactMethod fun clipboardTimestamp(promise: Promise) {
+    try {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        promise.resolve(null)
+        return
+      }
+      val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+      val timestamp = clipboard.primaryClipDescription?.timestamp ?: 0L
+      promise.resolve(if (timestamp > 0L) timestamp.toDouble() else null)
+    } catch (_: Exception) {
+      promise.resolve(null)
+    }
+  }
 
   @ReactMethod fun cancel() {
     cancelled.set(true)

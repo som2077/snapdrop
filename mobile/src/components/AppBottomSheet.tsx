@@ -1,4 +1,8 @@
-import { SheetGlassBackground } from "./SheetGlassBackground";
+import { Design } from "../theme/design";
+import {
+  SheetBlurBackdrop,
+  SheetGlassBackground,
+} from "./SheetGlassBackground";
 import React, { useEffect, useRef, useMemo, useState } from "react";
 import {
   View,
@@ -71,19 +75,22 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
     }
   }, [visible, panY]);
 
-  const dismiss = React.useCallback((callback?: () => void) => {
-    if (isClosingRef.current) return;
-    isClosingRef.current = true;
-    Animated.timing(panY, {
-      toValue: SCREEN_HEIGHT,
-      duration: 220,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start(() => {
-      onClose();
-      if (callback) callback();
-    });
-  }, [onClose, panY]);
+  const dismiss = React.useCallback(
+    (callback?: () => void) => {
+      if (isClosingRef.current) return;
+      isClosingRef.current = true;
+      Animated.timing(panY, {
+        toValue: SCREEN_HEIGHT,
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start(() => {
+        onClose();
+        if (callback) callback();
+      });
+    },
+    [onClose, panY],
+  );
 
   const panResponder = useMemo(() => {
     if (!enablePanDownToClose) {
@@ -169,6 +176,7 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
             },
           ]}
         >
+          <SheetBlurBackdrop />
           <TouchableOpacity
             style={styles.backdropDismiss}
             activeOpacity={1}
@@ -178,7 +186,9 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
 
         {/* Sheet card with keyboard elevation */}
         <KeyboardAvoidingView
-          behavior={avoidKeyboard && Platform.OS === "ios" ? "padding" : undefined}
+          behavior={
+            avoidKeyboard && Platform.OS === "ios" ? "padding" : undefined
+          }
           style={styles.keyboardContainer}
           pointerEvents="box-none"
         >
@@ -204,9 +214,15 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
                 <View style={styles.titleRow}>
                   <View style={styles.titleCol}>
                     {title && <Text style={styles.titleText}>{title}</Text>}
-                    {subtitle && <Text style={styles.subtitleText}>{subtitle}</Text>}
+                    {subtitle && (
+                      <Text style={styles.subtitleText}>{subtitle}</Text>
+                    )}
                   </View>
-                  {rightAction && <View style={styles.rightActionContainer}>{rightAction}</View>}
+                  {rightAction && (
+                    <View style={styles.rightActionContainer}>
+                      {rightAction}
+                    </View>
+                  )}
                 </View>
               )}
             </View>
@@ -227,7 +243,7 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0, 0, 0, 0.72)",
+    backgroundColor: "transparent",
   },
   backdropDismiss: {
     flex: 1,
@@ -237,12 +253,8 @@ const styles = StyleSheet.create({
   },
   sheetCard: {
     backgroundColor: "transparent",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255, 255, 255, 0.12)",
+    borderTopLeftRadius: Design.radius.sheet,
+    borderTopRightRadius: Design.radius.sheet,
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.35,
@@ -251,7 +263,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   dragHeaderArea: {
-    paddingHorizontal: 20,
+    paddingHorizontal: Design.space.lg,
     paddingTop: 10,
     paddingBottom: 6,
   },
@@ -295,11 +307,11 @@ const styles = StyleSheet.create({
     flexGrow: 0,
   },
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: Design.space.lg,
     paddingTop: 4,
   },
   staticContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: Design.space.lg,
     paddingTop: 4,
   },
 });

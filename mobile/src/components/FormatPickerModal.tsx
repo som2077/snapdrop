@@ -1,4 +1,8 @@
-import { SheetGlassBackground } from "./SheetGlassBackground";
+import { Design } from "../theme/design";
+import {
+  SheetBlurBackdrop,
+  SheetGlassBackground,
+} from "./SheetGlassBackground";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   View,
@@ -17,6 +21,7 @@ import {
   LayoutAnimation,
   UIManager,
   ActivityIndicator,
+  type View as NativeView,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -33,6 +38,7 @@ interface FormatPickerModalProps {
   onSelectFormat: (format: ExtractedFormat) => void;
   isDownloading?: boolean;
   startWithAllFormats?: boolean;
+  blurTarget?: React.RefObject<NativeView | null>;
 }
 
 const isUltraHD = (fmt?: ExtractedFormat | null): boolean => {
@@ -47,7 +53,6 @@ const isUltraHD = (fmt?: ExtractedFormat | null): boolean => {
   );
 };
 
-
 export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
   visible,
   loading = false,
@@ -56,6 +61,7 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
   onSelectFormat,
   isDownloading = false,
   startWithAllFormats = false,
+  blurTarget,
 }) => {
   const insets = useSafeAreaInsets();
   const [selectedFormat, setSelectedFormat] = useState<ExtractedFormat | null>(
@@ -82,45 +88,50 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
     }
   }, [visible, panY]);
 
-  const dismissSheet = useCallback((callback?: () => void) => {
-    Animated.timing(panY, {
-      toValue: SCREEN_HEIGHT,
-      duration: 220,
-      easing: Easing.in(Easing.cubic),
-      useNativeDriver: true,
-    }).start(() => {
-      onClose();
-      if (callback) callback();
-    });
-  }, [panY, onClose]);
+  const dismissSheet = useCallback(
+    (callback?: () => void) => {
+      Animated.timing(panY, {
+        toValue: SCREEN_HEIGHT,
+        duration: 220,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }).start(() => {
+        onClose();
+        if (callback) callback();
+      });
+    },
+    [panY, onClose],
+  );
 
-  const panResponder = useMemo(() =>
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, gestureState) => {
-        return Math.abs(gestureState.dy) > 5;
-      },
-      onPanResponderMove: (_, gestureState) => {
-        if (gestureState.dy > 0) {
-          panY.setValue(gestureState.dy);
-        } else {
-          panY.setValue(gestureState.dy * 0.15);
-        }
-      },
-      onPanResponderRelease: (_, gestureState) => {
-        if (gestureState.dy > 100 || gestureState.vy > 0.5) {
-          dismissSheet();
-        } else {
-          Animated.spring(panY, {
-            toValue: 0,
-            friction: 8,
-            tension: 65,
-            useNativeDriver: true,
-          }).start();
-        }
-      },
-    }),
-  [panY, dismissSheet]);
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: (_, gestureState) => {
+          return Math.abs(gestureState.dy) > 5;
+        },
+        onPanResponderMove: (_, gestureState) => {
+          if (gestureState.dy > 0) {
+            panY.setValue(gestureState.dy);
+          } else {
+            panY.setValue(gestureState.dy * 0.15);
+          }
+        },
+        onPanResponderRelease: (_, gestureState) => {
+          if (gestureState.dy > 100 || gestureState.vy > 0.5) {
+            dismissSheet();
+          } else {
+            Animated.spring(panY, {
+              toValue: 0,
+              friction: 8,
+              tension: 65,
+              useNativeDriver: true,
+            }).start();
+          }
+        },
+      }),
+    [panY, dismissSheet],
+  );
 
   const toggleMoreFormats = (show: boolean) => {
     if (
@@ -156,9 +167,10 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
     // Offer only formats actually returned by the extractor. Relabeling a
     // source stream does not create another resolution or an audio track.
     const audioList = media.formats?.filter((f) => f.type === "audio") || [];
-    const videoList = media.formats?.filter(
-      (f) => f.type === "video" || f.type === "video_mux",
-    ) || [];
+    const videoList =
+      media.formats?.filter(
+        (f) => f.type === "video" || f.type === "video_mux",
+      ) || [];
 
     // 4. Initial Bottomsheet selections matching Screenshot (Screenshot From 2026-10-26 20-53-24.png):
     // Music: Classic MP3 (clean label "Classic MP3", without filesize)
@@ -263,7 +275,13 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
           (allVideoFormats.length > 1 || allAudioFormats.length > 1),
       );
     }
-  }, [visible, media, startWithAllFormats, allVideoFormats.length, allAudioFormats.length]);
+  }, [
+    visible,
+    media,
+    startWithAllFormats,
+    allVideoFormats.length,
+    allAudioFormats.length,
+  ]);
 
   // Default select "MP4" (video) matching screenshot! Or "HD Photo" for photo posts!
   useEffect(() => {
@@ -365,6 +383,7 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
             },
           ]}
         >
+          <SheetBlurBackdrop target={blurTarget} />
           <TouchableOpacity
             style={styles.backdropDismiss}
             activeOpacity={1}
@@ -427,7 +446,9 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
                     </Text>
                     {(media.uploader || media.duration) && (
                       <Text style={styles.mediaSubtitle} numberOfLines={1}>
-                        {[media.uploader, media.duration].filter(Boolean).join(" · ")}
+                        {[media.uploader, media.duration]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </Text>
                     )}
                   </View>
@@ -875,7 +896,7 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
           <View
             style={[
               styles.bottomBar,
-              { paddingBottom: Math.max(insets.bottom, 16) },
+              { paddingBottom: Math.max(insets.bottom, 16) + 20 },
             ]}
           >
             <TouchableOpacity
@@ -912,17 +933,15 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0, 0, 0, 0.72)",
+    backgroundColor: "transparent",
   },
   backdropDismiss: {
     flex: 1,
   },
   sheetContainer: {
     backgroundColor: "transparent",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.12)",
+    borderTopLeftRadius: Design.radius.sheet,
+    borderTopRightRadius: Design.radius.sheet,
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: -8 },
     shadowOpacity: 0.65,
@@ -1192,19 +1211,19 @@ const styles = StyleSheet.create({
   bottomBar: {
     paddingHorizontal: 16,
     paddingTop: 12,
-    backgroundColor: "#1C1C1E",
+    backgroundColor: Design.color.sheet,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: "rgba(255, 255, 255, 0.08)",
   },
   downloadButton: {
-    backgroundColor: "#FF9F0A",
+    backgroundColor: "#FFFFFF",
     borderRadius: 24,
-    height: 50,
+    height: Design.size.button,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#FF9F0A",
+    shadowColor: "#000000",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 8,
     elevation: 3,
   },

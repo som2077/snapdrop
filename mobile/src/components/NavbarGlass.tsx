@@ -1,3 +1,4 @@
+import { Design } from "../theme/design";
 import React, { forwardRef, type RefObject } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { requireOptionalNativeModule } from "expo-modules-core";
@@ -37,7 +38,7 @@ export function NavbarGlass({ target }: { target?: RefObject<View | null> }) {
           blurReductionFactor={Platform.OS === "android" ? 2 : 1}
         />
       )}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: blur ? "rgba(0,0,0,0.72)" : "rgba(0,0,0,0.92)" }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: blur ? Design.color.glassTint : "rgba(0,0,0,0.92)" }]} />
 
     </View>
   );

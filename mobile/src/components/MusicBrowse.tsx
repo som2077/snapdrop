@@ -1,3 +1,4 @@
+import { Design } from "../theme/design";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -92,10 +93,10 @@ export function MusicBrowse({ onDownload }: { onDownload: (url: string) => void 
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#171717" },
-  content: { padding: 20, gap: 14, paddingBottom: 40 },
+  page: { flex: 1, backgroundColor: Design.color.homeCanvas },
+  content: { padding: Design.space.lg, gap: 14, paddingBottom: 40 },
   search: { flexDirection: "row", alignItems: "center", gap: 8 },
-  heading: { color: "#FFFFFF", fontSize: 16, fontWeight: "700", marginTop: 8 },
+  heading: { color: "#FFFFFF", fontSize: Design.type.section, fontWeight: "700", marginTop: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   thumb: { width: 52, height: 52, borderRadius: 6, backgroundColor: "#292929" },
   cover: { width: 150, height: 150, borderRadius: 8, marginBottom: 8, backgroundColor: "#292929" },

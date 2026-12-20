@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { ClipboardLinkRecord } from "../utils/clipboardAutoDetect";
 
 export interface DownloadItem {
   id: string;
@@ -17,6 +18,7 @@ export interface DownloadItem {
 
 const HISTORY_KEY = "@snapdrop_history";
 const SETTINGS_KEY = "@snapdrop_settings";
+const CLIPBOARD_LINK_KEY = "@snapdrop_last_clipboard_link_v1";
 const SITES_KEY = "@snapdrop_sites";
 const LEGACY_HISTORY_KEY = "@social_downloader_history";
 const LEGACY_SETTINGS_KEY = "@social_downloader_settings";
@@ -80,19 +82,47 @@ export interface AppSettings {
   backendUrl: string;
   autoDetectClipboard: boolean;
   saveToGallery: boolean;
-  preferredQuality?: string;
 }
 
 export const defaultSettings: AppSettings = {
   backendUrl: "https://snapdrop-api-production.up.railway.app",
   autoDetectClipboard: true,
   saveToGallery: true,
-  preferredQuality: "ask",
 };
 
 export const StorageService = {
   defaultSites,
   defaultSettings,
+
+  async getClipboardLinkRecord(): Promise<ClipboardLinkRecord | null> {
+    try {
+      const data = await AsyncStorage.getItem(CLIPBOARD_LINK_KEY);
+      if (!data) return null;
+      const record = JSON.parse(data);
+      if (
+        typeof record.url === "string" &&
+        typeof record.observedAt === "number" &&
+        typeof record.handled === "boolean"
+      ) {
+        return record;
+      }
+    } catch (e) {
+      console.warn("Error reading clipboard link state", e);
+    }
+    return null;
+  },
+
+  async saveClipboardLinkRecord(record: ClipboardLinkRecord | null): Promise<void> {
+    try {
+      if (record) {
+        await AsyncStorage.setItem(CLIPBOARD_LINK_KEY, JSON.stringify(record));
+      } else {
+        await AsyncStorage.removeItem(CLIPBOARD_LINK_KEY);
+      }
+    } catch (e) {
+      console.warn("Error saving clipboard link state", e);
+    }
+  },
 
   async getSettings(): Promise<AppSettings> {
     try {

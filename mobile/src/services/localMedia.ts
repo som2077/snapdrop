@@ -2,6 +2,7 @@ import { NativeEventEmitter, NativeModules, Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 
 type LocalMediaNative = {
+  clipboardTimestamp?(): Promise<number | null>;
   download(
     url: string,
     uri: string,
@@ -32,6 +33,13 @@ function transferUri(url: string): string {
 
 export const LocalMedia = {
   available: !!native,
+  async clipboardTimestamp(): Promise<number | null> {
+    try {
+      return (await native?.clipboardTimestamp?.()) ?? null;
+    } catch {
+      return null;
+    }
+  },
   cancel() {
     native?.cancel();
   },

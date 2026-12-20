@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "../theme/colors";
+import { Design } from "../theme/design";
 import { PermissionService } from "../services/permissionService";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -65,9 +66,8 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
     >
       <View style={styles.overlay}>
         <View style={styles.card}>
-          <View style={styles.topRule} />
           <View style={styles.iconCircle}>
-            <Ionicons name="shield-checkmark" size={30} color={Colors.primary} />
+            <Ionicons name="shield-checkmark" size={28} color={Colors.primary} />
           </View>
 
           <Text style={styles.title}>Welcome to SnapDrop</Text>
@@ -76,8 +76,8 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
           {/* Permissions List */}
           <View style={styles.list}>
             <View style={styles.item}>
-              <View style={[styles.itemIcon, { backgroundColor: "rgba(56, 189, 248, 0.15)" }]}>
-                <Ionicons name="images" size={20} color="#38BDF8" />
+              <View style={styles.itemIcon}>
+                <Ionicons name="images-outline" size={20} color={Colors.primary} />
               </View>
               <View style={styles.itemTextContainer}>
                 <Text style={styles.itemTitle}>Photos & Videos Gallery</Text>
@@ -85,9 +85,9 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
               </View>
             </View>
 
-            <View style={styles.item}>
-              <View style={[styles.itemIcon, { backgroundColor: "rgba(192, 132, 252, 0.15)" }]}>
-                <Ionicons name="musical-notes" size={20} color="#C084FC" />
+            <View style={[styles.item, Platform.OS !== "android" && styles.itemLast]}>
+              <View style={styles.itemIcon}>
+                <Ionicons name="musical-notes-outline" size={20} color={Colors.primary} />
               </View>
               <View style={styles.itemTextContainer}>
                 <Text style={styles.itemTitle}>Music & Audio Files</Text>
@@ -96,9 +96,9 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
             </View>
 
             {Platform.OS === "android" && (
-              <View style={styles.item}>
-                <View style={[styles.itemIcon, { backgroundColor: "rgba(16, 185, 129, 0.15)" }]}>
-                  <Ionicons name="notifications" size={20} color="#10B981" />
+              <View style={[styles.item, styles.itemLast]}>
+                <View style={styles.itemIcon}>
+                  <Ionicons name="notifications-outline" size={20} color={Colors.primary} />
                 </View>
                 <View style={styles.itemTextContainer}>
                   <Text style={styles.itemTitle}>Download Notifications</Text>
@@ -110,9 +110,10 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
 
           {/* Action Buttons */}
           <TouchableOpacity
-            style={styles.grantButton}
+            style={[styles.grantButton, requesting && styles.grantButtonDisabled]}
             onPress={handleGrant}
             disabled={requesting}
+            accessibilityRole="button"
             activeOpacity={0.85}
           >
             <Ionicons
@@ -129,6 +130,8 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
           <TouchableOpacity
             style={styles.skipButton}
             onPress={handleSkip}
+            disabled={requesting}
+            accessibilityRole="button"
             activeOpacity={0.7}
           >
             <Text style={styles.skipButtonText}>Not Now</Text>
@@ -146,97 +149,90 @@ export const InitialPermissionModal: React.FC<InitialPermissionModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.78)",
+    backgroundColor: Design.color.modalDim,
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: 20,
+    paddingHorizontal: Design.space.lg,
   },
   card: {
-    width: Math.min(SCREEN_WIDTH - 40, 360),
-    backgroundColor: "#000000",
-    borderRadius: 18,
-    paddingVertical: 24,
-    paddingHorizontal: 22,
+    width: Math.min(SCREEN_WIDTH - 40, 380),
+    backgroundColor: Design.color.card,
+    borderRadius: Design.radius.sheet,
+    paddingTop: Design.space.xl,
+    paddingBottom: Design.space.lg,
+    paddingHorizontal: Design.space.lg,
     alignItems: "center",
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255,255,255,0.18)",
+    borderColor: Design.color.hairline,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 16 },
-    shadowOpacity: 0.6,
-    shadowRadius: 24,
-    elevation: 25,
-  },
-  topRule: {
-    position: "absolute",
-    top: 0,
-    left: 22,
-    right: 22,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: "#1D9BF0",
+    shadowOpacity: 0.4,
+    shadowRadius: 20,
+    elevation: 20,
   },
   iconCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: "rgba(29, 155, 240, 0.14)",
-    borderWidth: 1,
-    borderColor: "rgba(29, 155, 240, 0.28)",
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: Colors.primaryMuted,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 14,
+    marginBottom: Design.space.base,
   },
   title: {
-    fontSize: 19,
+    fontSize: 21,
     fontWeight: "700",
     color: Colors.text,
     textAlign: "center",
-    marginBottom: 8,
+    marginBottom: Design.space.sm,
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 14,
     color: Colors.textSecondary,
     textAlign: "center",
-    lineHeight: 19,
-    marginBottom: 20,
-    paddingHorizontal: 6,
+    lineHeight: 20,
+    marginBottom: Design.space.xl,
+    paddingHorizontal: Design.space.sm,
   },
   list: {
     width: "100%",
-    marginBottom: 18,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(255,255,255,0.12)",
+    marginBottom: Design.space.xl,
+    paddingHorizontal: Design.space.md,
+    backgroundColor: Design.color.raised,
+    borderRadius: Design.radius.card,
   },
   item: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: 0,
+    alignItems: "center",
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(255,255,255,0.10)",
+    borderBottomColor: Design.color.hairline,
+  },
+  itemLast: {
+    borderBottomWidth: 0,
   },
   itemIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: Design.radius.menu,
+    backgroundColor: Colors.primaryMuted,
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 14,
-    marginTop: 2,
+    marginRight: Design.space.md,
   },
   itemTextContainer: {
     flex: 1,
   },
   itemTitle: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: "600",
     color: Colors.text,
-    marginBottom: 2,
+    marginBottom: Design.space.xs,
   },
   itemDesc: {
     fontSize: 12,
-    color: Colors.textMuted,
-    lineHeight: 16,
+    color: Colors.textSecondary,
+    lineHeight: 17,
   },
   grantButton: {
     width: "100%",
@@ -244,36 +240,35 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 12,
-    borderRadius: 999,
-    marginBottom: 10,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 6,
+    minHeight: Design.size.button,
+    borderRadius: Design.radius.pill,
+    marginBottom: Design.space.sm,
+  },
+  grantButtonDisabled: {
+    opacity: 0.6,
   },
 
   grantButtonText: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "700",
-    color: "#FFFFFF",
+    color: Colors.primaryText,
   },
   skipButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
+    minHeight: Design.size.touch,
+    paddingHorizontal: Design.space.base,
+    justifyContent: "center",
   },
   skipButtonText: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: "#1D9BF0",
+    fontSize: 14,
+    fontWeight: "600",
+    color: Colors.textSecondary,
   },
   fairUseFooterText: {
-    color: "#64748B",
-    fontSize: 10,
+    color: Colors.textMuted,
+    fontSize: 11,
     textAlign: "center",
-    marginTop: 14,
-    lineHeight: 14,
-    paddingHorizontal: 8,
+    marginTop: Design.space.sm,
+    lineHeight: 16,
+    paddingHorizontal: Design.space.sm,
   },
 });

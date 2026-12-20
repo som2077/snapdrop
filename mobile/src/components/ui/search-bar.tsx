@@ -57,6 +57,8 @@ export interface SearchBarProps extends Omit<TextInputProps, 'style'> {
   maxSuggestions?: number;
   /** Rendered inside the field on the right, e.g. a mic or filter button. */
   trailing?: React.ReactNode;
+  /** Hide the field outline while keeping its filled surface. */
+  borderless?: boolean;
   style?: StyleProp<ViewStyle>;
   /** Tailwind classes on the root (NativeWind / Uniwind). */
   className?: string | undefined;
@@ -99,6 +101,7 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
     filterSuggestions = true,
     maxSuggestions = 6,
     trailing,
+    borderless = false,
     style,
     value,
     defaultValue,
@@ -276,7 +279,7 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
               },
             ]}
           />
-          <Animated.View style={[styles.field, { borderRadius: r, backgroundColor: bg, borderColor }]}>
+          <Animated.View style={[styles.field, { borderRadius: r, backgroundColor: bg, borderColor, borderWidth: borderless ? 0 : 1.5 }]}>
             <View style={[styles.slot, { width: slot }]}>
               <Animated.View
                 style={{
