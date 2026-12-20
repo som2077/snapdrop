@@ -32,10 +32,10 @@ import { extractSupportedMediaUrl } from "../utils/sharedUrl";
 import { AdService } from "../services/adService";
 import { Colors } from "../theme/colors";
 import { LinearGradient } from "expo-linear-gradient";
+import { NavbarBlurTarget } from "../components/NavbarGlass";
 import { StandaloneTabBar } from "../components/CustomTabBar";
 import { HistoryContent } from "./history";
 import { SettingsContent } from "./settings";
-import { MusicBrowse } from "../components/MusicBrowse";
 import { SearchBar } from "@/components/ui/search-bar";
 import { Button } from "@/components/ui/button";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -135,7 +135,7 @@ const eventTimestamp = () => Date.now();
 export default function DownloaderScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [musicTab, setMusicTab] = useState(false);
+  const navbarBlurTarget = useRef<View>(null);
   const [currentView, setCurrentView] = useState<ScreenView>("home");
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -218,6 +218,7 @@ export default function DownloaderScreen() {
   const { width: screenWidth } = useWindowDimensions();
   const pagerRef = useRef<ScrollView>(null);
   const [activeTab, setActiveTab] = useState(0);
+  const [librarySelecting, setLibrarySelecting] = useState(false);
 
   const isProgrammaticScroll = useRef(false);
 
@@ -309,31 +310,33 @@ export default function DownloaderScreen() {
     handleFetch(cleanUrl, true);
   };
 
+  const lastDetectedClipboard = useRef<string | null>(null);
   const checkClipboard = async () => {
-    const settings = await StorageService.getSettings();
-    if (!settings.autoDetectClipboard) return;
-
+    if (AppState.currentState !== "active") return;
     try {
-      const hasString = await Clipboard.hasStringAsync();
-      if (hasString) {
-        const text = await Clipboard.getStringAsync();
-        const match = text.match(/https?:\/\/[^\s]+/);
-        if (match && match[0]) {
-          const matched = match[0];
-          const validation = SecurityValidator.validateIncomingUrl(matched);
-
-          if (
-            validation.isValid &&
-            validation.cleanUrl &&
-            validation.cleanUrl !== lastProcessedUrl.current &&
-            validation.cleanUrl !== url
-          ) {
-            setClipboardDetectedUrl(validation.cleanUrl);
-          }
-        }
+      const settings = await StorageService.getSettings();
+      if (!settings.autoDetectClipboard) return;
+      const text = await Clipboard.getStringAsync();
+      if (AppState.currentState !== "active") return;
+      const cleanUrl = extractSupportedMediaUrl(text);
+      if (!cleanUrl) {
+        lastDetectedClipboard.current = null;
+        setClipboardDetectedUrl(null);
+        return;
       }
+      if (cleanUrl === lastDetectedClipboard.current) return;
+      // Preserve an open format picker or active download.
+      if (loading || isDownloading || formatModalVisible) return;
+      lastDetectedClipboard.current = cleanUrl;
+      if (cleanUrl === lastProcessedUrl.current) return;
+      lastProcessedUrl.current = cleanUrl;
+      lastProcessedTime.current = eventTimestamp();
+      setCurrentView("home");
+      setUrl(cleanUrl);
+      setClipboardDetectedUrl(null);
+      void handleFetch(cleanUrl);
     } catch {
-      // Ignore clipboard error
+      // Clipboard permission can be denied by the operating system.
     }
   };
 
@@ -828,11 +831,15 @@ export default function DownloaderScreen() {
       }
     });
 
+    const clipboardSubscription = Clipboard.addClipboardListener(() => {
+      if (AppState.currentState === "active") void onClipboardCheck();
+    });
     const clipboardFrame = requestAnimationFrame(() => { void onClipboardCheck(); });
 
     return () => {
       subscription.remove();
       appStateSub.remove();
+      clipboardSubscription.remove();
       cancelAnimationFrame(clipboardFrame);
     };
   }, []);
@@ -1242,7 +1249,7 @@ export default function DownloaderScreen() {
       />
 
       {/* WhatsApp / Telegram-Style Real-time Horizontal Swipe Pager */}
-      <View style={styles.pagerWrapper}>
+      <NavbarBlurTarget ref={navbarBlurTarget} style={styles.pagerWrapper}>
         <ScrollView
           ref={pagerRef}
           horizontal
@@ -1259,11 +1266,11 @@ export default function DownloaderScreen() {
         >
           {/* TAB 0: DOWNLOAD */}
           <View style={[styles.pagerPage, { width: screenWidth, backgroundColor: "#171717" }]}>
-            <View style={[styles.simpleHome, musicTab && { flex: 1 }]}>
-              <View style={[styles.simpleHero, musicTab && { minHeight: 0, paddingBottom: 0 }, { paddingTop: insets.top + 12 }]}>
+            <View style={styles.simpleHome}>
+              <View style={[styles.simpleHero, { paddingTop: insets.top + 12 }]}>
                 <Image
                   source={require("../../assets/images/hero_banner.png")}
-                  style={[styles.simpleHeroImage, musicTab && { opacity: 0 }]}
+                  style={styles.simpleHeroImage}
                   resizeMode="cover"
                 />
                 <LinearGradient
@@ -1271,48 +1278,21 @@ export default function DownloaderScreen() {
                   locations={[0, 0.55, 1]}
                   style={StyleSheet.absoluteFill}
                 />
-                <View style={styles.simpleTabs}>
-                  {["Search", "YouTube", "Music", "More"].map((label, index) => (
-                    <TouchableOpacity
-                      key={label}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: index === (musicTab ? 2 : 0) }}
-                      style={[styles.simpleTab, index === (musicTab ? 2 : 0) && styles.simpleTabActive]}
-                      onPress={() => {
-                        if (index === 0) { setMusicTab(false); return; }
-                        if (index === 2) { setMusicTab(true); return; }
-                        if (index === 1) {
-                          const appUrl = index === 1 ? "youtube://" : "youtubemusic://";
-                          const webUrl = index === 1 ? "https://www.youtube.com/" : "https://music.youtube.com/";
-                          Linking.openURL(appUrl).catch(() =>
-                            Linking.openURL(webUrl).catch(() => Alert.alert("Could not open YouTube"))
-                          );
-                        } else Alert.alert("More", undefined, [
-                          { text: "Sites", onPress: () => setCurrentView("sites") },
-                          { text: "Library", onPress: () => handleTabPress(1) },
-                          { text: "Settings", onPress: () => handleTabPress(2) },
-                          { text: "Cancel", style: "cancel" },
-                        ]);
-                      }}
-                    >
-                      <Text style={[styles.simpleTabText, index === (musicTab ? 2 : 0) && { color: "#FFFFFF" }]}>{label}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-                {!musicTab && <>
                 <Text style={styles.simpleTitle}>SnapTube</Text>
                 <View style={styles.simpleSearchRow}>
                   <Ionicons name="arrow-down-outline" size={21} color="#777777" />
                   <SearchBar
                     style={{ flex: 1 }}
-                    variant="default"
+                    variant="filled"
                     size="md"
+                    accent="#FFC107"
+                    showCancel={false}
+                    accessibilityLabel="Media link or search"
                     placeholder="Search to download"
                     value={url}
                     onChangeText={setUrl}
                     autoCapitalize="none"
                     autoCorrect={false}
-                    showCancel={false}
                     returnKeyType="search"
                     onSubmitEditing={() => handleFetch()}
                   />
@@ -1325,12 +1305,9 @@ export default function DownloaderScreen() {
                     <Ionicons name="search" size={21} color="#000000" />
                   </Button>
                 </View>
-                </>}
               </View>
-              {musicTab && <MusicBrowse onDownload={(link) => { setUrl(link); handleFetch(link); }} />}
             </View>
             <ScrollView
-              style={musicTab ? { display: "none" } : undefined}
               contentContainerStyle={styles.homeScrollContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
@@ -1688,6 +1665,7 @@ export default function DownloaderScreen() {
             <HistoryContent
               embedded
               isActive={activeTab === 1}
+              onSelectingChange={setLibrarySelecting}
               onGoToDownload={() => handleTabPress(0)}
             />
           </View>
@@ -1697,10 +1675,10 @@ export default function DownloaderScreen() {
             <SettingsContent embedded />
           </View>
         </ScrollView>
-      </View>
+      </NavbarBlurTarget>
 
       {/* Standalone Tab Bar (Bottom Navbar) */}
-      <StandaloneTabBar activeIndex={activeTab} onTabPress={handleTabPress} />
+      {!librarySelecting && <StandaloneTabBar activeIndex={activeTab} onTabPress={handleTabPress} blurTarget={navbarBlurTarget} />}
 
       {/* Format Selection Bottom Sheet Modal */}
       <FormatPickerModal
@@ -1798,7 +1776,27 @@ const styles = StyleSheet.create({
   simpleTabActive: { borderBottomColor: "#FFC107" },
   simpleTabText: { color: "#999999", fontSize: 14, fontWeight: "700" },
   simpleTitle: { color: "#FFC107", fontSize: 38, fontWeight: "800", textAlign: "center", marginTop: 72, marginBottom: 34 },
-  simpleSearchRow: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 32, borderWidth: 1, borderColor: "#383838", paddingLeft: 16, paddingRight: 6, paddingVertical: 6, backgroundColor: "#1A1A1A" },
+  simpleSearchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 30,
+    borderWidth: 1,
+    borderColor: "#343434",
+    paddingLeft: 18,
+    paddingRight: 6,
+    paddingVertical: 6,
+    backgroundColor: "#191919",
+  },
+  simpleSearchInput: {
+    flex: 1,
+    minWidth: 0,
+    height: 44,
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+    fontSize: 16,
+    color: "#FFFFFF",
+  },
   frontHeader: { paddingHorizontal: 16, paddingBottom: 14, gap: 12 },
   frontBrandRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   frontBrandIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#171717", alignItems: "center", justifyContent: "center" },

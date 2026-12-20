@@ -1,5 +1,6 @@
 import React, {
   useState,
+  useRef,
   useCallback,
   useMemo,
   useEffect,
@@ -25,6 +26,7 @@ import { MediaPlayerModal } from "../components/MediaPlayerModal";
 import { VinylThumbnail } from "../components/VinylThumbnail";
 import { BannerAdComponent } from "../components/BannerAdComponent";
 import { AppBottomSheet } from "../components/AppBottomSheet";
+import { NavbarBlurTarget, NavbarGlass } from "../components/NavbarGlass";
 import { Colors } from "../theme/colors";
 import { SearchBar } from "../components/ui/search-bar";
 import { saveMediaToGallery } from "../services/gallery";
@@ -50,18 +52,26 @@ export interface HistoryContentProps {
   embedded?: boolean;
   isActive?: boolean;
   onGoToDownload?: () => void;
+  onSelectingChange?: (selecting: boolean) => void;
 }
 
 export function HistoryContent({
   embedded = false,
   isActive = true,
   onGoToDownload,
+  onSelectingChange,
 }: HistoryContentProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const headerBlurTarget = useRef<View>(null);
+  const [headerHeight, setHeaderHeight] = useState(150);
   const [history, setHistory] = useState<DownloadItem[]>([]);
   const [filterType, setFilterType] = useState<FilterType>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  useEffect(() => onSelectingChange?.(selecting), [selecting, onSelectingChange]);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [selectedItem, setSelectedItem] = useState<DownloadItem | null>(null);
   const [actionMenuItem, setActionMenuItem] = useState<DownloadItem | null>(
     null,
@@ -214,6 +224,43 @@ export function HistoryContent({
     );
   };
 
+  const toggleSelected = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const exitSelection = () => {
+    setSelecting(false);
+    setSelectedIds(new Set());
+  };
+
+  const deleteSelected = () => {
+    const items = history.filter(item => selectedIds.has(item.id));
+    if (!items.length) return;
+    Alert.alert("Delete downloads?", `Permanently delete ${items.length} selected file(s) from the app?`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: async () => {
+        const deleted = new Set<string>();
+        for (const item of items) {
+          try {
+            if (item.fileUri) {
+              const info = await FileSystem.getInfoAsync(item.fileUri);
+              if (info.exists) await FileSystem.deleteAsync(item.fileUri);
+            }
+            await StorageService.removeHistoryItem(item.id);
+            deleted.add(item.id);
+          } catch { /* Keep failed items available for retry. */ }
+        }
+        setHistory(prev => prev.filter(item => !deleted.has(item.id)));
+        exitSelection();
+        if (deleted.size !== items.length) Alert.alert("Delete incomplete", "Some files could not be deleted.");
+      }},
+    ]);
+  };
+
   const renderMediaCard = (item: DownloadItem, height: number) => {
     const isAudio = item.mediaType === "audio";
     const isVideo = item.mediaType === "video";
@@ -222,11 +269,18 @@ export function HistoryContent({
       <TouchableOpacity
         key={item.id}
         style={styles.mediaCard}
-        onPress={() => handleCardPress(item)}
-        onLongPress={() => setActionMenuItem(item)}
+        onPress={() => selecting ? toggleSelected(item.id) : handleCardPress(item)}
+        onLongPress={() => selecting ? toggleSelected(item.id) : setActionMenuItem(item)}
         activeOpacity={0.88}
       >
-        {item.thumbnail ? (
+        {selecting && <View style={[styles.checkCircle, selectedIds.has(item.id) && styles.checkActive]}>
+          {selectedIds.has(item.id) && <Ionicons name="checkmark" size={16} color="#000000" />}
+        </View>}
+        {isAudio ? (
+          <View style={styles.audioPlaceholderBg}>
+            <VinylThumbnail uri={item.thumbnail} size={64} isSpinning={false} />
+          </View>
+        ) : item.thumbnail ? (
           <Image
             source={{ uri: item.thumbnail }}
             style={styles.cardImage}
@@ -247,7 +301,6 @@ export function HistoryContent({
         )}
 
         <View style={styles.rowContent}>
-          <Text style={styles.rowEyebrow}>{item.platform.toUpperCase()} · {isAudio ? "AUDIO" : isVideo ? "VIDEO" : "PHOTO"}</Text>
           <Text style={styles.cardTitle} numberOfLines={2}>
             {item.title}
           </Text>
@@ -256,13 +309,13 @@ export function HistoryContent({
               {missingFileIds.has(item.id) ? "File removed" : item.fileSize || "Saved"}{item.quality ? ` · ${item.quality}` : ""}
             </Text>
 
-            <TouchableOpacity
+            {!selecting && <TouchableOpacity
               style={styles.cardMenuIcon}
               onPress={() => setActionMenuItem(item)}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Ionicons name="ellipsis-horizontal" size={16} color="#FFFFFF" />
-            </TouchableOpacity>
+              <Ionicons name="ellipsis-horizontal" size={20} color="#AAAAAA" />
+            </TouchableOpacity>}
           </View>
         </View>
       </TouchableOpacity>
@@ -277,55 +330,13 @@ export function HistoryContent({
         backgroundColor="#000000"
       />
 
-      {/* Settings-Calibrated Header & Segmented Filter Bar */}
-      <View
-        style={[styles.header, { paddingTop: Math.max(insets.top, 16) + 10 }]}
-      >
-        <View style={styles.headerTopRow}>
-          <SearchBar
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            onClear={() => setSearchQuery("")}
-            placeholder="Search downloads"
-            variant="filled"
-            size="md"
-            showCancel={false}
-            style={{ flex: 1 }}
-          />
-        </View>
-
-        <View style={styles.segmentedControl}>
-          {CATEGORY_TABS.map((tab) => {
-            const isActive = filterType === tab.id;
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                onPress={() => setFilterType(tab.id)}
-                style={[
-                  styles.segmentItem,
-                  isActive && styles.segmentItemActive,
-                ]}
-                activeOpacity={0.8}
-              >
-                <Text
-                  style={[
-                    styles.segmentText,
-                    isActive && styles.segmentTextActive,
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* Timeline list or empty state */}
+      {/* The list scrolls underneath the fixed glass header. */}
+      <NavbarBlurTarget ref={headerBlurTarget} style={{ flex: 1 }}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.timelineContent,
+          { paddingTop: headerHeight },
           filteredItems.length === 0 && styles.emptyScrollContent,
         ]}
       >
@@ -372,6 +383,62 @@ export function HistoryContent({
         {/* Subtle History Banner Ad */}
         <BannerAdComponent />
       </ScrollView>
+      </NavbarBlurTarget>
+
+      <View onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)} style={[styles.header, { paddingTop: embedded ? Math.max(insets.top, 16) + 10 : 14 }]}>
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
+          <NavbarGlass target={headerBlurTarget} />
+        </View>
+        <View style={styles.downloadHeader}>
+          {selecting ? (
+            <>
+              <TouchableOpacity accessibilityLabel="Cancel selection" onPress={exitSelection} style={styles.headerIcon}>
+                <Ionicons name="close" size={25} color="#FFFFFF" />
+              </TouchableOpacity>
+              <Text style={styles.downloadHeading}>{selectedIds.size} items</Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.downloadHeading}>Downloads</Text>
+              <TouchableOpacity accessibilityLabel="Filter downloads" onPress={() => setFilterOpen(!filterOpen)} style={styles.headerIcon}>
+                <Ionicons name="filter-outline" size={23} color={filterType === "all" ? "#FFFFFF" : Colors.primary} />
+              </TouchableOpacity>
+              <TouchableOpacity accessibilityLabel="Select downloads to delete" onPress={() => { setFilterOpen(false); setSelecting(true); }} style={styles.headerIcon}>
+                <Ionicons name="trash-outline" size={23} color="#FFFFFF" />
+              </TouchableOpacity>
+
+            </>
+          )}
+        </View>
+        {!selecting && <SearchBar value={searchQuery} onChangeText={setSearchQuery}
+          placeholder="Search downloads" variant="filled" showCancel={false} style={{ marginBottom: 10 }} />}
+        {selecting && <TouchableOpacity style={styles.selectAllRow} onPress={() => {
+          const all = filteredItems.length > 0 && filteredItems.every(item => selectedIds.has(item.id));
+          setSelectedIds(all ? new Set() : new Set(filteredItems.map(item => item.id)));
+        }}>
+          <View style={[styles.checkCircle, filteredItems.length > 0 && filteredItems.every(item => selectedIds.has(item.id)) && styles.checkActive]} />
+          <Text style={{ color: "#FFFFFF" }}>Select all</Text>
+        </TouchableOpacity>}
+        {filterOpen && !selecting && <View style={styles.filterMenu}>
+          {([
+            ["audio", "Music only", "musical-notes-outline"],
+            ["video", "Video only", "play-circle-outline"],
+            ["image", "Picture etc.", "image-outline"],
+            ["all", "All downloads", "grid-outline"],
+          ] as const).map(([id, label, icon]) => (
+            <TouchableOpacity key={id} style={styles.filterOption} onPress={() => { setFilterType(id); setFilterOpen(false); }}>
+              <Ionicons name={icon} size={22} color={filterType === id ? Colors.primary : "#FFFFFF"} />
+              <Text style={{ color: "#FFFFFF", fontSize: 15 }}>{label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>}
+      </View>
+      {filterOpen && <TouchableOpacity accessibilityLabel="Close filter menu" style={styles.menuDismiss} activeOpacity={1} onPress={() => setFilterOpen(false)} />}
+
+      {selecting && <TouchableOpacity disabled={!selectedIds.size} onPress={deleteSelected}
+        style={[styles.bulkDelete, embedded && { marginBottom: insets.bottom + 12 }, !selectedIds.size && { opacity: 0.45 }]}>
+        <Text style={{ color: "#FFFFFF", fontWeight: "700" }}>Delete</Text>
+      </TouchableOpacity>}
 
       {/* In-App Media Player Modal (Audio / Video / Photo) */}
       {selectedItem && (
@@ -614,6 +681,16 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
+  downloadHeader: { flexDirection: "row", alignItems: "center", minHeight: 52 },
+  downloadHeading: { color: "#FFFFFF", fontSize: 19, fontWeight: "700", flex: 1 },
+  headerIcon: { width: 42, height: 44, alignItems: "center", justifyContent: "center" },
+  filterMenu: { position: "absolute", right: 50, top: "100%", width: 190, backgroundColor: "#303030", borderRadius: 10, paddingVertical: 4, zIndex: 20, elevation: 12 },
+  filterOption: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, height: 48 },
+  menuDismiss: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, zIndex: 4 },
+  selectAllRow: { flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 12 },
+  checkCircle: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: "#666666", backgroundColor: "#272727", marginRight: 10, alignItems: "center", justifyContent: "center" },
+  checkActive: { backgroundColor: "#FFC107", borderColor: "#FFC107" },
+  bulkDelete: { marginHorizontal: 14, marginBottom: 12, padding: 16, borderRadius: 30, alignItems: "center", backgroundColor: "#A52A2A" },
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -623,7 +700,14 @@ const styles = StyleSheet.create({
   // Top Header (Settings-Calibrated & Segmented Control)
   // ------------------------------------
   header: {
-    backgroundColor: Colors.background,
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    backgroundColor: "transparent",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(255,255,255,0.10)",
     paddingHorizontal: 16,
     paddingBottom: 0,
   },

@@ -1,4 +1,5 @@
-import React from "react";
+import React, { type RefObject } from "react";
+import { NavbarGlass } from "./NavbarGlass";
 import {
   View,
   TouchableOpacity,
@@ -56,11 +57,13 @@ const TAB_CONFIGS: Record<string, TabConfig> = {
 export interface StandaloneTabBarProps {
   activeIndex: number;
   onTabPress: (index: number) => void;
+  blurTarget?: RefObject<View | null>;
 }
 
 export const StandaloneTabBar: React.FC<StandaloneTabBarProps> = ({
   activeIndex,
   onTabPress,
+  blurTarget,
 }) => {
   const insets = useSafeAreaInsets();
   const tabs: { key: string; config: TabConfig }[] = [
@@ -73,6 +76,7 @@ export const StandaloneTabBar: React.FC<StandaloneTabBarProps> = ({
 
   return (
     <View style={[styles.tabBarContainer, { paddingBottom: bottomInset }]}>
+      <NavbarGlass target={blurTarget} />
       <View style={styles.tabBarInner}>
         {tabs.map((tab, idx) => {
           const isFocused = activeIndex === idx;
@@ -208,10 +212,15 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
 
 const styles = StyleSheet.create({
   tabBarContainer: {
-    backgroundColor: "rgba(0, 0, 0, 0.94)",
+    backgroundColor: "transparent",
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 5,
     paddingTop: 6,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(255, 255, 255, 0.14)",
+    borderTopColor: "rgba(255, 255, 255, 0.10)",
     overflow: "hidden",
   },
   tabBarInner: {
@@ -236,7 +245,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   iconContainerActive: {
-    backgroundColor: "rgba(255, 255, 255, 0.14)",
+    backgroundColor: "rgba(255, 255, 255, 0.09)",
   },
   lottieIcon: {
     width: 25,
