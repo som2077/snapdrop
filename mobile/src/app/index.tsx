@@ -35,6 +35,11 @@ import { LinearGradient } from "expo-linear-gradient";
 import { StandaloneTabBar } from "../components/CustomTabBar";
 import { HistoryContent } from "./history";
 import { SettingsContent } from "./settings";
+import { MusicBrowse } from "../components/MusicBrowse";
+import { SearchBar } from "@/components/ui/search-bar";
+import { Button } from "@/components/ui/button";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Sharing from "expo-sharing";
 
 
 type ScreenView = "home" | "search" | "sites";
@@ -129,11 +134,14 @@ const eventTimestamp = () => Date.now();
 
 export default function DownloaderScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [musicTab, setMusicTab] = useState(false);
   const [currentView, setCurrentView] = useState<ScreenView>("home");
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [mediaData, setMediaData] = useState<ExtractedMedia | null>(null);
   const [formatModalVisible, setFormatModalVisible] = useState(false);
+  const [openSharedQualityList, setOpenSharedQualityList] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [currentDownloadTitle, setCurrentDownloadTitle] = useState("");
@@ -142,7 +150,6 @@ export default function DownloaderScreen() {
   >(null);
   const lastProcessedUrl = useRef<string>("");
   const lastProcessedTime = useRef<number>(0);
-  const searchInputRef = useRef<TextInput>(null);
 
   // Sites Management state (3.jpeg, 4.jpeg, 5.jpeg)
   const [sites, setSites] = useState<SiteItem[]>(DEFAULT_SITES);
@@ -204,12 +211,14 @@ export default function DownloaderScreen() {
     fetchUrl?: string;
     text?: string;
     url?: string;
+    shareId?: string;
     tab?: string;
   }>();
 
   const { width: screenWidth } = useWindowDimensions();
   const pagerRef = useRef<ScrollView>(null);
   const [activeTab, setActiveTab] = useState(0);
+
   const isProgrammaticScroll = useRef(false);
 
   const handleTabPress = (index: number) => {
@@ -249,6 +258,13 @@ export default function DownloaderScreen() {
   const handleIncomingUrl = ({ url: incomingUrl }: { url: string }) => {
     console.log("[SnapDrop] handleIncomingUrl event:", incomingUrl);
     if (incomingUrl) {
+      if (incomingUrl.includes("://expo-sharing")) {
+        const sharedText = Sharing.getSharedPayloads().find((payload) =>
+          payload.shareType === "text" || payload.shareType === "url"
+        )?.value;
+        if (sharedText) processSharedText(sharedText, eventTimestamp());
+        return;
+      }
       processSharedText(incomingUrl, eventTimestamp());
     }
   };
@@ -284,12 +300,13 @@ export default function DownloaderScreen() {
     }
     lastProcessedUrl.current = cleanUrl;
     lastProcessedTime.current = now;
+    Sharing.clearSharedPayloads();
 
     // Navigate to home so the result card & format modal are visible
     setCurrentView("home");
     setUrl(cleanUrl);
     setFormatModalVisible(true);
-    handleFetch(cleanUrl);
+    handleFetch(cleanUrl, true);
   };
 
   const checkClipboard = async () => {
@@ -320,7 +337,7 @@ export default function DownloaderScreen() {
     }
   };
 
-  const handleFetch = async (targetUrl?: string) => {
+  const handleFetch = async (targetUrl?: string, fromShare = false) => {
     let toFetch = (targetUrl || url).trim();
     if (!toFetch) {
       Alert.alert(
@@ -351,6 +368,7 @@ export default function DownloaderScreen() {
     toFetch = validation.cleanUrl;
 
     setLoading(true);
+    setOpenSharedQualityList(fromShare);
     setMediaData(null);
     setFormatModalVisible(true);
     setClipboardDetectedUrl(null);
@@ -825,7 +843,7 @@ export default function DownloaderScreen() {
     if (incoming) {
       onSharedText(incoming, eventTimestamp());
     }
-  }, [routerParams?.fetchUrl, routerParams?.text, routerParams?.url]);
+  }, [routerParams?.fetchUrl, routerParams?.text, routerParams?.url, routerParams?.shareId]);
 
   if (currentView === "sites") {
     return (
@@ -1060,46 +1078,31 @@ export default function DownloaderScreen() {
             <Ionicons name="arrow-back" size={24} color={Colors.text} />
           </TouchableOpacity>
 
-          <View style={styles.activeSearchInputBox}>
-            <TextInput
-              ref={searchInputRef}
-              style={styles.activeSearchInput}
-              placeholder="Search to download"
-              placeholderTextColor={Colors.textMuted}
-              value={url}
-              onChangeText={setUrl}
-              autoFocus
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="search"
-              onSubmitEditing={() => handleFetch()}
-            />
-
-            {url.length > 0 && (
-              <TouchableOpacity
-                onPress={() => setUrl("")}
-                style={styles.clearSearchBtn}
-              >
-                <Ionicons
-                  name="close-circle"
-                  size={18}
-                  color={Colors.textMuted}
-                />
-              </TouchableOpacity>
-            )}
-
-            <TouchableOpacity
-              style={styles.activeSearchSubmit}
-              onPress={() => handleFetch()}
-              disabled={loading}
-            >
-              {loading ? (
-                <ActivityIndicator color={Colors.primary} size="small" />
-              ) : (
-                <Ionicons name="search" size={18} color={Colors.primary} />
-              )}
-            </TouchableOpacity>
-          </View>
+          <SearchBar
+            style={{ flex: 1 }}
+            variant="filled"
+            size="md"
+            placeholder="Search or paste a media link"
+            value={url}
+            onChangeText={setUrl}
+            autoFocus
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            showCancel={false}
+            loading={loading}
+            onSubmitEditing={() => handleFetch()}
+          />
+          <Button
+            variant="accent"
+            size="icon"
+            pill
+            accessibilityLabel="Fetch media"
+            disabled={loading || !url.trim()}
+            onPress={() => handleFetch()}
+          >
+            <Ionicons name="arrow-forward" size={20} color={Colors.primaryText} />
+          </Button>
         </View>
 
         {/* Sleek inline loading strip for Search View */}
@@ -1213,6 +1216,7 @@ export default function DownloaderScreen() {
         {/* Format Picker Modal */}
         <FormatPickerModal
           visible={formatModalVisible}
+          startWithAllFormats={openSharedQualityList}
           loading={loading}
           media={mediaData}
           onClose={() => {
@@ -1254,130 +1258,83 @@ export default function DownloaderScreen() {
           contentContainerStyle={{ width: screenWidth * 3 }}
         >
           {/* TAB 0: DOWNLOAD */}
-          <View style={[styles.pagerPage, { width: screenWidth }]}>
-            {/* Hero Background Banner matching 1.jpeg */}
-            <View style={styles.heroBackgroundContainer} pointerEvents="none">
-              <Image
-                source={require("../../assets/images/hero_banner.png")}
-                style={[
-                  styles.heroBackgroundImage,
-                  {
-                    width: screenWidth,
-                    height: screenWidth * (1376 / 768),
-                  },
-                ]}
-                resizeMode="cover"
-              />
-              <LinearGradient
-                colors={[
-                  "rgba(0, 0, 0, 0.12)",
-                  "rgba(0, 0, 0, 0.0)",
-                  "rgba(0, 0, 0, 0.65)",
-                  "#000000",
-                ]}
-                locations={[0, 0.22, 0.75, 1]}
-                style={StyleSheet.absoluteFill}
-              />
+          <View style={[styles.pagerPage, { width: screenWidth, backgroundColor: "#171717" }]}>
+            <View style={[styles.simpleHome, musicTab && { flex: 1 }]}>
+              <View style={[styles.simpleHero, musicTab && { minHeight: 0, paddingBottom: 0 }, { paddingTop: insets.top + 12 }]}>
+                <Image
+                  source={require("../../assets/images/hero_banner.png")}
+                  style={[styles.simpleHeroImage, musicTab && { opacity: 0 }]}
+                  resizeMode="cover"
+                />
+                <LinearGradient
+                  colors={["rgba(0,0,0,0.68)", "rgba(0,0,0,0.75)", "#171717"]}
+                  locations={[0, 0.55, 1]}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View style={styles.simpleTabs}>
+                  {["Search", "YouTube", "Music", "More"].map((label, index) => (
+                    <TouchableOpacity
+                      key={label}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: index === (musicTab ? 2 : 0) }}
+                      style={[styles.simpleTab, index === (musicTab ? 2 : 0) && styles.simpleTabActive]}
+                      onPress={() => {
+                        if (index === 0) { setMusicTab(false); return; }
+                        if (index === 2) { setMusicTab(true); return; }
+                        if (index === 1) {
+                          const appUrl = index === 1 ? "youtube://" : "youtubemusic://";
+                          const webUrl = index === 1 ? "https://www.youtube.com/" : "https://music.youtube.com/";
+                          Linking.openURL(appUrl).catch(() =>
+                            Linking.openURL(webUrl).catch(() => Alert.alert("Could not open YouTube"))
+                          );
+                        } else Alert.alert("More", undefined, [
+                          { text: "Sites", onPress: () => setCurrentView("sites") },
+                          { text: "Library", onPress: () => handleTabPress(1) },
+                          { text: "Settings", onPress: () => handleTabPress(2) },
+                          { text: "Cancel", style: "cancel" },
+                        ]);
+                      }}
+                    >
+                      <Text style={[styles.simpleTabText, index === (musicTab ? 2 : 0) && { color: "#FFFFFF" }]}>{label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                {!musicTab && <>
+                <Text style={styles.simpleTitle}>SnapTube</Text>
+                <View style={styles.simpleSearchRow}>
+                  <Ionicons name="arrow-down-outline" size={21} color="#777777" />
+                  <SearchBar
+                    style={{ flex: 1 }}
+                    variant="default"
+                    size="md"
+                    placeholder="Search to download"
+                    value={url}
+                    onChangeText={setUrl}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    showCancel={false}
+                    returnKeyType="search"
+                    onSubmitEditing={() => handleFetch()}
+                  />
+                  <Button variant="accent" color="#FFC107" size="icon" pill
+                    accessibilityLabel="Search to download"
+                    onPress={() => {
+                      if (url.trim()) handleFetch();
+                      else setCurrentView("search");
+                    }}>
+                    <Ionicons name="search" size={21} color="#000000" />
+                  </Button>
+                </View>
+                </>}
+              </View>
+              {musicTab && <MusicBrowse onDownload={(link) => { setUrl(link); handleFetch(link); }} />}
             </View>
-
             <ScrollView
+              style={musicTab ? { display: "none" } : undefined}
               contentContainerStyle={styles.homeScrollContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              {/* Spacer allowing the 3D angled app tiles to shine prominently */}
-              <View style={styles.homeHeroSpacing} />
-
-              {/* iOS Search & Paste Bar */}
-              <View style={styles.searchBarWrapper}>
-                <TouchableOpacity
-                  style={styles.homeSearchPill}
-                  onPress={() => setCurrentView("search")}
-                  activeOpacity={0.85}
-                >
-                  <Ionicons
-                    name="search"
-                    size={18}
-                    color={Colors.textSecondary}
-                    style={{ marginLeft: 16 }}
-                  />
-                  <Text style={styles.homeSearchPlaceholder}>
-                    Search or paste media link...
-                  </Text>
-
-                  <TouchableOpacity
-                    style={styles.homePasteBtn}
-                    onPress={async () => {
-                      const text = await Clipboard.getStringAsync();
-                      if (text && text.trim()) {
-                        setUrl(text.trim());
-                        handleFetch(text.trim());
-                      } else {
-                        setCurrentView("search");
-                      }
-                    }}
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons
-                      name="clipboard-outline"
-                      size={14}
-                      color={Colors.primary}
-                      style={{ marginRight: 4 }}
-                    />
-                    <Text style={styles.homePasteBtnText}>Paste</Text>
-                  </TouchableOpacity>
-
-                  <View style={styles.homeSearchCircleBtn}>
-                    <Ionicons name="arrow-forward" size={17} color="#000000" />
-                  </View>
-                </TouchableOpacity>
-              </View>
-
-              {/* iOS Quick Platform Launchpad */}
-              <View style={styles.quickPlatformsContainer}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.quickPlatformsScroll}
-                >
-                  {sites.map((site) => {
-                    const iconSource = getSocialIcon(site);
-                    return (
-                      <TouchableOpacity
-                        key={site.id}
-                        style={styles.quickPlatformItem}
-                        onPress={() => {
-                          handleOpenSocialSite(site);
-                        }}
-                        activeOpacity={0.75}
-                      >
-                        <View style={styles.quickPlatformIconSquircle}>
-                          {iconSource ? (
-                            <Image
-                              source={iconSource}
-                              style={styles.quickPlatformIconImg}
-                              resizeMode="contain"
-                            />
-                          ) : (
-                            <Ionicons
-                              name="globe-outline"
-                              size={22}
-                              color="#FFFFFF"
-                            />
-                          )}
-                        </View>
-                        <Text
-                          style={styles.quickPlatformLabel}
-                          numberOfLines={1}
-                        >
-                          {site.name}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-
               {/* Clipboard Link Notification Banner */}
               {clipboardDetectedUrl && (
                 <View style={styles.clipboardCard}>
@@ -1748,6 +1705,7 @@ export default function DownloaderScreen() {
       {/* Format Selection Bottom Sheet Modal */}
       <FormatPickerModal
         visible={formatModalVisible}
+        startWithAllFormats={openSharedQualityList}
         loading={loading}
         media={mediaData}
         onClose={() => {
@@ -1832,11 +1790,62 @@ const styles = StyleSheet.create({
   // ------------------------------------
   // Home Screen Layout
   // ------------------------------------
+  simpleHome: { backgroundColor: "#171717" },
+  simpleHero: { minHeight: 365, paddingHorizontal: 24, paddingBottom: 18, overflow: "hidden" },
+  simpleHeroImage: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%", opacity: 0.35 },
+  simpleTabs: { flexDirection: "row", justifyContent: "center", gap: 22 },
+  simpleTab: { paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: "transparent" },
+  simpleTabActive: { borderBottomColor: "#FFC107" },
+  simpleTabText: { color: "#999999", fontSize: 14, fontWeight: "700" },
+  simpleTitle: { color: "#FFC107", fontSize: 38, fontWeight: "800", textAlign: "center", marginTop: 72, marginBottom: 34 },
+  simpleSearchRow: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 32, borderWidth: 1, borderColor: "#383838", paddingLeft: 16, paddingRight: 6, paddingVertical: 6, backgroundColor: "#1A1A1A" },
+  frontHeader: { paddingHorizontal: 16, paddingBottom: 14, gap: 12 },
+  frontBrandRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  frontBrandIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#171717", alignItems: "center", justifyContent: "center" },
+  frontTitle: { color: "#FFFFFF", fontSize: 22, fontWeight: "700" },
+  frontSubtitle: { color: "#A3A3AD", fontSize: 13, lineHeight: 18 },
+  frontLinkRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  frontNote: { color: "#888888", fontSize: 11 },
+  frontDivider: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, marginTop: 10 },
+  frontLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: "#242424" },
+  recentSection: { paddingHorizontal: 16, marginTop: 18, gap: 12 },
+  recentHeading: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  recentTitle: { color: "#FFFFFF", fontSize: 16, fontWeight: "700" },
+  recentCard: { backgroundColor: "#080808", borderColor: "#222222" },
+  recentIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: "#141414", alignItems: "center", justifyContent: "center" },
+  recentPreview: { height: 180, borderRadius: 14, overflow: "hidden", backgroundColor: "#101010", alignItems: "center", justifyContent: "center" },
+  playCircle: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(0,0,0,0.55)", alignItems: "center", justifyContent: "center" },
+  tipCard: { backgroundColor: "#080808", borderColor: "#222222" },
   homeScrollContent: {
     paddingBottom: 40,
   },
   homeHeroSpacing: {
-    height: Platform.OS === "ios" ? 180 : (StatusBar.currentHeight || 24) + 320,
+    height: Platform.OS === "ios" ? 150 : (StatusBar.currentHeight || 24) + 230,
+  },
+  homeIntro: {
+    paddingHorizontal: 22,
+    gap: 4,
+    marginBottom: 12,
+  },
+  homeEyebrow: {
+    color: Colors.primary,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 2,
+  },
+  homeSubtitle: {
+    color: "#B7B7C0",
+    fontSize: 15,
+    lineHeight: 21,
+  },
+  homeLinkCard: {
+    backgroundColor: "#111114",
+    borderColor: "#303036",
+  },
+  linkCardLabel: {
+    color: Colors.text,
+    fontSize: 15,
+    fontWeight: "600",
   },
   snapdropTitleContainer: {
     alignItems: "center",
@@ -1847,7 +1856,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: Colors.text,
     letterSpacing: -0.6,
-    textAlign: "center",
+    textAlign: "left",
   },
   searchBarWrapper: {
     paddingHorizontal: 16,
@@ -1913,12 +1922,12 @@ const styles = StyleSheet.create({
   quickPlatformIconSquircle: {
     width: 48,
     height: 48,
-    borderRadius: 13,
-    backgroundColor: Colors.backgroundCard,
+    borderRadius: 24,
+    backgroundColor: "#080808",
     justifyContent: "center",
     alignItems: "center",
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.border,
+    borderColor: "#242424",
     marginBottom: 6,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },

@@ -3,10 +3,29 @@ import { Tabs, useRouter } from "expo-router";
 import { StatusBar } from "react-native";
 import * as Notifications from "expo-notifications";
 import { InitialPermissionModal } from "../components/InitialPermissionModal";
+import { KitProvider } from "@/lib/kit";
 import { Colors } from "../theme/colors";
 import { ApiService } from "../services/api";
 import { NotificationService } from "../services/notificationService";
 import { AdService } from "../services/adService";
+
+const kitColors = {
+  dark: {
+    background: Colors.background,
+    foreground: Colors.text,
+    card: Colors.backgroundCard,
+    cardForeground: Colors.text,
+    popover: Colors.backgroundElevated,
+    muted: Colors.backgroundQuaternary,
+    mutedForeground: "#A3A3AD",
+    border: "#29292D",
+    input: "#303036",
+    primary: Colors.primary,
+    primaryForeground: Colors.primaryText,
+    secondary: Colors.backgroundElevated,
+    secondaryForeground: Colors.text,
+  },
+};
 
 export default function RootLayout() {
   const router = useRouter();
@@ -29,7 +48,7 @@ export default function RootLayout() {
   }, [router]);
 
   return (
-    <>
+    <KitProvider scheme="dark" accent={Colors.primary} colors={kitColors}>
       <StatusBar barStyle="light-content" backgroundColor={Colors.tabBarBg} />
       <Tabs
         tabBar={() => null}
@@ -76,6 +95,6 @@ export default function RootLayout() {
 
       {/* First-time app open permission dialog */}
       <InitialPermissionModal />
-    </>
+    </KitProvider>
   );
 }

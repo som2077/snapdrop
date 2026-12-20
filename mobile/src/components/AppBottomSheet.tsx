@@ -1,3 +1,4 @@
+import { SheetGlassBackground } from "./SheetGlassBackground";
 import React, { useEffect, useRef, useMemo, useState } from "react";
 import {
   View,
@@ -189,6 +190,7 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
               { transform: [{ translateY: panY }] },
             ]}
           >
+            <SheetGlassBackground />
             {/* Grab Handle Header with PanResponder for drag-to-dismiss */}
             <View {...panResponder.panHandlers} style={styles.dragHeaderArea}>
               {showHandle && (
@@ -234,7 +236,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheetCard: {
-    backgroundColor: "#1C1C1E", // Industry dark surface matching HIG & Android 14
+    backgroundColor: "transparent",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: 1,
@@ -252,7 +254,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 6,
-    backgroundColor: "#1C1C1E",
   },
   handleContainer: {
     alignItems: "center",

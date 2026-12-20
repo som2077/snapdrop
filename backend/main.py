@@ -13,6 +13,7 @@ if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
 from extractor import extract_media_info, METADATA_CACHE
+from music_search import search_music
 from streamer import proxy_stream, mux_and_stream, transcode_audio_to_mp3, stream_hls_to_mp4, is_ffmpeg_available
 from security import is_safe_url, sanitize_filename, InMemoryRateLimiter
 
@@ -47,6 +48,19 @@ def get_client_ip(request: Request) -> str:
 
 class ExtractRequest(BaseModel):
     url: str
+
+@app.get("/api/music/search")
+def music_search(request: Request, q: str = Query(default="Hindi songs", min_length=1, max_length=100)):
+    if not rate_limiter.is_allowed(get_client_ip(request)):
+        raise HTTPException(status_code=429, detail="Please wait before searching again.")
+    query = " ".join(q.split())
+    if not query:
+        raise HTTPException(status_code=400, detail="Enter a search term.")
+    try:
+        return {"songs": search_music(query)}
+    except Exception:
+        logger.exception("Music search failed")
+        raise HTTPException(status_code=502, detail="Music search is temporarily unavailable.")
 
 @app.get("/api/health")
 async def health_check():

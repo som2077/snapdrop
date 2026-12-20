@@ -1,4 +1,5 @@
 import * as MediaLibrary from "expo-media-library/legacy";
+import { Platform } from "react-native";
 
 export interface GallerySaveResult {
   gallerySaved: boolean;
@@ -6,12 +7,30 @@ export interface GallerySaveResult {
   galleryError?: string;
 }
 
-/** Save once to the system library, then place photos and videos in SnapDrop. */
+/** Save media to the system library, placing photos and videos in SnapDrop. */
 export async function saveMediaToGallery(uri: string): Promise<GallerySaveResult> {
   try {
     const permission = await MediaLibrary.requestPermissionsAsync();
     if (permission.status !== "granted") {
       return { gallerySaved: false, albumSaved: false, galleryError: "Media permission was not granted." };
+    }
+
+    if (Platform.OS === "android") {
+      // Add the new file directly to its final album. Moving an already saved
+      // MediaStore asset triggers Android's per-item "modify this video" prompt.
+      const isAudio = /\.(mp3|m4a|aac|wav|ogg|opus|flac)(?:[?#]|$)/i.test(uri);
+      if (isAudio) {
+        await MediaLibrary.saveToLibraryAsync(uri);
+        return { gallerySaved: true, albumSaved: false };
+      }
+
+      const album = await MediaLibrary.getAlbumAsync("SnapDrop");
+      if (album) {
+        await MediaLibrary.createAssetAsync(uri, album);
+      } else {
+        await MediaLibrary.createAlbumAsync("SnapDrop", undefined, false, uri);
+      }
+      return { gallerySaved: true, albumSaved: true };
     }
 
     let asset: MediaLibrary.Asset;

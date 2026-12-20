@@ -22,44 +22,6 @@
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.POST_NOTIFICATIONS"
       ],
-      "intentFilters": [
-        {
-          "action": "SEND",
-          "category": ["DEFAULT"],
-          "data": [
-            {
-              "mimeType": "text/plain"
-            },
-            {
-              "mimeType": "text/*"
-            },
-            {
-              "mimeType": "image/*"
-            },
-            {
-              "mimeType": "video/*"
-            },
-            {
-              "mimeType": "*/*"
-            }
-          ]
-        },
-        {
-          "action": "SEND_MULTIPLE",
-          "category": ["DEFAULT"],
-          "data": [
-            {
-              "mimeType": "image/*"
-            },
-            {
-              "mimeType": "video/*"
-            },
-            {
-              "mimeType": "*/*"
-            }
-          ]
-        }
-      ],
       "allowBackup": false,
       "predictiveBackGestureEnabled": false
     },
@@ -77,7 +39,15 @@
           "imageWidth": 76
         }
       ],
-      "expo-sharing",
+      [
+        "expo-sharing",
+        {
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": ["text/plain"]
+          }
+        }
+      ],
       [
         "expo-media-library",
         {

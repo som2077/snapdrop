@@ -38,6 +38,13 @@ test('accepts a valid direct video link', () => {
   );
 });
 
+test('extracts the YouTube URL shared by the Android app', () => {
+  assert.equal(
+    extractSupportedMediaUrl('https://youtube.com/watch?v=jNQXAC9IVRw&si=shareToken'),
+    'https://youtube.com/watch?v=jNQXAC9IVRw',
+  );
+});
+
 test('rejects unsupported and local links', () => {
   assert.equal(extractSupportedMediaUrl('https://example.com/video'), null);
   assert.equal(extractSupportedMediaUrl('http://127.0.0.1:8000/api/health'), null);

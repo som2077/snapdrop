@@ -1,7 +1,9 @@
+import { SheetGlassBackground } from "./SheetGlassBackground";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   View,
   Text,
+  Image,
   Modal,
   TouchableOpacity,
   ScrollView,
@@ -30,6 +32,7 @@ interface FormatPickerModalProps {
   onClose: () => void;
   onSelectFormat: (format: ExtractedFormat) => void;
   isDownloading?: boolean;
+  startWithAllFormats?: boolean;
 }
 
 const isUltraHD = (fmt?: ExtractedFormat | null): boolean => {
@@ -52,6 +55,7 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
   onClose,
   onSelectFormat,
   isDownloading = false,
+  startWithAllFormats = false,
 }) => {
   const insets = useSafeAreaInsets();
   const [selectedFormat, setSelectedFormat] = useState<ExtractedFormat | null>(
@@ -187,7 +191,7 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
         ? [
             {
               ...baseMp4,
-              label: "MP4",
+              label: baseMp4.quality ? `MP4 · ${baseMp4.quality}` : "MP4",
               filesize:
                 baseMp4.filesize && baseMp4.filesize !== "Unknown size"
                   ? baseMp4.filesize
@@ -248,6 +252,18 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
       initialCarousel: initCarousel,
     };
   }, [media]);
+
+  // Shared links should show available quality choices as soon as extraction
+  // finishes, without requiring a second tap on "More formats".
+  useEffect(() => {
+    if (visible && media) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setIsMoreFormatsView(
+        startWithAllFormats &&
+          (allVideoFormats.length > 1 || allAudioFormats.length > 1),
+      );
+    }
+  }, [visible, media, startWithAllFormats, allVideoFormats.length, allAudioFormats.length]);
 
   // Default select "MP4" (video) matching screenshot! Or "HD Photo" for photo posts!
   useEffect(() => {
@@ -363,6 +379,7 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
             { transform: [{ translateY: panY }] },
           ]}
         >
+          <SheetGlassBackground />
           {/* ---------------------------------------------------- */}
           {/* VIEW 1: INITIAL BOTTOMSHEET (Matching Screenshot)     */}
           {/* ---------------------------------------------------- */}
@@ -390,6 +407,32 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
                   </Text>
                 </View>
               ) : null}
+
+              {media && (
+                <View style={styles.mediaPreview}>
+                  {media.thumbnail ? (
+                    <Image
+                      source={{ uri: media.thumbnail }}
+                      style={styles.mediaThumbnail}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={styles.mediaThumbnailPlaceholder}>
+                      <Ionicons name="play" size={22} color="#FFFFFF" />
+                    </View>
+                  )}
+                  <View style={styles.mediaDetails}>
+                    <Text style={styles.mediaTitle} numberOfLines={2}>
+                      {media.title}
+                    </Text>
+                    {(media.uploader || media.duration) && (
+                      <Text style={styles.mediaSubtitle} numberOfLines={1}>
+                        {[media.uploader, media.duration].filter(Boolean).join(" · ")}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              )}
 
               {/* MUSIC SECTION */}
               {initialAudio.length > 0 && (
@@ -659,7 +702,9 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
                 >
                   <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
                 </TouchableOpacity>
-                <Text style={styles.moreFormatsHeaderTitle}>More formats</Text>
+                <Text style={styles.moreFormatsHeaderTitle}>
+                  {startWithAllFormats ? "Choose quality" : "More formats"}
+                </Text>
               </View>
 
               <ScrollView
@@ -873,7 +918,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheetContainer: {
-    backgroundColor: "#1C1C1E",
+    backgroundColor: "transparent",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: 1,
@@ -921,6 +966,40 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginTop: 12,
     fontWeight: "500",
+  },
+  mediaPreview: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingBottom: 14,
+  },
+  mediaThumbnail: {
+    width: 96,
+    height: 54,
+    borderRadius: 8,
+    backgroundColor: "#303033",
+  },
+  mediaThumbnailPlaceholder: {
+    width: 96,
+    height: 54,
+    borderRadius: 8,
+    backgroundColor: "#303033",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mediaDetails: {
+    flex: 1,
+  },
+  mediaTitle: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  mediaSubtitle: {
+    color: "#8E8E93",
+    fontSize: 12,
+    marginTop: 4,
   },
   section: {
     marginTop: 4,

@@ -12,7 +12,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Alert,
-  TextInput,
   StatusBar,
   Dimensions,
 } from "react-native";
@@ -27,6 +26,7 @@ import { VinylThumbnail } from "../components/VinylThumbnail";
 import { BannerAdComponent } from "../components/BannerAdComponent";
 import { AppBottomSheet } from "../components/AppBottomSheet";
 import { Colors } from "../theme/colors";
+import { SearchBar } from "../components/ui/search-bar";
 import { saveMediaToGallery } from "../services/gallery";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -282,11 +282,16 @@ export function HistoryContent({
         style={[styles.header, { paddingTop: Math.max(insets.top, 16) + 10 }]}
       >
         <View style={styles.headerTopRow}>
-          <View style={styles.searchBox}>
-            <Ionicons name="search" size={17} color="#71767B" />
-            <TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Search" placeholderTextColor="#71767B" style={styles.searchInput} />
-            {!!searchQuery && <TouchableOpacity onPress={() => setSearchQuery("")}><Ionicons name="close-circle" size={17} color="#71767B" /></TouchableOpacity>}
-          </View>
+          <SearchBar
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onClear={() => setSearchQuery("")}
+            placeholder="Search downloads"
+            variant="filled"
+            size="md"
+            showCancel={false}
+            style={{ flex: 1 }}
+          />
         </View>
 
         <View style={styles.segmentedControl}>
