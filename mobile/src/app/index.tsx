@@ -311,6 +311,7 @@ export default function DownloaderScreen() {
   };
 
   const lastDetectedClipboard = useRef<string | null>(null);
+  const extractionInFlight = useRef(false);
   const checkClipboard = async () => {
     if (AppState.currentState !== "active") return;
     try {
@@ -369,6 +370,8 @@ export default function DownloaderScreen() {
       return;
     }
     toFetch = validation.cleanUrl;
+    if (extractionInFlight.current) return;
+    extractionInFlight.current = true;
 
     setLoading(true);
     setOpenSharedQualityList(fromShare);
@@ -391,7 +394,7 @@ export default function DownloaderScreen() {
       // Open FormatPickerModal bottomsheet for all social media (video, photo, carousel, audio)
       setFormatModalVisible(true);
     } catch (error: any) {
-      console.error("[SnapDrop] extractInfo error:", error);
+      console.log("[SnapDrop] Media information unavailable:", error?.message);
       const msg = (error?.message || "").toLowerCase();
       // If error indicates login required, 403, or anti-bot challenge on supported sites, launch In-App WebView fallback
       if (
@@ -417,11 +420,16 @@ export default function DownloaderScreen() {
       }
 
       setFormatModalVisible(false);
+      const needsSignIn = /sign in|login|authentication|confirm.*bot/i.test(msg);
       Alert.alert(
-        "Extraction Failed",
-        error.message || "Could not fetch media information.",
+        needsSignIn ? "YouTube link unavailable" : "Could not load download options",
+        needsSignIn
+          ? "YouTube requires sign-in for this request. You can try another public link or try again later."
+          : "Download options could not be loaded. Check your connection and try again.",
+        [{ text: "OK", style: "cancel" }],
       );
     } finally {
+      extractionInFlight.current = false;
       setLoading(false);
     }
   };
