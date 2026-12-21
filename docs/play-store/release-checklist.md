@@ -1,6 +1,6 @@
 # SnapDrop Play release checks
 
-- Host `privacy-policy.html` at a public HTTPS URL. Add that exact URL to Play Console and to the app's Settings before submitting.
+- Host `mobile/privacy-policy.html` at a public HTTPS URL. Add that exact URL to Play Console and to the app's Settings before submitting.
 - Verify the publisher name, privacy contact, server logging/retention, Google ads behavior and SDK disclosures. Update the privacy page and Play Data safety form to match the released build.
 - Declare that the app contains ads. Replace Google test ad IDs with production IDs only after checking AdMob policy and consent requirements for each release region.
 - Review all logos, platform names, artwork and store text for licenses and false affiliation. Avoid claims that encourage unauthorized downloads. Check each supported platform's terms.
