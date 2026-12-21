@@ -95,7 +95,7 @@ class AdServiceClass {
 
     try {
       this.interstitial = InterstitialAd.createForAdRequest(AD_UNIT_IDS.INTERSTITIAL, {
-        requestNonPersonalizedAdsOnly: false,
+        requestNonPersonalizedAdsOnly: true,
       });
 
       this.interstitial.addAdEventListener(AdEventType.LOADED, () => {
@@ -132,7 +132,7 @@ class AdServiceClass {
 
     try {
       this.rewarded = RewardedAd.createForAdRequest(AD_UNIT_IDS.REWARDED_4K, {
-        requestNonPersonalizedAdsOnly: false,
+        requestNonPersonalizedAdsOnly: true,
       });
 
       this.rewarded.addAdEventListener(RewardedAdEventType.LOADED, () => {

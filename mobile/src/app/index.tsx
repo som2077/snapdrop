@@ -21,6 +21,7 @@ import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import Svg, { Path } from "react-native-svg";
 import { ApiService, ExtractedMedia, ExtractedFormat } from "../services/api";
 import { DownloadManager } from "../services/downloadManager";
 import { LocalMedia } from "../services/localMedia";
@@ -38,6 +39,7 @@ import {
 import { AdService } from "../services/adService";
 import { Colors } from "../theme/colors";
 import { LinearGradient } from "expo-linear-gradient";
+import { useFonts } from "expo-font";
 import { NavbarBlurTarget } from "../components/NavbarGlass";
 import { StandaloneTabBar } from "../components/CustomTabBar";
 import { HistoryContent } from "./history";
@@ -147,6 +149,9 @@ function activityAge(createdAt: number, now: number) {
 }
 
 export default function DownloaderScreen() {
+  const [brandFontLoaded] = useFonts({
+    BricolageGrotesque: require("../../assets/fonts/BricolageGrotesque-Variable.ttf"),
+  });
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const navbarBlurTarget = useRef<View>(null);
@@ -343,11 +348,14 @@ export default function DownloaderScreen() {
     handleFetch(cleanUrl, true);
   };
 
-  const clipboardRecordRef = useRef<ClipboardLinkRecord | null | undefined>(undefined);
+  const clipboardRecordRef = useRef<ClipboardLinkRecord | null | undefined>(
+    undefined,
+  );
   const clipboardCheckInFlight = useRef(false);
   const extractionInFlight = useRef(false);
   const checkClipboard = async (clipboardChanged = false) => {
-    if (AppState.currentState !== "active" || clipboardCheckInFlight.current) return;
+    if (AppState.currentState !== "active" || clipboardCheckInFlight.current)
+      return;
     clipboardCheckInFlight.current = true;
     try {
       const settings = await StorageService.getSettings();
@@ -355,9 +363,10 @@ export default function DownloaderScreen() {
       const text = await Clipboard.getStringAsync();
       if (AppState.currentState !== "active") return;
       const cleanUrl = extractSupportedMediaUrl(text);
-      const previous = clipboardRecordRef.current === undefined
-        ? await StorageService.getClipboardLinkRecord()
-        : clipboardRecordRef.current;
+      const previous =
+        clipboardRecordRef.current === undefined
+          ? await StorageService.getClipboardLinkRecord()
+          : clipboardRecordRef.current;
       const now = eventTimestamp();
       const copiedAt = await LocalMedia.clipboardTimestamp();
       const { record, shouldOpen } = evaluateClipboardLink(
@@ -365,7 +374,10 @@ export default function DownloaderScreen() {
         cleanUrl,
         now,
         clipboardChanged,
-        loading || isDownloading || formatModalVisible || extractionInFlight.current,
+        loading ||
+          isDownloading ||
+          formatModalVisible ||
+          extractionInFlight.current,
         copiedAt ?? now,
       );
       clipboardRecordRef.current = record;
@@ -376,7 +388,12 @@ export default function DownloaderScreen() {
         setClipboardDetectedUrl(null);
         return;
       }
-      if (!shouldOpen || (cleanUrl === lastProcessedUrl.current && now - lastProcessedTime.current < 2000)) return;
+      if (
+        !shouldOpen ||
+        (cleanUrl === lastProcessedUrl.current &&
+          now - lastProcessedTime.current < 2000)
+      )
+        return;
       lastProcessedUrl.current = cleanUrl;
       lastProcessedTime.current = now;
       setCurrentView("home");
@@ -853,7 +870,13 @@ export default function DownloaderScreen() {
     if (activeTab === 0 && currentView === "home") {
       void StorageService.getHistory().then(onRecentDownloadsLoaded);
     }
-  }, [activeTab, currentView, isDownloading, isDownloadingAll, downloadingItemIndex]);
+  }, [
+    activeTab,
+    currentView,
+    isDownloading,
+    isDownloadingAll,
+    downloadingItemIndex,
+  ]);
 
   useEffect(() => {
     if (routerParams.tab !== undefined) {
@@ -876,10 +899,7 @@ export default function DownloaderScreen() {
     const appStateSub = AppState.addEventListener("change", (nextAppState) => {
       const prev = appStateRef.current;
       appStateRef.current = nextAppState;
-      if (
-        nextAppState === "active" &&
-        prev !== "active"
-      ) {
+      if (nextAppState === "active" && prev !== "active") {
         void StorageService.getHistory().then(onRecentDownloadsLoaded);
         ApiService.pingBackend().catch(() => {});
         onClipboardCheck();
@@ -1384,10 +1404,22 @@ export default function DownloaderScreen() {
                   resizeMode="cover"
                 />
                 <LinearGradient
-                  colors={["rgba(0,0,0,0.35)", "rgba(0,0,0,0.5)", Colors.background]}
+                  colors={[
+                    "rgba(0,0,0,0.35)",
+                    "rgba(0,0,0,0.5)",
+                    Colors.background,
+                  ]}
                   locations={[0, 0.55, 1]}
                   style={StyleSheet.absoluteFill}
                 />
+                <Text
+                  style={[
+                    styles.simpleTitle,
+                    brandFontLoaded && { fontFamily: "BricolageGrotesque" },
+                  ]}
+                >
+                  SnapDrop
+                </Text>
                 <SearchBar
                   style={styles.simpleSearchRow}
                   variant="default"
@@ -1396,7 +1428,23 @@ export default function DownloaderScreen() {
                   accent={Colors.primary}
                   showCancel={false}
                   accessibilityLabel="Media link or search"
-                  placeholder="Paste link or search"
+                  placeholder="Search to download"
+                  textColor="#FFFFFF"
+                  fieldColor="#262626"
+                  fieldBorderColor="rgba(255,255,255,0.45)"
+                  fieldBorderWidth={0.5}
+                  searchIconColor="#FFFFFF"
+                  leadingIcon={
+                    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+                      <Path
+                        d="M12 3v13m0 0-5-5m5 5 5-5M4 21h16"
+                        stroke="#FFFFFF"
+                        strokeWidth={1.8}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </Svg>
+                  }
                   value={url}
                   onChangeText={setUrl}
                   autoCapitalize="none"
@@ -1406,16 +1454,26 @@ export default function DownloaderScreen() {
                   trailing={
                     <Button
                       variant="accent"
-                      color={Colors.primary}
+                      color="#262626"
                       size="icon"
                       pill
-                      accessibilityLabel={url.trim() ? "Find download formats" : "Open search"}
+                      accessibilityLabel={
+                        url.trim() ? "Find download formats" : "Open search"
+                      }
                       onPress={() => {
                         if (url.trim()) handleFetch();
                         else setCurrentView("search");
                       }}
                     >
-                      <Ionicons name="arrow-forward" size={22} color="#000000" />
+                      <View
+                        style={{ flexDirection: "row", alignItems: "center" }}
+                      >
+                        <Ionicons
+                          name="search-outline"
+                          size={22}
+                          color="#FFFFFF"
+                        />
+                      </View>
                     </Button>
                   }
                 />
@@ -1426,31 +1484,59 @@ export default function DownloaderScreen() {
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              {recentDownloads.length > 0 && <View style={styles.activitySection}>
-                <View style={styles.activityHeader}>
-                  <TouchableOpacity
-                    style={styles.activityHeadingButton}
-                    onPress={() => setActivityExpanded((expanded) => !expanded)}
-                    accessibilityRole="button"
-                    accessibilityLabel={activityExpanded ? "Collapse recent downloads" : "Expand recent downloads"}
-                    activeOpacity={0.7}
+              {recentDownloads.length > 0 && (
+                <View style={styles.activitySection}>
+                  <View style={styles.activityHeader}>
+                    <TouchableOpacity
+                      style={styles.activityHeadingButton}
+                      onPress={() =>
+                        setActivityExpanded((expanded) => !expanded)
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        activityExpanded
+                          ? "Collapse recent downloads"
+                          : "Expand recent downloads"
+                      }
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.activityHeading}>Activity</Text>
+                      <Ionicons
+                        name={activityExpanded ? "chevron-up" : "chevron-down"}
+                        size={21}
+                        color="#B8B8BC"
+                      />
+                    </TouchableOpacity>
+                  </View>
+                  <View
+                    style={
+                      activityExpanded
+                        ? styles.activityList
+                        : styles.activityStack
+                    }
                   >
-                    <Text style={styles.activityHeading}>Activity</Text>
-                    <Ionicons
-                      name={activityExpanded ? "chevron-up" : "chevron-down"}
-                      size={21}
-                      color="#B8B8BC"
-                    />
-                  </TouchableOpacity>
-                </View>
-                  <View style={activityExpanded ? styles.activityList : styles.activityStack}>
                     {!activityExpanded && (
                       <>
-                        <View pointerEvents="none" style={[styles.activityStackLayer, styles.activityStackLayerBack]} />
-                        <View pointerEvents="none" style={[styles.activityStackLayer, styles.activityStackLayerFront]} />
+                        <View
+                          pointerEvents="none"
+                          style={[
+                            styles.activityStackLayer,
+                            styles.activityStackLayerBack,
+                          ]}
+                        />
+                        <View
+                          pointerEvents="none"
+                          style={[
+                            styles.activityStackLayer,
+                            styles.activityStackLayerFront,
+                          ]}
+                        />
                       </>
                     )}
-                    {(activityExpanded ? recentDownloads : recentDownloads.slice(0, 1)).map((item) => (
+                    {(activityExpanded
+                      ? recentDownloads
+                      : recentDownloads.slice(0, 1)
+                    ).map((item) => (
                       <TouchableOpacity
                         key={item.id}
                         style={styles.activityCard}
@@ -1460,30 +1546,61 @@ export default function DownloaderScreen() {
                         activeOpacity={0.8}
                       >
                         {item.thumbnail ? (
-                          <Image source={{ uri: item.thumbnail }} style={styles.activityThumbnail} />
+                          <Image
+                            source={{ uri: item.thumbnail }}
+                            style={styles.activityThumbnail}
+                          />
                         ) : (
-                          <View style={[styles.activityThumbnail, styles.activityThumbnailFallback]}>
+                          <View
+                            style={[
+                              styles.activityThumbnail,
+                              styles.activityThumbnailFallback,
+                            ]}
+                          >
                             <Ionicons
-                              name={item.mediaType === "audio" ? "musical-notes" : item.mediaType === "image" ? "image" : "play"}
+                              name={
+                                item.mediaType === "audio"
+                                  ? "musical-notes"
+                                  : item.mediaType === "image"
+                                    ? "image"
+                                    : "play"
+                              }
                               size={25}
                               color={Colors.primary}
                             />
                           </View>
                         )}
                         <View style={styles.activityTextColumn}>
-                          <Text style={styles.activityCardTitle} numberOfLines={1}>{item.title}</Text>
-                          <Text style={styles.activityCardSubtitle} numberOfLines={1}>
-                            {[item.platform, item.quality, item.fileSize].filter(Boolean).join(" · ")}
+                          <Text
+                            style={styles.activityCardTitle}
+                            numberOfLines={1}
+                          >
+                            {item.title}
+                          </Text>
+                          <Text
+                            style={styles.activityCardSubtitle}
+                            numberOfLines={1}
+                          >
+                            {[item.platform, item.quality, item.fileSize]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </Text>
                         </View>
                         <View style={styles.activityCardEnd}>
-                          <Ionicons name="checkmark-circle-outline" size={21} color="#FFFFFF" />
-                          <Text style={styles.activityCardTime}>{activityAge(item.createdAt, recentLoadedAt)}</Text>
+                          <Ionicons
+                            name="checkmark-circle-outline"
+                            size={21}
+                            color="#FFFFFF"
+                          />
+                          <Text style={styles.activityCardTime}>
+                            {activityAge(item.createdAt, recentLoadedAt)}
+                          </Text>
                         </View>
                       </TouchableOpacity>
                     ))}
                   </View>
-              </View>}
+                </View>
+              )}
 
               {/* Clipboard Link Notification Banner */}
               {clipboardDetectedUrl && (
@@ -2012,11 +2129,19 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderBottomColor: "transparent",
   },
-  simpleTabActive: { borderBottomColor: "#FFC107" },
+  simpleTabActive: { borderBottomColor: "#000000" },
   simpleTabText: { color: "#999999", fontSize: 14, fontWeight: "700" },
+  simpleTitle: {
+    marginTop: 300,
+    // marginBottom: 5/,
+    color: "#FFFFFF",
+    fontSize: 32,
+    fontWeight: "800",
+    textAlign: "center",
+  },
   simpleSearchRow: {
     marginHorizontal: 6,
-    marginTop: 220,
+    marginTop: 15,
   },
   frontHeader: { paddingHorizontal: 16, paddingBottom: 14, gap: 12 },
   frontBrandRow: { flexDirection: "row", alignItems: "center", gap: 12 },

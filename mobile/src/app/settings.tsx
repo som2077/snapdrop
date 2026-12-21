@@ -15,7 +15,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, FontAwesome6 } from "@expo/vector-icons";
 import { Switch } from "../components/ui/switch";
 import {
   StorageService,
@@ -32,7 +32,7 @@ const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 interface SupportedPlatform {
   name: string;
   tag: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: keyof typeof FontAwesome6.glyphMap;
   color: string;
   features: string;
 }
@@ -41,49 +41,49 @@ const PLATFORMS: SupportedPlatform[] = [
   {
     name: "YouTube",
     tag: "Videos, Shorts, Music",
-    icon: "logo-youtube",
+    icon: "youtube",
     color: "#FF0000",
-    features: "Up to 4K 60fps & 320kbps MP3 audio",
+    features: "Public videos where access and formats are available",
   },
   {
     name: "Instagram",
     tag: "Reels, Posts, Carousels",
-    icon: "logo-instagram",
+    icon: "instagram",
     color: "#E1306C",
     features: "Full album carousel and high-res photos",
   },
   {
     name: "TikTok",
     tag: "HD Videos & Sounds",
-    icon: "logo-tiktok",
+    icon: "tiktok",
     color: "#000000",
-    features: "Clean watermark-free video downloads",
+    features: "Public media where downloads are permitted",
   },
   {
     name: "Facebook",
     tag: "Watch Videos & Reels",
-    icon: "logo-facebook",
+    icon: "facebook",
     color: "#1877F2",
-    features: "HD public posts and group clips",
+    features: "Public posts where media is available",
   },
   {
     name: "Twitter / X",
     tag: "Clips & GIF Videos",
-    icon: "logo-twitter",
-    color: "#1DA1F2",
+    icon: "x-twitter",
+    color: "#000000",
     features: "High-framerate MP4 direct streams",
   },
   {
     name: "WhatsApp",
     tag: "Status Saver",
-    icon: "logo-whatsapp",
+    icon: "whatsapp",
     color: "#25D366",
     features: "Instant save for video and photo statuses",
   },
   {
     name: "Pinterest",
     tag: "Pins & Photo Albums",
-    icon: "pin",
+    icon: "pinterest",
     color: "#BD081C",
     features: "Original resolution image & video pins",
   },
@@ -114,7 +114,9 @@ export function SettingsContent() {
       setSettings(s);
       setBackendUrl(s.backendUrl || defaultSettings.backendUrl);
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   const toggleClipboard = async (val: boolean) => {
@@ -140,7 +142,10 @@ export function SettingsContent() {
             await StorageService.saveSettings(defaultSettings);
             setSettings(defaultSettings);
             setBackendUrl(defaultSettings.backendUrl);
-            Alert.alert("Reset Complete", "Settings have been restored to defaults.");
+            Alert.alert(
+              "Reset Complete",
+              "Settings have been restored to defaults.",
+            );
           },
         },
       ],
@@ -185,7 +190,10 @@ export function SettingsContent() {
       const elapsed = Date.now() - start;
       if (res.ok) {
         setLatencyMs(elapsed);
-        Alert.alert("Server Connected! ✅", `Latency: ${elapsed}ms\nHost: ${cleanUrl}`);
+        Alert.alert(
+          "Server Connected! ✅",
+          `Latency: ${elapsed}ms\nHost: ${cleanUrl}`,
+        );
       } else {
         Alert.alert("Server Responded", `HTTP Status: ${res.status}`);
       }
@@ -212,178 +220,275 @@ export function SettingsContent() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      <StatusBar
+        barStyle="light-content"
+        translucent
+        backgroundColor="transparent"
+      />
 
       <NavbarBlurTarget ref={headerBlurTarget} style={styles.scroll}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={{
-          paddingTop: headerHeight,
-          paddingBottom: Math.max(insets.bottom, 24) + 60,
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* ======================================================== */}
-        {/* SECTION 1: General */}
-        {/* ======================================================== */}
-        {(!settingsSearch || ["General", "Save to Gallery", "Auto-detect copied links"].some(matchesSettingsSearch)) && <Text style={styles.sectionHeader}>General</Text>}
-
-        {/* Save to Gallery */}
-        {matchesSettingsSearch("Save to Gallery") && <View style={styles.flatRow}>
-          <View style={styles.flatRowLeft}>
-            <Ionicons name="images-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
-            <Text style={styles.rowTitle}>Save to Gallery</Text>
-          </View>
-          <Switch
-            value={settings.saveToGallery}
-            onValueChange={toggleGallery}
-            variant="material"
-            showGlyph={false}
-            thumbColor="#000000"
-            size="md"
-            accent="#FFFFFF"
-            accessibilityLabel="Save to Gallery"
-          />
-        </View>}
-
-        {/* Auto-detect copied links */}
-        {matchesSettingsSearch("Auto-detect copied links") && <View style={styles.flatRow}>
-          <View style={styles.flatRowLeft}>
-            <Ionicons name="link-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
-            <Text style={styles.rowTitle}>Auto-detect copied links</Text>
-          </View>
-          <Switch
-            value={settings.autoDetectClipboard}
-            onValueChange={toggleClipboard}
-            variant="material"
-            showGlyph={false}
-            thumbColor="#000000"
-            size="md"
-            accent="#FFFFFF"
-            accessibilityLabel="Auto-detect copied links"
-          />
-        </View>}
-
-        {/* ======================================================== */}
-        {/* SECTION 2: About */}
-        {/* ======================================================== */}
-        {(!settingsSearch || ["About", "Supported platforms", "Fair-Use & Privacy", "Reset to defaults"].some(matchesSettingsSearch)) && <Text style={styles.sectionHeader}>About</Text>}
-
-        {/* 1. Supported platforms */}
-        {matchesSettingsSearch("Supported platforms") && <TouchableOpacity
-          style={styles.flatRow}
-          activeOpacity={0.7}
-          onPress={() => setActiveSheet("platforms")}
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={{
+            paddingTop: headerHeight,
+            paddingBottom: Math.max(insets.bottom, 24) + 60,
+          }}
+          showsVerticalScrollIndicator={false}
         >
-          <View style={styles.flatRowLeft}>
-            <Ionicons name="globe-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
-            <Text style={styles.rowTitle}>Supported platforms</Text>
-          </View>
-          <View style={styles.flatRowRight}>
-            <Text style={styles.rightSubtext}>7 sites</Text>
-            <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
-          </View>
-        </TouchableOpacity>}
+          {/* ======================================================== */}
+          {/* SECTION 1: General */}
+          {/* ======================================================== */}
+          {(!settingsSearch ||
+            ["General", "Save to Gallery", "Auto-detect copied links"].some(
+              matchesSettingsSearch,
+            )) && <Text style={styles.sectionHeader}>General</Text>}
 
-        {/* 2. Fair-Use & Privacy guidelines */}
-        {matchesSettingsSearch("Fair-Use & Privacy") && <TouchableOpacity
-          style={styles.flatRow}
-          activeOpacity={0.7}
-          onPress={() => setActiveSheet("policy")}
-        >
-          <View style={styles.flatRowLeft}>
-            <Ionicons name="shield-checkmark-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
-            <Text style={styles.rowTitle}>Fair-Use & Privacy</Text>
-          </View>
-          <View style={styles.flatRowRight}>
-            <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
-          </View>
-        </TouchableOpacity>}
+          {/* Save to Gallery */}
+          {matchesSettingsSearch("Save to Gallery") && (
+            <View style={styles.flatRow}>
+              <View style={styles.flatRowLeft}>
+                <Ionicons
+                  name="images-outline"
+                  size={20}
+                  color="#FFFFFF"
+                  style={styles.rowIcon}
+                />
+                <Text style={styles.rowTitle}>Save to Gallery</Text>
+              </View>
+              <Switch
+                value={settings.saveToGallery}
+                onValueChange={toggleGallery}
+                variant="material"
+                showGlyph={false}
+                thumbColor="#000000"
+                size="md"
+                accent="#FFFFFF"
+                accessibilityLabel="Save to Gallery"
+              />
+            </View>
+          )}
 
-        {/* 3. Reset to defaults */}
-        {matchesSettingsSearch("Reset to defaults") && <TouchableOpacity
-          style={styles.flatRow}
-          activeOpacity={0.7}
-          onPress={handleResetSettings}
-        >
-          <View style={styles.flatRowLeft}>
-            <Ionicons name="refresh-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
-            <Text style={styles.rowTitle}>Reset to defaults</Text>
-          </View>
-          <View style={styles.flatRowRight}>
-            <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
-          </View>
-        </TouchableOpacity>}
+          {/* Auto-detect copied links */}
+          {matchesSettingsSearch("Auto-detect copied links") && (
+            <View style={styles.flatRow}>
+              <View style={styles.flatRowLeft}>
+                <Ionicons
+                  name="link-outline"
+                  size={20}
+                  color="#FFFFFF"
+                  style={styles.rowIcon}
+                />
+                <Text style={styles.rowTitle}>Auto-detect copied links</Text>
+              </View>
+              <Switch
+                value={settings.autoDetectClipboard}
+                onValueChange={toggleClipboard}
+                variant="material"
+                showGlyph={false}
+                thumbColor="#000000"
+                size="md"
+                accent="#FFFFFF"
+                accessibilityLabel="Auto-detect copied links"
+              />
+            </View>
+          )}
 
-        {/* ======================================================== */}
-        {/* SECTION 3: DEVELOPER (Secret Easter Egg - Unlocked via 5 Taps) */}
-        {/* ======================================================== */}
-        {devModeEnabled && (
-          <>
-            <Text style={[styles.sectionHeader, { color: Colors.primary }]}>
-              Developer Engine ⚡
+          {/* ======================================================== */}
+          {/* SECTION 2: About */}
+          {/* ======================================================== */}
+          {(!settingsSearch ||
+            [
+              "About",
+              "Supported platforms",
+              "Fair-Use & Privacy",
+              "Reset to defaults",
+            ].some(matchesSettingsSearch)) && (
+            <Text style={styles.sectionHeader}>About</Text>
+          )}
+
+          {/* 1. Supported platforms */}
+          {matchesSettingsSearch("Supported platforms") && (
+            <TouchableOpacity
+              style={styles.flatRow}
+              activeOpacity={0.7}
+              onPress={() => setActiveSheet("platforms")}
+            >
+              <View style={styles.flatRowLeft}>
+                <Ionicons
+                  name="globe-outline"
+                  size={20}
+                  color="#FFFFFF"
+                  style={styles.rowIcon}
+                />
+                <Text style={styles.rowTitle}>Supported platforms</Text>
+              </View>
+              <View style={styles.flatRowRight}>
+                <Text style={styles.rightSubtext}>7 sites</Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={14}
+                  color="#636366"
+                  style={styles.chevron}
+                />
+              </View>
+            </TouchableOpacity>
+          )}
+
+          {/* 2. Fair-Use & Privacy guidelines */}
+          {matchesSettingsSearch("Fair-Use & Privacy") && (
+            <TouchableOpacity
+              style={styles.flatRow}
+              activeOpacity={0.7}
+              onPress={() => setActiveSheet("policy")}
+            >
+              <View style={styles.flatRowLeft}>
+                <Ionicons
+                  name="shield-checkmark-outline"
+                  size={20}
+                  color="#FFFFFF"
+                  style={styles.rowIcon}
+                />
+                <Text style={styles.rowTitle}>Fair-Use & Privacy</Text>
+              </View>
+              <View style={styles.flatRowRight}>
+                <Ionicons
+                  name="chevron-forward"
+                  size={14}
+                  color="#636366"
+                  style={styles.chevron}
+                />
+              </View>
+            </TouchableOpacity>
+          )}
+
+          {/* 3. Reset to defaults */}
+          {matchesSettingsSearch("Reset to defaults") && (
+            <TouchableOpacity
+              style={styles.flatRow}
+              activeOpacity={0.7}
+              onPress={handleResetSettings}
+            >
+              <View style={styles.flatRowLeft}>
+                <Ionicons
+                  name="refresh-outline"
+                  size={20}
+                  color="#FFFFFF"
+                  style={styles.rowIcon}
+                />
+                <Text style={styles.rowTitle}>Reset to defaults</Text>
+              </View>
+              <View style={styles.flatRowRight}>
+                <Ionicons
+                  name="chevron-forward"
+                  size={14}
+                  color="#636366"
+                  style={styles.chevron}
+                />
+              </View>
+            </TouchableOpacity>
+          )}
+
+          {/* ======================================================== */}
+          {/* SECTION 3: DEVELOPER (Secret Easter Egg - Unlocked via 5 Taps) */}
+          {/* ======================================================== */}
+          {devModeEnabled && (
+            <>
+              <Text style={[styles.sectionHeader, { color: Colors.primary }]}>
+                Developer Engine ⚡
+              </Text>
+
+              <TouchableOpacity
+                style={styles.flatRow}
+                activeOpacity={0.7}
+                onPress={() => setActiveSheet("server")}
+              >
+                <View style={styles.flatRowLeft}>
+                  <Ionicons
+                    name="server-outline"
+                    size={20}
+                    color="#FFFFFF"
+                    style={styles.rowIcon}
+                  />
+                  <Text style={styles.rowTitle}>Backend server host</Text>
+                </View>
+                <View style={styles.flatRowRight}>
+                  <Text
+                    style={[styles.rightSubtext, { maxWidth: 120 }]}
+                    numberOfLines={1}
+                  >
+                    {backendUrl
+                      ? backendUrl.replace(/^https?:\/\//, "")
+                      : "Default"}
+                  </Text>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={14}
+                    color="#636366"
+                    style={styles.chevron}
+                  />
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.flatRow}
+                activeOpacity={0.7}
+                onPress={testServerConnection}
+                disabled={testingServer}
+              >
+                <View style={styles.flatRowLeft}>
+                  <Ionicons
+                    name="pulse-outline"
+                    size={20}
+                    color="#FFFFFF"
+                    style={styles.rowIcon}
+                  />
+                  <Text style={styles.rowTitle}>Test connection</Text>
+                </View>
+                <View style={styles.flatRowRight}>
+                  {testingServer ? (
+                    <ActivityIndicator size="small" color={Colors.primary} />
+                  ) : (
+                    <View style={styles.pingPill}>
+                      <Text style={styles.pingPillText}>
+                        {latencyMs ? `${latencyMs}ms` : "Ping"}
+                      </Text>
+                    </View>
+                  )}
+                  <Ionicons
+                    name="chevron-forward"
+                    size={14}
+                    color="#636366"
+                    style={styles.chevron}
+                  />
+                </View>
+              </TouchableOpacity>
+            </>
+          )}
+
+          {/* Clean Minimalist App Footer with 5-tap Easter Egg */}
+          <View style={styles.footerContainer}>
+            <Image
+              source={require("../../assets/Glossy Orange Download Button.png")}
+              style={styles.appIcon}
+              resizeMode="contain"
+            />
+            <Text style={styles.appName}>SnapDrop</Text>
+            <TouchableOpacity activeOpacity={0.65} onPress={handleVersionTap}>
+              <Text style={styles.versionLabel}>Version 1.0.0</Text>
+            </TouchableOpacity>
+            <Text style={styles.copyrightLabel}>
+              Download Anything. From Anywhere.
             </Text>
-
-            <TouchableOpacity
-              style={styles.flatRow}
-              activeOpacity={0.7}
-              onPress={() => setActiveSheet("server")}
-            >
-              <View style={styles.flatRowLeft}>
-                <Ionicons name="server-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
-                <Text style={styles.rowTitle}>Backend server host</Text>
-              </View>
-              <View style={styles.flatRowRight}>
-                <Text style={[styles.rightSubtext, { maxWidth: 120 }]} numberOfLines={1}>
-                  {backendUrl ? backendUrl.replace(/^https?:\/\//, "") : "Default"}
-                </Text>
-                <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.flatRow}
-              activeOpacity={0.7}
-              onPress={testServerConnection}
-              disabled={testingServer}
-            >
-              <View style={styles.flatRowLeft}>
-                <Ionicons name="pulse-outline" size={20} color="#FFFFFF" style={styles.rowIcon} />
-                <Text style={styles.rowTitle}>Test connection</Text>
-              </View>
-              <View style={styles.flatRowRight}>
-                {testingServer ? (
-                  <ActivityIndicator size="small" color={Colors.primary} />
-                ) : (
-                  <View style={styles.pingPill}>
-                    <Text style={styles.pingPillText}>
-                      {latencyMs ? `${latencyMs}ms` : "Ping"}
-                    </Text>
-                  </View>
-                )}
-                <Ionicons name="chevron-forward" size={14} color="#636366" style={styles.chevron} />
-              </View>
-            </TouchableOpacity>
-          </>
-        )}
-
-        {/* Clean Minimalist App Footer with 5-tap Easter Egg */}
-        <View style={styles.footerContainer}>
-          <Image
-            source={require("../../assets/Glossy Orange Download Button.png")}
-            style={styles.appIcon}
-            resizeMode="contain"
-          />
-          <Text style={styles.appName}>SnapDrop</Text>
-          <TouchableOpacity activeOpacity={0.65} onPress={handleVersionTap}>
-            <Text style={styles.versionLabel}>Version 1.0.0 (Build 42)</Text>
-          </TouchableOpacity>
-          <Text style={styles.copyrightLabel}>Download Anything. From Anywhere.</Text>
-        </View>
-      </ScrollView>
+          </View>
+        </ScrollView>
       </NavbarBlurTarget>
-      <View onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
-        style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 16) + 10 }]}>
+      <View
+        onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
+        style={[
+          styles.headerContainer,
+          { paddingTop: Math.max(insets.top, 16) + 10 },
+        ]}
+      >
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <NavbarGlass target={headerBlurTarget} />
         </View>
@@ -415,15 +520,20 @@ export function SettingsContent() {
         scrollable
         maxHeight={SCREEN_HEIGHT * 0.8}
         rightAction={
-          <TouchableOpacity onPress={() => setActiveSheet("none")} style={styles.sheetDoneBtn}>
+          <TouchableOpacity
+            onPress={() => setActiveSheet("none")}
+            style={styles.sheetDoneBtn}
+          >
             <Text style={styles.sheetDoneText}>Done</Text>
           </TouchableOpacity>
         }
       >
         {PLATFORMS.map((p, idx) => (
           <View key={idx} style={styles.platformRow}>
-            <View style={[styles.platformIconCircle, { backgroundColor: p.color }]}>
-              <Ionicons name={p.icon as any} size={18} color="#FFFFFF" />
+            <View
+              style={[styles.platformIconCircle, { backgroundColor: p.color }]}
+            >
+              <FontAwesome6 name={p.icon} brand size={20} color="#FFFFFF" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.platformName}>{p.name}</Text>
@@ -431,7 +541,11 @@ export function SettingsContent() {
               <Text style={styles.platformFeatures}>{p.features}</Text>
             </View>
             <View style={styles.supportedCheck}>
-              <Ionicons name="checkmark-circle" size={18} color={Colors.systemGreen} />
+              <Ionicons
+                name="checkmark-circle"
+                size={18}
+                color={Colors.systemGreen}
+              />
             </View>
           </View>
         ))}
@@ -445,41 +559,51 @@ export function SettingsContent() {
         scrollable
         maxHeight={SCREEN_HEIGHT * 0.8}
         rightAction={
-          <TouchableOpacity onPress={() => setActiveSheet("none")} style={styles.sheetDoneBtn}>
+          <TouchableOpacity
+            onPress={() => setActiveSheet("none")}
+            style={styles.sheetDoneBtn}
+          >
             <Text style={styles.sheetDoneText}>Done</Text>
           </TouchableOpacity>
         }
       >
         <View style={styles.policyContent}>
-          <View style={styles.policyBullet}>
-            <Ionicons name="lock-closed-outline" size={18} color={Colors.primary} style={{ marginTop: 2 }} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.policyHeading}>100% Private & No Accounts</Text>
-              <Text style={styles.policyText}>
-                SnapDrop does not require accounts, sign-ins, or telemetry. Media downloads occur directly between your device and verified content CDNs.
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.policyBullet}>
-            <Ionicons name="folder-outline" size={18} color={Colors.systemGreen} style={{ marginTop: 2 }} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.policyHeading}>Local Storage Only</Text>
-              <Text style={styles.policyText}>
-                Downloaded media files are stored locally on your device storage (DCIM / Photos folder). Nothing is retained or indexed on external servers.
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.policyBullet}>
-            <Ionicons name="scale-outline" size={18} color={Colors.systemOrange} style={{ marginTop: 2 }} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.policyHeading}>Fair-Use Guidelines</Text>
-              <Text style={styles.policyText}>
-                This utility is intended for personal backups, archiving, and educational offline playback of publicly accessible media that you have permission to view.
-              </Text>
-            </View>
-          </View>
+          <Text style={styles.policyHeading}>Privacy policy</Text>
+          <Text style={styles.policyText}>
+            SnapDrop saves downloaded files and download history on your device.
+            When you submit a link, the link may be sent to the configured
+            extraction server and to the source website. Some downloads pass
+            through that server. The server may process the link and media
+            transiently and keep operational logs.
+          </Text>
+          <Text style={styles.policyHeading}>Advertising</Text>
+          <Text style={styles.policyText}>
+            The app includes Google Mobile Ads. The ad provider may process
+            device identifiers, ad interactions and diagnostic data under its
+            own privacy terms. Review the final ad configuration and Play Data
+            safety declaration before release.
+          </Text>
+          <Text style={styles.policyHeading}>Permissions</Text>
+          <Text style={styles.policyText}>
+            Internet accesses the extraction server, media sources and ads.
+            Notification permission, if granted, shows download status. Android
+            saves new downloads to the media library without broad permission to
+            read your existing photos, videos or audio. Clipboard checks for a
+            media link only when you enable auto-detect.
+          </Text>
+          <Text style={styles.policyHeading}>Your controls</Text>
+          <Text style={styles.policyText}>
+            You can turn off clipboard detection and gallery saving in Settings,
+            deny notifications in Android Settings, delete items from Library,
+            and remove local app data by uninstalling the app. Server logs and
+            ad-provider data may follow their separate retention policies.
+          </Text>
+          <Text style={styles.policyHeading}>Content and rights</Text>
+          <Text style={styles.policyText}>
+            Download only content you own or have permission to save. Respect
+            each source&apos;s terms and applicable copyright law. SnapDrop is
+            independent of the listed social platforms.
+          </Text>
         </View>
       </AppBottomSheet>
 
@@ -491,7 +615,10 @@ export function SettingsContent() {
         subtitle="Configure custom yt-dlp & FFmpeg backend server for developer testing:"
         avoidKeyboard
         rightAction={
-          <TouchableOpacity onPress={() => setActiveSheet("none")} style={styles.sheetDoneBtn}>
+          <TouchableOpacity
+            onPress={() => setActiveSheet("none")}
+            style={styles.sheetDoneBtn}
+          >
             <Text style={styles.sheetDoneText}>Done</Text>
           </TouchableOpacity>
         }
@@ -642,15 +769,15 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   appIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 9,
-    marginBottom: 8,
+    width: 92,
+    height: 92,
+    borderRadius: 12,
+    marginBottom: -19,
     opacity: 0.9,
   },
   appName: {
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: 23,
+    fontWeight: "700",
     color: "#FFFFFF",
     letterSpacing: -0.1,
   },

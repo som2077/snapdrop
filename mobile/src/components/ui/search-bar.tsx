@@ -1,4 +1,11 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ComponentRef } from 'react';
+import React, {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
 import {
   AccessibilityInfo,
   Animated,
@@ -12,13 +19,13 @@ import {
   type StyleProp,
   type TextInputProps,
   type ViewStyle,
-} from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+} from "react-native";
+import Svg, { Circle, Path } from "react-native-svg";
 
-import { cnProps, alpha, motion, useKit } from '@/lib/kit';
+import { cnProps, alpha, motion, useKit } from "@/lib/kit";
 
-export type SearchBarVariant = 'default' | 'filled' | 'minimal';
-export type SearchBarSize = 'sm' | 'md' | 'lg';
+export type SearchBarVariant = "default" | "filled" | "minimal";
+export type SearchBarSize = "sm" | "md" | "lg";
 
 export interface SearchSuggestion {
   key: string;
@@ -26,16 +33,20 @@ export interface SearchSuggestion {
   /** Muted text on the right, e.g. a category or result count. */
   hint?: string;
   /** Leading icon (default 'search'). */
-  icon?: 'recent' | 'trending' | 'search';
+  icon?: "recent" | "trending" | "search";
 }
 
-export interface SearchBarProps extends Omit<TextInputProps, 'style'> {
+export interface SearchBarProps extends Omit<TextInputProps, "style"> {
   /** 'default' outlined pill · 'filled' iOS-style grey field · 'minimal' icon that expands into a field. */
   variant?: SearchBarVariant;
   /** 'sm' 36pt · 'md' 44pt · 'lg' 52pt. */
   size?: SearchBarSize;
   /** Swaps the magnifier for a spinning arc (e.g. while results load). */
   loading?: boolean;
+  textColor?: string;
+  fieldColor?: string;
+  searchIconColor?: string;
+  leadingIcon?: React.ReactNode;
   /** Slide a Cancel button in from the right while searching (default: true, except 'minimal'). */
   showCancel?: boolean;
   cancelLabel?: string;
@@ -46,7 +57,7 @@ export interface SearchBarProps extends Omit<TextInputProps, 'style'> {
   /** Focus colour (default: theme accent). */
   accent?: string;
   /** 'minimal' only: which side the collapsed icon rests on. */
-  align?: 'left' | 'right';
+  align?: "left" | "right";
   /** Shown in a dropdown panel under the bar while it is focused. */
   suggestions?: SearchSuggestion[];
   /** Called when a suggestion is picked (the query is set to its label first). */
@@ -59,10 +70,11 @@ export interface SearchBarProps extends Omit<TextInputProps, 'style'> {
   trailing?: React.ReactNode;
   /** Hide the field outline while keeping its filled surface. */
   borderless?: boolean;
+  fieldBorderColor?: string;
+  fieldBorderWidth?: number;
   style?: StyleProp<ViewStyle>;
   /** Tailwind classes on the root (NativeWind / Uniwind). */
   className?: string | undefined;
-
 }
 
 // Controls stop growing at iOS's largest standard text size (xxxL ≈ 1.35×) so they keep their shape;
@@ -70,14 +82,28 @@ export interface SearchBarProps extends Omit<TextInputProps, 'style'> {
 const FONT_CAP = 1.35;
 
 /** Every dimension comes from one table so the sizes read clearly different. */
-const SIZES: Record<SearchBarSize, { h: number; font: number; icon: number; slot: number; r: number; clear: number; end: number }> = {
+const SIZES: Record<
+  SearchBarSize,
+  {
+    h: number;
+    font: number;
+    icon: number;
+    slot: number;
+    r: number;
+    clear: number;
+    end: number;
+  }
+> = {
   sm: { h: 34, font: 14, icon: 14, slot: 30, r: 9, clear: 16, end: 6 },
   md: { h: 44, font: 16, icon: 18, slot: 40, r: 12, clear: 20, end: 8 },
-  lg: { h: 56, font: 19, icon: 22, slot: 52, r: 16, clear: 24, end: 12 },
+  lg: { h: 56, font: 15, icon: 22, slot: 52, r: 16, clear: 24, end: 12 },
 };
 
 /** react-native-web draws the browser focus outline; our border + halo is the focus indicator. */
-const webNoOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none', outlineWidth: 0 } as object) : null;
+const webNoOutline =
+  Platform.OS === "web"
+    ? ({ outlineStyle: "none", outlineWidth: 0 } as object)
+    : null;
 
 /**
  * Search field with a focus halo: the magnifier pops on focus, Cancel slides in as the field
@@ -85,23 +111,32 @@ const webNoOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none', outlineWid
  * panel drops down while focused. The 'minimal' variant rests as a round icon and expands
  * into a full field when tapped.
  */
-export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarProps>(function SearchBar(
+export const SearchBar = forwardRef<
+  ComponentRef<typeof TextInput>,
+  SearchBarProps
+>(function SearchBar(
   {
-    variant = 'default',
-    size = 'md',
+    variant = "default",
+    size = "md",
     loading = false,
+    textColor,
+    fieldColor,
+    searchIconColor,
+    leadingIcon,
     showCancel,
     cancelLabel: cancelLabelProp,
     onCancel,
     onClear,
     accent,
-    align = 'left',
+    align = "left",
     suggestions,
     onSelectSuggestion,
     filterSuggestions = true,
     maxSuggestions = 6,
     trailing,
     borderless = false,
+    fieldBorderColor,
+    fieldBorderWidth,
     style,
     value,
     defaultValue,
@@ -115,7 +150,7 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
 
     ...props
   },
-  ref
+  ref,
 ) {
   const { colors, radius, font, labels } = useKit();
   const cancelLabel = cancelLabelProp ?? labels.cancel;
@@ -124,14 +159,17 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
   const ff = font.family ? { fontFamily: font.family } : null;
   const s = SIZES[size];
   const tint = accent ?? colors.accent;
-  const minimal = variant === 'minimal';
+  const minimal = variant === "minimal";
   const cancelEnabled = !minimal && (showCancel ?? true);
 
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
-  useImperativeHandle(ref, () => inputRef.current as ComponentRef<typeof TextInput>);
+  useImperativeHandle(
+    ref,
+    () => inputRef.current as ComponentRef<typeof TextInput>,
+  );
 
   const [focused, setFocused] = useState(false);
-  const [inner, setInner] = useState(defaultValue ?? '');
+  const [inner, setInner] = useState(defaultValue ?? "");
   const text = value ?? inner;
   const [expanded, setExpanded] = useState(!!text || !!autoFocus);
   const [rowW, setRowW] = useState(0);
@@ -155,16 +193,33 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
 
   useEffect(() => {
     const to = focused ? 1 : 0;
-    Animated.timing(focusJS, { toValue: to, duration: motion.fast, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+    Animated.timing(focusJS, {
+      toValue: to,
+      duration: motion.fast,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: false,
+    }).start();
     // Reduce Motion: the halo only fades (its scale is pinned below) and the magnifier doesn't pop.
     if (reduce) {
-      Animated.timing(halo, { toValue: to, duration: 150, useNativeDriver: true }).start();
+      Animated.timing(halo, {
+        toValue: to,
+        duration: 150,
+        useNativeDriver: true,
+      }).start();
       return;
     }
-    Animated.spring(halo, { toValue: to, useNativeDriver: true, ...motion.snappy }).start();
+    Animated.spring(halo, {
+      toValue: to,
+      useNativeDriver: true,
+      ...motion.snappy,
+    }).start();
     if (focused) {
       icon.setValue(0.6);
-      Animated.spring(icon, { toValue: 1, useNativeDriver: true, ...motion.bouncy }).start();
+      Animated.spring(icon, {
+        toValue: 1,
+        useNativeDriver: true,
+        ...motion.bouncy,
+      }).start();
     }
   }, [focused, focusJS, halo, icon, reduce]);
 
@@ -173,11 +228,23 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
     // Reduce Motion: the field narrows at once and Cancel fades in place.
     if (reduce) {
       cancelJS.setValue(to);
-      Animated.timing(cancelN, { toValue: to, duration: 150, useNativeDriver: true }).start();
+      Animated.timing(cancelN, {
+        toValue: to,
+        duration: 150,
+        useNativeDriver: true,
+      }).start();
       return;
     }
-    Animated.spring(cancelJS, { toValue: to, useNativeDriver: false, ...motion.snappy }).start();
-    Animated.spring(cancelN, { toValue: to, useNativeDriver: true, ...motion.snappy }).start();
+    Animated.spring(cancelJS, {
+      toValue: to,
+      useNativeDriver: false,
+      ...motion.snappy,
+    }).start();
+    Animated.spring(cancelN, {
+      toValue: to,
+      useNativeDriver: true,
+      ...motion.snappy,
+    }).start();
   }, [cancelShown, cancelJS, cancelN, reduce]);
 
   useEffect(() => {
@@ -185,25 +252,59 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
     // Reduce Motion: 'minimal' snaps to its new width; the contents still fade.
     if (reduce) {
       openJS.setValue(to);
-      Animated.timing(openN, { toValue: to, duration: 150, useNativeDriver: true }).start();
+      Animated.timing(openN, {
+        toValue: to,
+        duration: 150,
+        useNativeDriver: true,
+      }).start();
       return;
     }
-    Animated.spring(openJS, { toValue: to, useNativeDriver: false, ...motion.gentle }).start();
-    Animated.timing(openN, { toValue: to, duration: open ? motion.normal : motion.fast, delay: open ? 80 : 0, useNativeDriver: true }).start();
+    Animated.spring(openJS, {
+      toValue: to,
+      useNativeDriver: false,
+      ...motion.gentle,
+    }).start();
+    Animated.timing(openN, {
+      toValue: to,
+      duration: open ? motion.normal : motion.fast,
+      delay: open ? 80 : 0,
+      useNativeDriver: true,
+    }).start();
   }, [open, openJS, openN, reduce]);
 
   useEffect(() => {
     const to = text && editable && open ? 1 : 0;
-    if (reduce) Animated.timing(clear, { toValue: to, duration: 150, useNativeDriver: true }).start();
-    else Animated.spring(clear, { toValue: to, useNativeDriver: true, ...motion.bouncy }).start();
+    if (reduce)
+      Animated.timing(clear, {
+        toValue: to,
+        duration: 150,
+        useNativeDriver: true,
+      }).start();
+    else
+      Animated.spring(clear, {
+        toValue: to,
+        useNativeDriver: true,
+        ...motion.bouncy,
+      }).start();
   }, [text, editable, open, clear, reduce]);
 
   useEffect(() => {
-    Animated.timing(busy, { toValue: loading ? 1 : 0, duration: motion.fast, useNativeDriver: true }).start();
+    Animated.timing(busy, {
+      toValue: loading ? 1 : 0,
+      duration: motion.fast,
+      useNativeDriver: true,
+    }).start();
     if (!loading) return;
     spin.setValue(0);
     // Web has no native driver, and Animated.loop then plays a native-driver timing only once.
-    const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 750, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }));
+    const loop = Animated.loop(
+      Animated.timing(spin, {
+        toValue: 1,
+        duration: 750,
+        easing: Easing.linear,
+        useNativeDriver: Platform.OS !== "web",
+      }),
+    );
     loop.start();
     return () => loop.stop();
   }, [loading, busy, spin]);
@@ -214,7 +315,8 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
-    if (!focused) closeTimer.current = setTimeout(() => setPanelOpen(false), 160);
+    if (!focused)
+      closeTimer.current = setTimeout(() => setPanelOpen(false), 160);
     return () => {
       if (closeTimer.current) clearTimeout(closeTimer.current);
     };
@@ -222,7 +324,12 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
 
   const query = text.trim().toLowerCase();
   const visible = (suggestions ?? [])
-    .filter((item) => !filterSuggestions || !query || item.label.toLowerCase().includes(query))
+    .filter(
+      (item) =>
+        !filterSuggestions ||
+        !query ||
+        item.label.toLowerCase().includes(query),
+    )
     .slice(0, maxSuggestions);
 
   const setText = (next: string) => {
@@ -236,7 +343,7 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
   };
 
   const cancel = () => {
-    setText('');
+    setText("");
     inputRef.current?.blur();
     if (minimal) setExpanded(false);
     onCancel?.();
@@ -249,24 +356,61 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
     onSelectSuggestion?.(item);
   };
 
-  const look: Record<SearchBarVariant, { bg: string; rest: string; r: number }> = {
+  const look: Record<
+    SearchBarVariant,
+    { bg: string; rest: string; r: number }
+  > = {
     default: { bg: colors.card, rest: colors.input, r: radius.capsule(s.h) },
-    filled: { bg: colors.muted, rest: alpha(colors.muted, 0), r: Math.round(s.r * (radius.md / 12)) },
-    minimal: { bg: colors.muted, rest: alpha(colors.muted, 0), r: radius.capsule(s.h) },
+    filled: {
+      bg: colors.muted,
+      rest: alpha(colors.muted, 0),
+      r: Math.round(s.r * (radius.md / 12)),
+    },
+    minimal: {
+      bg: colors.muted,
+      rest: alpha(colors.muted, 0),
+      r: radius.capsule(s.h),
+    },
   };
   const { bg, rest, r } = look[variant];
-  const borderColor = focusJS.interpolate({ inputRange: [0, 1], outputRange: [rest, tint] });
-  const fieldW = minimal ? openJS.interpolate({ inputRange: [0, 1], outputRange: [s.h, Math.max(s.h, rowW)] }) : undefined;
+  const borderColor = focusJS.interpolate({
+    inputRange: [0, 1],
+    outputRange: [rest, tint],
+  });
+  const fieldW = minimal
+    ? openJS.interpolate({
+        inputRange: [0, 1],
+        outputRange: [s.h, Math.max(s.h, rowW)],
+      })
+    : undefined;
   const slot = minimal ? s.h : s.slot;
-  const iconColor = focused ? tint : minimal && !open ? colors.foreground : colors.mutedForeground;
+  const iconColor = focused
+    ? tint
+    : minimal && !open
+      ? colors.foreground
+      : colors.mutedForeground;
 
   return (
-    <View {...cnProps(className)} style={[styles.root, !editable && styles.disabled, style]}>
+    <View
+      {...cnProps(className)}
+      style={[styles.root, !editable && styles.disabled, style]}
+    >
       <View
         onLayout={(e) => setRowW(e.nativeEvent.layout.width)}
-        style={[styles.row, minimal && { justifyContent: align === 'right' ? 'flex-end' : 'flex-start' }]}
+        style={[
+          styles.row,
+          minimal && {
+            justifyContent: align === "right" ? "flex-end" : "flex-start",
+          },
+        ]}
       >
-        <Animated.View style={minimal ? { width: fieldW, minHeight: s.h } : [styles.flex, { minHeight: s.h }]}>
+        <Animated.View
+          style={
+            minimal
+              ? { width: fieldW, minHeight: s.h }
+              : [styles.flex, { minHeight: s.h }]
+          }
+        >
           <Animated.View
             pointerEvents="none"
             style={[
@@ -274,38 +418,98 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
               {
                 borderRadius: r + 4,
                 backgroundColor: alpha(tint, 0.18),
-                opacity: halo,
-                transform: [{ scale: halo.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 1 : 0.96, 1] }) }],
+                opacity: borderless ? 0 : halo,
+                transform: [
+                  {
+                    scale: halo.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [reduce ? 1 : 0.96, 1],
+                    }),
+                  },
+                ],
               },
             ]}
           />
-          <Animated.View style={[styles.field, { borderRadius: r, backgroundColor: bg, borderColor, borderWidth: borderless ? 0 : 1.5 }]}>
+          <Animated.View
+            style={[
+              styles.field,
+              {
+                borderRadius: r,
+                backgroundColor: fieldColor ?? bg,
+                borderColor: fieldBorderColor ?? borderColor,
+                borderWidth: fieldBorderWidth ?? (borderless ? 0 : 1.5),
+              },
+            ]}
+          >
             <View style={[styles.slot, { width: slot }]}>
               <Animated.View
                 style={{
-                  opacity: busy.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+                  opacity: busy.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [1, 0],
+                  }),
                   transform: [
                     { scale: icon },
-                    { rotate: icon.interpolate({ inputRange: [0, 1], outputRange: ['-30deg', '0deg'] }) },
+                    {
+                      rotate: icon.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: ["-30deg", "0deg"],
+                      }),
+                    },
                   ],
                 }}
               >
-                <Icon name="search" size={s.icon} color={iconColor} />
+                {leadingIcon ?? (
+                  <Icon
+                    name="search"
+                    size={s.icon}
+                    color={searchIconColor ?? iconColor}
+                  />
+                )}
               </Animated.View>
               <Animated.View
                 pointerEvents="none"
                 style={[
                   styles.center,
-                  { opacity: busy, transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] },
+                  {
+                    opacity: busy,
+                    transform: [
+                      {
+                        rotate: spin.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: ["0deg", "360deg"],
+                        }),
+                      },
+                    ],
+                  },
                 ]}
               >
-                <Svg width={s.icon} height={s.icon} viewBox="0 0 24 24" fill="none">
-                  <Circle cx={12} cy={12} r={8.5} stroke={alpha(tint, 0.2)} strokeWidth={2.2} />
-                  <Path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" stroke={tint} strokeWidth={2.2} strokeLinecap="round" />
+                <Svg
+                  width={s.icon}
+                  height={s.icon}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                >
+                  <Circle
+                    cx={12}
+                    cy={12}
+                    r={8.5}
+                    stroke={alpha(tint, 0.2)}
+                    strokeWidth={2.2}
+                  />
+                  <Path
+                    d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5"
+                    stroke={tint}
+                    strokeWidth={2.2}
+                    strokeLinecap="round"
+                  />
                 </Svg>
               </Animated.View>
             </View>
-            <Animated.View style={[styles.flex, { opacity: openN }]} pointerEvents={open ? 'auto' : 'none'}>
+            <Animated.View
+              style={[styles.flex, { opacity: openN }]}
+              pointerEvents={open ? "auto" : "none"}
+            >
               <TextInput
                 ref={inputRef}
                 returnKeyType="search"
@@ -331,34 +535,71 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
                   if (minimal && !text) setExpanded(false);
                   onBlur?.(e);
                 }}
-                style={[styles.input, ff, { color: colors.foreground, fontSize: s.font, minHeight: s.h - 3 }, webNoOutline]}
+                style={[
+                  styles.input,
+                  ff,
+                  {
+                    color: textColor ?? colors.foreground,
+                    fontSize: s.font,
+                    minHeight: s.h - 3,
+                  },
+                  webNoOutline,
+                ]}
               />
             </Animated.View>
             <Animated.View
-              pointerEvents={text && open ? 'auto' : 'none'}
-              style={[styles.clear, { width: s.clear + 8, opacity: clear, transform: [{ scale: reduce ? 1 : clear }] }]}
+              pointerEvents={text && open ? "auto" : "none"}
+              style={[
+                styles.clear,
+                {
+                  width: s.clear + 8,
+                  opacity: clear,
+                  transform: [{ scale: reduce ? 1 : clear }],
+                },
+              ]}
             >
               <Pressable
                 hitSlop={12}
                 accessibilityRole="button"
                 accessibilityLabel={labels.clearSearch}
                 onPress={() => {
-                  setText('');
+                  setText("");
                   onClear?.();
                   inputRef.current?.focus();
                 }}
                 style={[
                   styles.clearDot,
-                  { width: s.clear, height: s.clear, borderRadius: s.clear / 2, backgroundColor: alpha(colors.mutedForeground, 0.22) },
+                  {
+                    width: s.clear,
+                    height: s.clear,
+                    borderRadius: s.clear / 2,
+                    backgroundColor: alpha(colors.mutedForeground, 0.22),
+                  },
                 ]}
               >
-                <Svg width={s.clear / 2} height={s.clear / 2} viewBox="0 0 24 24" fill="none">
-                  <Path d="M6 6l12 12M18 6L6 18" stroke={colors.foreground} strokeWidth={3} strokeLinecap="round" />
+                <Svg
+                  width={s.clear / 2}
+                  height={s.clear / 2}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                >
+                  <Path
+                    d="M6 6l12 12M18 6L6 18"
+                    stroke={colors.foreground}
+                    strokeWidth={3}
+                    strokeLinecap="round"
+                  />
                 </Svg>
               </Pressable>
             </Animated.View>
             {trailing ? (
-              <Animated.View style={[styles.trailing, { paddingRight: s.end - 2, opacity: openN }]} pointerEvents={open ? 'auto' : 'none'}>
+              <Animated.View
+                style={[
+                  styles.trailing,
+                  { paddingRight: s.end - 2, opacity: openN },
+                ]}
+                pointerEvents={open ? "auto" : "none"}
+              >
                 {trailing}
               </Animated.View>
             ) : (
@@ -381,13 +622,27 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
             <Text
               maxFontSizeMultiplier={FONT_CAP}
               pointerEvents="none"
-              onLayout={(e) => setCancelW(Math.ceil(e.nativeEvent.layout.width) + 14)}
-              style={[styles.cancelText, styles.measure, ff, { fontSize: s.font }]}
+              onLayout={(e) =>
+                setCancelW(Math.ceil(e.nativeEvent.layout.width) + 14)
+              }
+              style={[
+                styles.cancelText,
+                styles.measure,
+                ff,
+                { fontSize: s.font },
+              ]}
             >
               {cancelLabel}
             </Text>
             <Animated.View
-              style={{ height: s.h, overflow: 'hidden', width: cancelJS.interpolate({ inputRange: [0, 1], outputRange: [0, cancelW] }) }}
+              style={{
+                height: s.h,
+                overflow: "hidden",
+                width: cancelJS.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, cancelW],
+                }),
+              }}
             >
               <Animated.View
                 style={[
@@ -395,7 +650,14 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
                   {
                     width: cancelW,
                     opacity: cancelN,
-                    transform: [{ translateX: cancelN.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 24, 0] }) }],
+                    transform: [
+                      {
+                        translateX: cancelN.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [reduce ? 0 : 24, 0],
+                        }),
+                      },
+                    ],
                   },
                 ]}
               >
@@ -405,7 +667,15 @@ export const SearchBar = forwardRef<ComponentRef<typeof TextInput>, SearchBarPro
                   accessibilityLabel={cancelLabel}
                   onPress={cancel}
                 >
-                  <Text maxFontSizeMultiplier={FONT_CAP} numberOfLines={1} style={[styles.cancelText, ff, { color: tint, fontSize: s.font }]}>
+                  <Text
+                    maxFontSizeMultiplier={FONT_CAP}
+                    numberOfLines={1}
+                    style={[
+                      styles.cancelText,
+                      ff,
+                      { color: tint, fontSize: s.font },
+                    ]}
+                  >
                     {cancelLabel}
                   </Text>
                 </Pressable>
@@ -457,10 +727,24 @@ function SuggestionPanel({
 
   useEffect(() => {
     if (open) {
-      if (reduce) Animated.timing(enter, { toValue: 1, duration: 150, useNativeDriver: true }).start();
-      else Animated.spring(enter, { toValue: 1, useNativeDriver: true, ...motion.snappy }).start();
+      if (reduce)
+        Animated.timing(enter, {
+          toValue: 1,
+          duration: 150,
+          useNativeDriver: true,
+        }).start();
+      else
+        Animated.spring(enter, {
+          toValue: 1,
+          useNativeDriver: true,
+          ...motion.snappy,
+        }).start();
     } else {
-      Animated.timing(enter, { toValue: 0, duration: motion.fast, useNativeDriver: true }).start(({ finished }) => {
+      Animated.timing(enter, {
+        toValue: 0,
+        duration: motion.fast,
+        useNativeDriver: true,
+      }).start(({ finished }) => {
         if (finished) setMounted(false);
       });
     }
@@ -472,15 +756,25 @@ function SuggestionPanel({
       accessibilityRole="list"
       style={[
         styles.panel,
-        shadow('md'),
+        shadow("md"),
         {
           backgroundColor: colors.popover,
           borderColor: colors.border,
           borderRadius: radius.lg,
           opacity: enter,
           transform: [
-            { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : -6, 0] }) },
-            { scale: enter.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 1 : 0.98, 1] }) },
+            {
+              translateY: enter.interpolate({
+                inputRange: [0, 1],
+                outputRange: [reduce ? 0 : -6, 0],
+              }),
+            },
+            {
+              scale: enter.interpolate({
+                inputRange: [0, 1],
+                outputRange: [reduce ? 1 : 0.98, 1],
+              }),
+            },
           ],
         },
       ]}
@@ -489,18 +783,37 @@ function SuggestionPanel({
         <Pressable
           key={item.key}
           accessibilityRole="button"
-          accessibilityLabel={item.hint ? `${item.label}, ${item.hint}` : item.label}
+          accessibilityLabel={
+            item.hint ? `${item.label}, ${item.hint}` : item.label
+          }
           onPress={() => onSelect(item)}
-          style={({ pressed }) => [styles.option, pressed && { backgroundColor: alpha(tint, 0.1) }]}
+          style={({ pressed }) => [
+            styles.option,
+            pressed && { backgroundColor: alpha(tint, 0.1) },
+          ]}
         >
           <View style={[styles.optionIcon, { backgroundColor: colors.muted }]}>
-            <Icon name={item.icon ?? 'search'} size={15} color={item.icon === 'trending' ? tint : colors.mutedForeground} />
+            <Icon
+              name={item.icon ?? "search"}
+              size={15}
+              color={item.icon === "trending" ? tint : colors.mutedForeground}
+            />
           </View>
-          <Text numberOfLines={1} style={[styles.optionText, ff, { color: colors.mutedForeground }]}>
-            <Highlight label={item.label} query={query} color={colors.foreground} />
+          <Text
+            numberOfLines={1}
+            style={[styles.optionText, ff, { color: colors.mutedForeground }]}
+          >
+            <Highlight
+              label={item.label}
+              query={query}
+              color={colors.foreground}
+            />
           </Text>
           {item.hint ? (
-            <Text numberOfLines={1} style={[styles.hint, ff, { color: colors.mutedForeground }]}>
+            <Text
+              numberOfLines={1}
+              style={[styles.hint, ff, { color: colors.mutedForeground }]}
+            >
               {item.hint}
             </Text>
           ) : null}
@@ -511,29 +824,53 @@ function SuggestionPanel({
 }
 
 /** Bolds the part of `label` that matches the query (the whole label when there is no query). */
-function Highlight({ label, query, color }: { label: string; query: string; color: string }) {
+function Highlight({
+  label,
+  query,
+  color,
+}: {
+  label: string;
+  query: string;
+  color: string;
+}) {
   const at = query ? label.toLowerCase().indexOf(query) : -1;
-  if (!query) return <Text style={{ color, fontWeight: '400' }}>{label}</Text>;
+  if (!query) return <Text style={{ color, fontWeight: "400" }}>{label}</Text>;
   if (at < 0) return <Text>{label}</Text>;
   return (
     <>
       {label.slice(0, at)}
-      <Text style={{ color, fontWeight: '400' }}>{label.slice(at, at + query.length)}</Text>
+      <Text style={{ color, fontWeight: "400" }}>
+        {label.slice(at, at + query.length)}
+      </Text>
       {label.slice(at + query.length)}
     </>
   );
 }
 
-function Icon({ name, size, color }: { name: 'search' | 'recent' | 'trending'; size: number; color: string }) {
-  const p = { stroke: color, strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
+function Icon({
+  name,
+  size,
+  color,
+}: {
+  name: "search" | "recent" | "trending";
+  size: number;
+  color: string;
+}) {
+  const p = {
+    stroke: color,
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    fill: "none",
+  };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      {name === 'search' ? (
+      {name === "search" ? (
         <>
           <Circle cx={10.8} cy={10.8} r={6.6} {...p} strokeWidth={2.1} />
           <Path d="M15.8 15.8 20 20" {...p} strokeWidth={2.1} />
         </>
-      ) : name === 'recent' ? (
+      ) : name === "recent" ? (
         <>
           <Path d="M4.6 12a7.6 7.6 0 1 0 2.2-5.4" {...p} />
           <Path d="M4.5 4.4v3.3h3.3" {...p} />
@@ -556,7 +893,10 @@ function useReduceMotion() {
     AccessibilityInfo.isReduceMotionEnabled()
       .then((r) => alive && setReduce(r))
       .catch(() => {});
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
+    const sub = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setReduce,
+    );
     return () => {
       alive = false;
       sub.remove();
@@ -566,29 +906,66 @@ function useReduceMotion() {
 }
 
 const styles = StyleSheet.create({
-  root: { alignSelf: 'stretch' },
+  root: { alignSelf: "stretch" },
   disabled: { opacity: 0.5 },
-  row: { flexDirection: 'row', alignItems: 'center' },
+  row: { flexDirection: "row", alignItems: "center" },
   flex: { flex: 1 },
-  halo: { position: 'absolute', top: -4, left: -4, right: -4, bottom: -4 },
-  field: { flex: 1, flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, overflow: 'hidden' },
-  slot: { height: '100%', alignItems: 'center', justifyContent: 'center' },
-  center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  halo: { position: "absolute", top: -4, left: -4, right: -4, bottom: -4 },
+  field: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1.5,
+    overflow: "hidden",
+  },
+  slot: { height: "100%", alignItems: "center", justifyContent: "center" },
+  center: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   input: { paddingVertical: 0, paddingLeft: 0, paddingRight: 4 },
-  clear: { alignItems: 'center', justifyContent: 'center' },
-  clearDot: { alignItems: 'center', justifyContent: 'center' },
-  trailing: { paddingLeft: 2, alignItems: 'center', justifyContent: 'center' },
-  cancel: { position: 'absolute', left: 0, top: 0, bottom: 0, justifyContent: 'center', paddingLeft: 14 },
-  cancelText: { fontWeight: '400', includeFontPadding: false, textAlignVertical: 'center' },
-  measure: { position: 'absolute', opacity: 0, left: 0, top: 0 },
+  clear: { alignItems: "center", justifyContent: "center" },
+  clearDot: { alignItems: "center", justifyContent: "center" },
+  trailing: { paddingLeft: 2, alignItems: "center", justifyContent: "center" },
+  cancel: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+    justifyContent: "center",
+    paddingLeft: 14,
+  },
+  cancelText: {
+    fontWeight: "400",
+    includeFontPadding: false,
+    textAlignVertical: "center",
+  },
+  measure: { position: "absolute", opacity: 0, left: 0, top: 0 },
   panel: {
     marginTop: 10,
     paddingVertical: 6,
     borderWidth: StyleSheet.hairlineWidth * 2,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 12 },
-  optionIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  option: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 44,
+    paddingHorizontal: 12,
+  },
+  optionIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   optionText: { flex: 1, fontSize: 15 },
   hint: { fontSize: 12.5, maxWidth: 110 },
 });

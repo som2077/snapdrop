@@ -35,7 +35,7 @@ export const BannerAdComponent: React.FC<BannerAdComponentProps> = ({
         unitId={unitId}
         size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
         requestOptions={{
-          requestNonPersonalizedAdsOnly: false,
+          requestNonPersonalizedAdsOnly: true,
         }}
         onAdLoaded={() => {
           setIsLoaded(true);
