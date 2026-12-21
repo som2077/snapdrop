@@ -80,7 +80,11 @@ class LocalMediaModule(private val context: ReactApplicationContext) : ReactCont
       if (status in 300..399) {
         val next = conn.getHeaderField("Location") ?: throw java.io.IOException("Missing redirect")
         val redirected = URL(url, next)
-        if (redirected.host != url.host) {
+        val oldPort = if (url.port >= 0) url.port else url.defaultPort
+        val newPort = if (redirected.port >= 0) redirected.port else redirected.defaultPort
+        val sameOrigin = url.protocol.equals(redirected.protocol, true) &&
+          url.host.equals(redirected.host, true) && oldPort == newPort
+        if (!sameOrigin) {
           safeHeaders = safeHeaders.filterKeys { !it.equals("Authorization", true) && !it.equals("Cookie", true) }
         }
         connections.remove(conn); conn.disconnect()
@@ -260,7 +264,7 @@ class LocalMediaModule(private val context: ReactApplicationContext) : ReactCont
         val mapLine = lines.firstOrNull { it.startsWith("#EXT-X-MAP:") }
         require(mapLine == null || !mapLine.contains("BYTERANGE")) { "Ranged HLS init unsupported" }
         val init = mapLine?.let { Regex("URI=\"([^\"]+)\"").find(it)?.groupValues?.get(1) }
-          ?.let { readUrl(URL(playlistUrl, it).toString(), 16 * 1024 * 1024) }
+          ?.let { readUrl(URL(playlistUrl, it).toString(), 8 * 1024 * 1024) }
         val segments = mutableListOf<Pair<String,Long>>()
         var duration = 0L
         for (line in lines) {
@@ -276,7 +280,9 @@ class LocalMediaModule(private val context: ReactApplicationContext) : ReactCont
           for ((index, segment) in segments.withIndex()) {
             checkCancelled()
             val file = File(work, "segment")
-            val data = readUrl(segment.first, 64 * 1024 * 1024)
+            // Keep each in-memory segment bounded. Unsupported larger segments
+            // fail into the existing proxy fallback instead of risking device OOM.
+            val data = readUrl(segment.first, 16 * 1024 * 1024)
             bytes += data.size
             require(bytes <= 2L * 1024 * 1024 * 1024) { "File exceeds 2 GB" }
             file.outputStream().use { it.write(init ?: byteArrayOf()); it.write(data) }

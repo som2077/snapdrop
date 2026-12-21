@@ -20,7 +20,7 @@ import { DownloadItem } from "../services/storage";
 import { VinylThumbnail } from "./VinylThumbnail";
 import { Colors } from "../theme/colors";
 import { saveMediaToGallery } from "../services/gallery";
-import { imageMimeType } from "../utils/mediaType";
+import { downloadMimeType, imageMimeType } from "../utils/mediaType";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -241,7 +241,7 @@ const AudioVideoPlayerModal: React.FC<ActiveMediaPlayerProps> = ({
       const isAvailable = await Sharing.isAvailableAsync();
       if (isAvailable) {
         await Sharing.shareAsync(item.fileUri, {
-          mimeType: isAudio ? "audio/mpeg" : "video/mp4",
+          mimeType: downloadMimeType(item.fileUri, item.mediaType),
           dialogTitle: `Share ${item.title}`,
         });
       } else {

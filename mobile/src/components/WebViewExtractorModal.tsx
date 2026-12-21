@@ -1,15 +1,6 @@
-import React, { useRef, useState, useEffect, useEffectEvent, useMemo } from "react";
-import {
-  Modal,
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ActivityIndicator,
-} from "react-native";
+import React, { useRef, useEffect, useEffectEvent, useMemo } from "react";
+import { View, StyleSheet } from "react-native";
 import { WebView } from "react-native-webview";
-import { Ionicons } from "@expo/vector-icons";
-import { Colors } from "../theme/colors";
 import { ExtractedMedia, ExtractedFormat } from "../services/api";
 
 interface WebViewExtractorModalProps {
@@ -28,6 +19,12 @@ const buildInjectedScraperJs = (isKnownVideo: boolean) => `
 
   function reportMedia(payload) {
     if (sent) return;
+    if (payload.type === 'video' && !payload.durationSeconds) {
+      var video = document.querySelector('video');
+      if (video && Number.isFinite(video.duration) && video.duration > 0) {
+        payload.durationSeconds = video.duration;
+      }
+    }
     sent = true;
     if (window.ReactNativeWebView) {
       window.ReactNativeWebView.postMessage(JSON.stringify(payload));
@@ -54,7 +51,10 @@ const buildInjectedScraperJs = (isKnownVideo: boolean) => `
               type: 'video',
               title: videoObj.name || videoObj.description || document.title,
               url: videoObj.contentUrl,
-              thumbnail: videoObj.thumbnailUrl
+              thumbnail: videoObj.thumbnailUrl,
+              durationSeconds: typeof videoObj.duration === 'string' && /^PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+(?:\\.\\d+)?)S)?$/.test(videoObj.duration)
+                ? (function(parts) { return Number(parts[1] || 0) * 3600 + Number(parts[2] || 0) * 60 + Number(parts[3] || 0); })(videoObj.duration.match(/^PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+(?:\\.\\d+)?)S)?$/))
+                : undefined
             });
             return;
           }
@@ -201,6 +201,7 @@ const buildInjectedScraperJs = (isKnownVideo: boolean) => `
 true;
 `;
 
+/** Runs the fallback extractor without adding a second visible loading dialog. */
 export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
   visible,
   targetUrl,
@@ -208,9 +209,6 @@ export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
   onExtracted,
   onError,
 }) => {
-  const [statusMessage, setStatusMessage] = useState(
-    "Connecting fallback engine...",
-  );
   const timerRef = useRef<any>(null);
 
   const isKnownVideo = useMemo(() => {
@@ -230,13 +228,6 @@ export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
 
   useEffect(() => {
     if (visible) {
-      // Each extraction attempt starts with a fresh status message.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setStatusMessage(
-        isKnownVideo
-          ? "Extracting video stream..."
-          : "Extracting media stream...",
-      );
       timerRef.current = setTimeout(() => {
         onTimeout();
       }, 18000);
@@ -291,12 +282,18 @@ export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
           },
         };
 
+        const durationSeconds = Number(data.durationSeconds);
+        const duration = Number.isFinite(durationSeconds) && durationSeconds > 0
+          ? Math.floor(durationSeconds / 3600) > 0
+            ? `${String(Math.floor(durationSeconds / 3600)).padStart(2, "0")}:${String(Math.floor(durationSeconds / 60) % 60).padStart(2, "0")}:${String(Math.floor(durationSeconds) % 60).padStart(2, "0")}`
+            : `${String(Math.floor(durationSeconds / 60)).padStart(2, "0")}:${String(Math.floor(durationSeconds) % 60).padStart(2, "0")}`
+          : undefined;
         const mediaResult: ExtractedMedia = {
           type: data.type === "image" ? "image" : "video",
           platform: platform,
           title: data.title || "Social Media Post",
           thumbnail: data.thumbnail || data.url,
-          duration: data.type === "image" ? "Photo" : "Video",
+          duration,
           formats: [format],
         };
 
@@ -310,122 +307,23 @@ export const WebViewExtractorModal: React.FC<WebViewExtractorModalProps> = ({
   if (!visible) return null;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
-      <View style={styles.overlay}>
-        <View style={styles.card}>
-          <View style={styles.header}>
-            <View style={styles.titleRow}>
-              <ActivityIndicator
-                size="small"
-                color={Colors.primary}
-                style={styles.spinner}
-              />
-              <Text style={styles.title}>Local media fallback</Text>
-            </View>
-            <TouchableOpacity
-              onPress={onClose}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons name="close" size={20} color={Colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-
-          <Text style={styles.statusText}>{statusMessage}</Text>
-          <Text style={styles.subText}>
-            Trying to find publicly accessible media on this device.
-          </Text>
-
-          <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-            <Text style={styles.cancelBtnText}>Cancel</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Hidden WebView running the scraper script */}
-        <View style={styles.hiddenWebViewContainer}>
-          <WebView
-            source={{ uri: targetUrl }}
-            userAgent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
-            injectedJavaScript={scraperJs}
-            onMessage={handleMessage}
-            javaScriptEnabled={true}
-            domStorageEnabled={true}
-            mediaPlaybackRequiresUserAction={false}
-            allowsInlineMediaPlayback={true}
-            style={styles.hiddenWebView}
-          />
-        </View>
-      </View>
-    </Modal>
+    <View pointerEvents="none" style={styles.hiddenWebViewContainer}>
+      <WebView
+        source={{ uri: targetUrl }}
+        userAgent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+        injectedJavaScript={scraperJs}
+        onMessage={handleMessage}
+        javaScriptEnabled
+        domStorageEnabled
+        mediaPlaybackRequiresUserAction={false}
+        allowsInlineMediaPlayback
+        style={styles.hiddenWebView}
+      />
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.75)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
-  },
-  card: {
-    width: "100%",
-    maxWidth: 340,
-    backgroundColor: Colors.backgroundCard,
-    borderRadius: 20,
-    padding: 22,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.border,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.45,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 12,
-  },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  spinner: {
-    marginRight: 8,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: Colors.text,
-  },
-  statusText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: Colors.primary,
-    marginBottom: 6,
-  },
-  subText: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    lineHeight: 18,
-    marginBottom: 16,
-  },
-  cancelBtn: {
-    alignSelf: "flex-end",
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-  },
-  cancelBtnText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: Colors.textMuted,
-  },
   hiddenWebViewContainer: {
     width: 1,
     height: 1,

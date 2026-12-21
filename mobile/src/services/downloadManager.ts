@@ -38,10 +38,58 @@ function parseFileSizeToBytes(sizeStr?: string): number {
   return num;
 }
 
+async function downloadImageWithLimit(
+  url: string,
+  destination: string,
+  onProgress?: ProgressCallback,
+): Promise<FileSystem.FileSystemDownloadResult | undefined> {
+  let exceededLimit = false;
+  let transfer!: FileSystem.DownloadResumable;
+  transfer = FileSystem.createDownloadResumable(
+    url,
+    destination,
+    {},
+    (event) => {
+      if (event.totalBytesWritten > MAX_PERMITTED_FILE_SIZE) {
+        exceededLimit = true;
+        transfer.cancelAsync().catch(() => {});
+        FileSystem.deleteAsync(destination, { idempotent: true }).catch(
+          () => {},
+        );
+        return;
+      }
+      const total = event.totalBytesExpectedToWrite;
+      onProgress?.(
+        total > 0 ? event.totalBytesWritten / total : 0.8,
+        event.totalBytesWritten,
+        total,
+      );
+    },
+  );
+  activeDownloadResumable = transfer;
+  try {
+    const response = await transfer.downloadAsync();
+    if (exceededLimit) {
+      throw new Error("Image exceeds the 2 GB download limit.");
+    }
+    return response;
+  } catch (error) {
+    if (exceededLimit) {
+      throw new Error("Image exceeds the 2 GB download limit.");
+    }
+    throw error;
+  } finally {
+    if (activeDownloadResumable === transfer) {
+      activeDownloadResumable = null;
+    }
+  }
+}
+
 // Active download references for instant cancellation and cleanup
 let activeDownloadResumable: FileSystem.DownloadResumable | null = null;
 let activeLocalUri: string | null = null;
 let isCancelledByUser = false;
+let isDownloadInProgress = false;
 
 export const DownloadManager = {
   /**
@@ -82,7 +130,12 @@ export const DownloadManager = {
     platform: string = "generic",
     onProgress?: ProgressCallback,
     sourceUrl?: string,
+    duration?: string,
   ): Promise<DownloadItem> {
+    if (isDownloadInProgress) {
+      throw new Error("Another download is already in progress. Please wait for it to finish.");
+    }
+
     const isAudio = format.type === "audio";
     const ext = SecurityValidator.sanitizeExtension(
       format.ext,
@@ -97,6 +150,7 @@ export const DownloadManager = {
 
     const estimatedBytes = parseFileSizeToBytes(format.filesize);
 
+    isDownloadInProgress = true;
     isCancelledByUser = false;
     activeLocalUri = localUri;
 
@@ -236,6 +290,9 @@ export const DownloadManager = {
           }
           throw directErr;
         }
+        if (platform === "youtube" && downloadUrl.includes("/api/youtube/download")) {
+          throw directErr;
+        }
         // Direct download failed (CDN blocked or expired) -> fallback to server proxy
         const fallbackProxyUrl = await ApiService.getBackendProxyUrl(
           format,
@@ -330,6 +387,7 @@ export const DownloadManager = {
         fileUri: result.uri,
         mediaType: isAudio ? "audio" : "video",
         fileSize: exactSizeStr,
+        duration: duration && duration !== "00:00" ? duration : undefined,
         createdAt: Date.now(),
         sourceUrl: sourceUrl,
       };
@@ -340,6 +398,7 @@ export const DownloadManager = {
       NotificationService.notifyDownloadComplete(
         historyItem.title,
         result.uri,
+        historyItem.gallerySaved,
       ).catch(() => {});
 
       return historyItem;
@@ -355,6 +414,7 @@ export const DownloadManager = {
       activeDownloadResumable = null;
       activeLocalUri = null;
       isCancelledByUser = false;
+      isDownloadInProgress = false;
     }
   },
 
@@ -365,6 +425,10 @@ export const DownloadManager = {
     onProgress?: ProgressCallback,
     sourceUrl?: string,
   ): Promise<DownloadItem> {
+    if (isDownloadInProgress) {
+      throw new Error("Another download is already in progress. Please wait for it to finish.");
+    }
+
     const safeTitle = SecurityValidator.sanitizeFileName(title, "image");
     const sourceExtension = new URL(imageUrl).pathname.match(
       /\.(jpe?g|png|webp)$/i,
@@ -376,6 +440,7 @@ export const DownloadManager = {
     const fileName = `${safeTitle}_${Date.now()}.${extension}`;
     const localUri = `${FileSystem.documentDirectory}${fileName}`;
 
+    isDownloadInProgress = true;
     let downloadedUri: string | null = null;
     isCancelledByUser = false;
     activeLocalUri = localUri;
@@ -391,10 +456,13 @@ export const DownloadManager = {
             onProgress,
           );
           downloadedUri = res.uri;
-        } catch {
+        } catch (error) {
           if (isCancelledByUser) {
             await LocalMedia.removePartial(imageUrl);
             throw new Error("DOWNLOAD_CANCELLED");
+          }
+          if (error instanceof Error && /exceeds the 2 gb/i.test(error.message)) {
+            throw error;
           }
         }
       }
@@ -405,20 +473,11 @@ export const DownloadManager = {
             fileName,
             "image",
           );
-          const downloadResumable = FileSystem.createDownloadResumable(
+          const res = await downloadImageWithLimit(
             proxyUrl,
             localUri,
-            {},
-            (downloadProgress) => {
-              if (isCancelledByUser) return;
-              const total = downloadProgress.totalBytesExpectedToWrite;
-              const written = downloadProgress.totalBytesWritten;
-              const progress = total > 0 ? written / total : 0.8;
-              if (onProgress) onProgress(progress, written, total);
-            },
+            onProgress,
           );
-          activeDownloadResumable = downloadResumable;
-          const res = await downloadResumable.downloadAsync();
           if (res && res.status >= 200 && res.status < 300 && res.uri) {
             downloadedUri = res.uri;
             const info = await FileSystem.getInfoAsync(downloadedUri);
@@ -449,6 +508,9 @@ export const DownloadManager = {
           await FileSystem.deleteAsync(localUri, { idempotent: true }).catch(
             () => {},
           );
+          if (e instanceof Error && /exceeds the 2 gb/i.test(e.message)) {
+            throw e;
+          }
           if (__DEV__)
             console.warn("Proxy image download fallback triggered:", e);
         }
@@ -459,7 +521,13 @@ export const DownloadManager = {
 
       // 2. Fallback to direct download if proxy failed
       if (!downloadedUri) {
-        const directRes = await FileSystem.downloadAsync(imageUrl, localUri);
+        const directRes = await downloadImageWithLimit(
+          imageUrl,
+          localUri,
+          onProgress,
+        );
+        if (isCancelledByUser) throw new Error("DOWNLOAD_CANCELLED");
+        if (!directRes) throw new Error("Image download did not complete.");
         if (directRes.status < 200 || directRes.status >= 300) {
           throw new Error(`Image server returned HTTP ${directRes.status}.`);
         }
@@ -472,6 +540,16 @@ export const DownloadManager = {
 
       // 3. Verify file size and physical existence on disk
       const fileInfo = await FileSystem.getInfoAsync(downloadedUri);
+      if (
+        fileInfo.exists &&
+        typeof fileInfo.size === "number" &&
+        fileInfo.size > MAX_PERMITTED_FILE_SIZE
+      ) {
+        await FileSystem.deleteAsync(downloadedUri, { idempotent: true }).catch(
+          () => {},
+        );
+        throw new Error("Image exceeds the 2 GB download limit.");
+      }
       if (
         !fileInfo.exists ||
         typeof fileInfo.size !== "number" ||
@@ -542,6 +620,7 @@ export const DownloadManager = {
       NotificationService.notifyDownloadComplete(
         historyItem.title,
         downloadedUri,
+        historyItem.gallerySaved,
       ).catch(() => {});
 
       return historyItem;
@@ -557,6 +636,7 @@ export const DownloadManager = {
       activeDownloadResumable = null;
       activeLocalUri = null;
       isCancelledByUser = false;
+      isDownloadInProgress = false;
     }
   },
 };

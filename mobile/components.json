@@ -27,6 +27,14 @@
     "switch": {
       "version": "0.6.0",
       "kitVersion": 6
+    },
+    "spinner": {
+      "version": "0.6.0",
+      "kitVersion": 6
+    },
+    "dialog": {
+      "version": "0.6.0",
+      "kitVersion": 6
     }
   },
   "files": {
@@ -34,6 +42,8 @@
     "src/lib/kit.tsx": "39c42ff0b7039fe9aba81f9bf230df81f26a9ec2eb2287337625adc71561a334",
     "src/components/ui/card.tsx": "fc6aff7a23126045370d0690410ce81b44580115369d521fa8ce4221e76b7a5c",
     "src/components/ui/button.tsx": "4204f7b3170647799564eb508fa218156b15d7451309b261658577754d38e7cd",
-    "src/components/ui/switch.tsx": "88611ae4d875f75d60d8d7decb18bff8d14f14f99f6f8441d131d5be09cb4480"
+    "src/components/ui/switch.tsx": "88611ae4d875f75d60d8d7decb18bff8d14f14f99f6f8441d131d5be09cb4480",
+    "src/components/ui/spinner.tsx": "77f4349c69228e5546875b4733c9a061620d14736552ceac5d040ea9e3eb94c8",
+    "src/components/ui/dialog.tsx": "2ff435677e9a7a82bf717c2ac168d4e6fba545000834d0610fe75a4b0b016561"
   }
 }

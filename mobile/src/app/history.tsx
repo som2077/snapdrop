@@ -9,28 +9,32 @@ import React, {
 import {
   View,
   Text,
-  ScrollView,
+  FlatList,
   Image,
   TouchableOpacity,
   StyleSheet,
   Alert,
   StatusBar,
   Dimensions,
+  Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
+import * as IntentLauncher from "expo-intent-launcher";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { StorageService, DownloadItem } from "../services/storage";
 import { MediaPlayerModal } from "../components/MediaPlayerModal";
 import { VinylThumbnail } from "../components/VinylThumbnail";
-import { BannerAdComponent } from "../components/BannerAdComponent";
 import { AppBottomSheet } from "../components/AppBottomSheet";
+import { DownloadProgressCard } from "../components/DownloadProgressCard";
+import { Dialog } from "../components/ui/dialog";
 import { NavbarBlurTarget, NavbarGlass } from "../components/NavbarGlass";
 import { Colors } from "../theme/colors";
 import { SearchBar } from "../components/ui/search-bar";
 import { saveMediaToGallery } from "../services/gallery";
+import { downloadMimeType } from "../utils/mediaType";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const HORIZONTAL_PADDING = 12;
@@ -54,6 +58,9 @@ export interface HistoryContentProps {
   isActive?: boolean;
   onGoToDownload?: () => void;
   onSelectingChange?: (selecting: boolean) => void;
+  activeDownload?: { title: string; progress: number; onCancel: () => void };
+  refreshKey?: number;
+  hasAdBanner?: boolean;
 }
 
 export function HistoryContent({
@@ -61,6 +68,9 @@ export function HistoryContent({
   isActive = true,
   onGoToDownload,
   onSelectingChange,
+  activeDownload,
+  refreshKey = 0,
+  hasAdBanner = false,
 }: HistoryContentProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -77,41 +87,69 @@ export function HistoryContent({
   const [actionMenuItem, setActionMenuItem] = useState<DownloadItem | null>(
     null,
   );
+  const [pendingDeleteItems, setPendingDeleteItems] = useState<DownloadItem[] | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [missingFileIds, setMissingFileIds] = useState<Set<string>>(new Set());
+  const historyLoadInFlightRef = useRef<Promise<void> | null>(null);
+  const historyReloadRequestedRef = useRef(false);
 
   const closeActionMenu = (callback?: () => void) => {
     setActionMenuItem(null);
-    if (callback) callback();
+    // Let the native sheet unmount before opening Android's share/player activity.
+    if (callback) setTimeout(callback, 300);
   };
 
   const loadHistory = useCallback(async () => {
-    let items = await StorageService.getHistory();
-
-    // Purge any legacy sample items so library is completely clean & empty by default
-    if (items.some((x) => x.id.startsWith("sample_"))) {
-      items = items.filter((x) => !x.id.startsWith("sample_"));
-      for (const sampleId of ["sample_rick_astley", "sample_music_track"]) {
-        await StorageService.removeHistoryItem(sampleId).catch(() => {});
-      }
+    if (historyLoadInFlightRef.current) {
+      historyReloadRequestedRef.current = true;
+      await historyLoadInFlightRef.current;
+      return;
     }
 
-    setHistory(items);
+    const operation = (async () => {
+      do {
+      historyReloadRequestedRef.current = false;
+      let items = await StorageService.getHistory();
 
-    // Asynchronously audit file presence on disk without slowing down list render
-    const missing = new Set<string>();
-    for (const it of items) {
-      if (it.fileUri) {
-        try {
-          const info = await FileSystem.getInfoAsync(it.fileUri);
-          if (!info.exists) {
-            missing.add(it.id);
-          }
-        } catch {
-          missing.add(it.id);
+      // Purge any legacy sample items so library is completely clean & empty by default
+      if (items.some((x) => x.id.startsWith("sample_"))) {
+        items = items.filter((x) => !x.id.startsWith("sample_"));
+        for (const sampleId of ["sample_rick_astley", "sample_music_track"]) {
+          await StorageService.removeHistoryItem(sampleId).catch(() => {});
         }
       }
+
+      setHistory(items);
+
+      // Validate recent entries in bounded batches. Older items are checked
+      // when opened, so a very large library cannot trigger thousands of IO calls.
+      const missing = new Set<string>();
+      const itemsToValidate = items.slice(0, 120);
+      for (let start = 0; start < itemsToValidate.length; start += 12) {
+        await Promise.all(
+          itemsToValidate.slice(start, start + 12).map(async (item) => {
+            if (!item.fileUri) return;
+            try {
+              const info = await FileSystem.getInfoAsync(item.fileUri);
+              if (!info.exists) missing.add(item.id);
+            } catch {
+              missing.add(item.id);
+            }
+          }),
+        );
+      }
+      setMissingFileIds(missing);
+      } while (historyReloadRequestedRef.current);
+    })();
+
+    historyLoadInFlightRef.current = operation;
+    try {
+      await operation;
+    } finally {
+      if (historyLoadInFlightRef.current === operation) {
+        historyLoadInFlightRef.current = null;
+      }
     }
-    setMissingFileIds(missing);
   }, []);
 
   useFocusEffect(
@@ -119,6 +157,10 @@ export function HistoryContent({
       if (isActive) void loadHistory();
     }, [isActive, loadHistory]),
   );
+
+  useEffect(() => {
+    if (refreshKey > 0) void loadHistory();
+  }, [refreshKey, loadHistory]);
 
   const activeDataset = history;
 
@@ -134,7 +176,22 @@ export function HistoryContent({
     });
   }, [activeDataset, filterType, searchQuery]);
 
-  const handleCardPress = async (item: DownloadItem) => {
+  const openInDefaultPlayer = useCallback(async (item: DownloadItem) => {
+    try {
+      const contentUri = item.fileUri.startsWith("content://")
+        ? item.fileUri
+        : await FileSystem.getContentUriAsync(item.fileUri);
+      await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
+        data: contentUri,
+        type: downloadMimeType(item.fileUri, item.mediaType),
+        flags: 1,
+      });
+    } catch (error) {
+      Alert.alert("Cannot open video", error instanceof Error ? error.message : "No video app could open this file.");
+    }
+  }, []);
+
+  const handleCardPress = useCallback(async (item: DownloadItem) => {
     if (item.fileUri) {
       const info = await FileSystem.getInfoAsync(item.fileUri).catch(() => ({
         exists: false,
@@ -161,15 +218,22 @@ export function HistoryContent({
       }
     }
 
-    setSelectedItem(item);
-  };
+    if (item.mediaType === "video" && Platform.OS === "android") {
+      await openInDefaultPlayer(item);
+    } else {
+      setSelectedItem(item);
+    }
+  }, [openInDefaultPlayer, router]);
 
   const handleShare = async (item: DownloadItem) => {
     setActionMenuItem(null);
     try {
       const isAvailable = await Sharing.isAvailableAsync();
       if (isAvailable && item.fileUri) {
+        const info = await FileSystem.getInfoAsync(item.fileUri);
+        if (!info.exists) throw new Error("The downloaded file is no longer on this device.");
         await Sharing.shareAsync(item.fileUri, {
+          mimeType: downloadMimeType(item.fileUri, item.mediaType),
           dialogTitle: `Share ${item.title}`,
         });
       } else {
@@ -195,43 +259,17 @@ export function HistoryContent({
 
   const handleDelete = (item: DownloadItem) => {
     setActionMenuItem(null);
-    Alert.alert(
-      "Delete File",
-      `Are you sure you want to delete "${item.title}" from your device?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              if (item.fileUri) {
-                const fileInfo = await FileSystem.getInfoAsync(item.fileUri);
-                if (fileInfo.exists) {
-                  await FileSystem.deleteAsync(item.fileUri);
-                }
-              }
-              await StorageService.removeHistoryItem(item.id);
-              setHistory((prev) => prev.filter((x) => x.id !== item.id));
-              if (selectedItem?.id === item.id) {
-                setSelectedItem(null);
-              }
-            } catch (err: any) {
-              Alert.alert("Error", err.message || "Could not delete file");
-            }
-          },
-        },
-      ],
-    );
+    setDeleteError(null);
+    setPendingDeleteItems([item]);
   };
 
-  const toggleSelected = (id: string) => {
+  const toggleSelected = useCallback((id: string) => {
     setSelectedIds(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
       return next;
     });
-  };
+  }, []);
 
   const exitSelection = () => {
     setSelecting(false);
@@ -241,34 +279,47 @@ export function HistoryContent({
   const deleteSelected = () => {
     const items = history.filter(item => selectedIds.has(item.id));
     if (!items.length) return;
-    Alert.alert("Delete downloads?", `Permanently delete ${items.length} selected file(s) from the app?`, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: async () => {
-        const deleted = new Set<string>();
-        for (const item of items) {
-          try {
-            if (item.fileUri) {
-              const info = await FileSystem.getInfoAsync(item.fileUri);
-              if (info.exists) await FileSystem.deleteAsync(item.fileUri);
-            }
-            await StorageService.removeHistoryItem(item.id);
-            deleted.add(item.id);
-          } catch { /* Keep failed items available for retry. */ }
-        }
-        setHistory(prev => prev.filter(item => !deleted.has(item.id)));
-        exitSelection();
-        if (deleted.size !== items.length) Alert.alert("Delete incomplete", "Some files could not be deleted.");
-      }},
-    ]);
+    setDeleteError(null);
+    setPendingDeleteItems(items);
   };
 
-  const renderMediaCard = (item: DownloadItem, height: number) => {
+  const confirmDelete = async () => {
+    const items = pendingDeleteItems;
+    if (!items?.length) return;
+
+    const deleted = new Set<string>();
+    let failure: string | null = null;
+    for (const item of items) {
+      try {
+        if (item.fileUri) {
+          const info = await FileSystem.getInfoAsync(item.fileUri);
+          if (info.exists) await FileSystem.deleteAsync(item.fileUri);
+        }
+        deleted.add(item.id);
+      } catch (error) {
+        failure = error instanceof Error ? error.message : "Could not delete file.";
+      }
+    }
+
+    await StorageService.removeHistoryItems([...deleted]);
+
+    setHistory((previous) => previous.filter((item) => !deleted.has(item.id)));
+    if (selectedItem && deleted.has(selectedItem.id)) setSelectedItem(null);
+    if (deleted.size === items.length) {
+      if (items.length > 1) exitSelection();
+      return;
+    }
+
+    setDeleteError(failure || "Some files could not be deleted. Try again.");
+    return false;
+  };
+
+  const renderMediaCard = useCallback((item: DownloadItem) => {
     const isAudio = item.mediaType === "audio";
     const isVideo = item.mediaType === "video";
 
     return (
       <TouchableOpacity
-        key={item.id}
         style={styles.mediaCard}
         onPress={() => selecting ? toggleSelected(item.id) : handleCardPress(item)}
         onLongPress={() => selecting ? toggleSelected(item.id) : setActionMenuItem(item)}
@@ -307,21 +358,30 @@ export function HistoryContent({
           </Text>
           <View style={styles.cardFooterRow}>
             <Text style={styles.cardMetaText} numberOfLines={1}>
-              {missingFileIds.has(item.id) ? "File removed" : item.fileSize || "Saved"}{item.quality ? ` · ${item.quality}` : ""}
+              {[missingFileIds.has(item.id) ? "File removed" : item.fileSize || "Saved", item.quality, item.mediaType === "video" ? item.duration : undefined].filter(Boolean).join(" · ")}
             </Text>
-
-            {!selecting && <TouchableOpacity
-              style={styles.cardMenuIcon}
-              onPress={() => setActionMenuItem(item)}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons name="ellipsis-horizontal" size={20} color="#AAAAAA" />
-            </TouchableOpacity>}
           </View>
         </View>
+        {!selecting && <TouchableOpacity
+          style={styles.cardMenuIcon}
+          onPress={() => setActionMenuItem(item)}
+          accessibilityRole="button"
+          accessibilityLabel={`More options for ${item.title}`}
+        >
+          <Ionicons name="ellipsis-horizontal" size={20} color={Colors.textSecondary} />
+        </TouchableOpacity>}
       </TouchableOpacity>
     );
-  };
+  }, [handleCardPress, missingFileIds, selectedIds, selecting, toggleSelected]);
+
+  const renderMediaItem = useCallback(
+    ({ item }: { item: DownloadItem }) => renderMediaCard(item),
+    [renderMediaCard],
+  );
+  const listExtraData = useMemo(
+    () => ({ selecting, selectedIds, missingFileIds }),
+    [selecting, selectedIds, missingFileIds],
+  );
 
   return (
     <View style={styles.container}>
@@ -333,15 +393,26 @@ export function HistoryContent({
 
       {/* The list scrolls underneath the fixed glass header. */}
       <NavbarBlurTarget ref={headerBlurTarget} style={{ flex: 1 }}>
-      <ScrollView
+      <FlatList
+        data={filteredItems}
+        keyExtractor={(item) => item.id}
+        renderItem={renderMediaItem}
+        extraData={listExtraData}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === "android"}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.timelineContent,
+          hasAdBanner && styles.timelineContentWithBanner,
           { paddingTop: headerHeight },
-          filteredItems.length === 0 && styles.emptyScrollContent,
+          filteredItems.length === 0 && !activeDownload && styles.emptyScrollContent,
         ]}
-      >
-        {filteredItems.length === 0 ? (
+        ListHeaderComponent={
+          activeDownload ? <DownloadProgressCard {...activeDownload} /> : null
+        }
+        ListEmptyComponent={!activeDownload ? (
           <View style={styles.emptyContainer}>
             <View style={styles.emptyIconCircle}>
               <Ionicons
@@ -375,15 +446,8 @@ export function HistoryContent({
               <Text style={styles.emptyCtaText}>Explore</Text>
             </TouchableOpacity>
           </View>
-        ) : (
-          <View style={styles.timelineList}>
-            {filteredItems.map((item) => renderMediaCard(item, 0))}
-          </View>
-        )}
-
-        {/* Subtle History Banner Ad */}
-        <BannerAdComponent />
-      </ScrollView>
+        ) : null}
+      />
       </NavbarBlurTarget>
 
       <View onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)} style={[styles.header, { paddingTop: embedded ? Math.max(insets.top, 16) + 10 : 14 }]}>
@@ -458,6 +522,8 @@ export function HistoryContent({
         visible={!!actionMenuItem}
         onClose={() => closeActionMenu()}
         showHandle
+        glassBackground
+        blurTarget={headerBlurTarget}
       >
         {/* Media Header Preview */}
         <View style={styles.actionMenuHeader}>
@@ -528,26 +594,21 @@ export function HistoryContent({
             activeOpacity={0.7}
           >
             <View
-              style={[
-                styles.actionIconCircle,
-                { backgroundColor: "rgba(234, 179, 8, 0.15)" },
-              ]}
+              style={styles.actionIconCircle}
             >
               <Ionicons
                 name="cloud-download-outline"
                 size={20}
-                color={Colors.primary}
+                color={Colors.text}
               />
             </View>
-            <Text
-              style={[styles.actionMenuItemText, { color: Colors.primary }]}
-            >
+            <Text style={styles.actionMenuItemText}>
               Re-download Media
             </Text>
             <Ionicons
               name="chevron-forward"
               size={16}
-              color="#475569"
+              color={Colors.textSecondary}
               style={{ marginLeft: "auto" }}
             />
           </TouchableOpacity>
@@ -557,28 +618,25 @@ export function HistoryContent({
             onPress={() => {
               const item = actionMenuItem;
               closeActionMenu(() => {
-                if (item) setSelectedItem(item);
+                if (item) void handleCardPress(item);
               });
             }}
             activeOpacity={0.7}
           >
             <View
-              style={[
-                styles.actionIconCircle,
-                { backgroundColor: "rgba(234, 179, 8, 0.15)" },
-              ]}
+              style={styles.actionIconCircle}
             >
               <Ionicons
                 name="play-circle-outline"
                 size={20}
-                color={Colors.primary}
+                color={Colors.text}
               />
             </View>
-            <Text style={styles.actionMenuItemText}>Play in App</Text>
+            <Text style={styles.actionMenuItemText}>{actionMenuItem?.mediaType === "video" && Platform.OS === "android" ? "Open in Video Player" : "Play in App"}</Text>
             <Ionicons
               name="chevron-forward"
               size={16}
-              color="#475569"
+              color={Colors.textSecondary}
               style={{ marginLeft: "auto" }}
             />
           </TouchableOpacity>
@@ -595,18 +653,15 @@ export function HistoryContent({
           activeOpacity={0.7}
         >
           <View
-            style={[
-              styles.actionIconCircle,
-              { backgroundColor: "rgba(56, 189, 248, 0.15)" },
-            ]}
+            style={styles.actionIconCircle}
           >
-            <Ionicons name="share-social-outline" size={20} color="#38BDF8" />
+            <Ionicons name="share-social-outline" size={20} color={Colors.text} />
           </View>
           <Text style={styles.actionMenuItemText}>Share File</Text>
           <Ionicons
             name="chevron-forward"
             size={16}
-            color="#475569"
+            color={Colors.textSecondary}
             style={{ marginLeft: "auto" }}
           />
         </TouchableOpacity>
@@ -622,18 +677,15 @@ export function HistoryContent({
           activeOpacity={0.7}
         >
           <View
-            style={[
-              styles.actionIconCircle,
-              { backgroundColor: "rgba(16, 185, 129, 0.15)" },
-            ]}
+            style={styles.actionIconCircle}
           >
-            <Ionicons name="save-outline" size={20} color="#10B981" />
+            <Ionicons name="save-outline" size={20} color={Colors.text} />
           </View>
           <Text style={styles.actionMenuItemText}>Export to Gallery</Text>
           <Ionicons
             name="chevron-forward"
             size={16}
-            color="#475569"
+            color={Colors.textSecondary}
             style={{ marginLeft: "auto" }}
           />
         </TouchableOpacity>
@@ -648,12 +700,7 @@ export function HistoryContent({
           }}
           activeOpacity={0.7}
         >
-          <View
-            style={[
-              styles.actionIconCircle,
-              { backgroundColor: "rgba(239, 68, 68, 0.15)" },
-            ]}
-          >
+          <View style={[styles.actionIconCircle, styles.actionIconDestructive]}>
             <Ionicons name="trash-outline" size={20} color={Colors.danger} />
           </View>
           <Text style={[styles.actionMenuItemText, { color: Colors.danger }]}>
@@ -662,11 +709,38 @@ export function HistoryContent({
           <Ionicons
             name="chevron-forward"
             size={16}
-            color="#7F1D1D"
+            color={Colors.danger}
             style={{ marginLeft: "auto" }}
           />
         </TouchableOpacity>
       </AppBottomSheet>
+
+      <Dialog
+        open={!!pendingDeleteItems?.length}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingDeleteItems(null);
+            setDeleteError(null);
+          }
+        }}
+        variant="destructive"
+        tone="danger"
+        title={pendingDeleteItems?.length === 1 ? "Delete File" : "Delete Downloads"}
+        description={
+          pendingDeleteItems?.length === 1
+            ? `Are you sure you want to delete “${pendingDeleteItems[0].title}” from your device?`
+            : `Are you sure you want to permanently delete ${pendingDeleteItems?.length ?? 0} selected files from your device?`
+        }
+        error={deleteError ?? undefined}
+        cancelLabel="Cancel"
+        confirmLabel="Delete"
+        actionsLayout="row"
+        onCancel={() => {
+          setPendingDeleteItems(null);
+          setDeleteError(null);
+        }}
+        onConfirm={confirmDelete}
+      />
     </View>
   );
 }
@@ -764,51 +838,57 @@ const styles = StyleSheet.create({
     paddingBottom: 90,
     paddingTop: 0,
   },
+  timelineContentWithBanner: {
+    paddingBottom: 150,
+  },
   emptyScrollContent: {
     flexGrow: 1,
     justifyContent: "center",
     alignItems: "center",
     minHeight: 460,
   },
-  timelineList: { width: "100%" },
+  timelineList: { width: "100%", paddingTop: Design.space.sm },
 
   // ------------------------------------
   // Media Card (2342.png)
   // ------------------------------------
   mediaCard: {
-    width: "100%",
-    minHeight: 104,
+    minHeight: 88,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: Design.space.base,
-    paddingVertical: 13,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#2F3336",
-    backgroundColor: "#000000",
+    gap: Design.space.md,
+    marginHorizontal: Design.space.base,
+    marginBottom: Design.space.sm,
+    paddingHorizontal: Design.space.md,
+    paddingVertical: Design.space.sm,
+    borderRadius: Design.radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Design.color.hairline,
+    backgroundColor: Design.color.raised,
   },
   cardImage: {
-    width: 72,
-    height: 72,
-    borderRadius: 12,
+    width: 64,
+    height: 64,
+    borderRadius: Design.radius.thumbnail,
     backgroundColor: Design.color.raised,
   },
   audioPlaceholderBg: {
-    width: 72,
-    height: 72,
-    borderRadius: 12,
+    width: 64,
+    height: 64,
+    borderRadius: Design.radius.thumbnail,
     backgroundColor: Design.color.raised,
     justifyContent: "center",
     alignItems: "center",
   },
   fallbackPlaceholderBg: {
-    width: 72,
-    height: 72,
-    borderRadius: 12,
+    width: 64,
+    height: 64,
+    borderRadius: Design.radius.thumbnail,
     backgroundColor: Design.color.raised,
     justifyContent: "center",
     alignItems: "center",
   },
-  rowContent: { flex: 1, marginLeft: 13, minWidth: 0 },
+  rowContent: { flex: 1, minWidth: 0 },
   rowEyebrow: { color: "#71767B", fontSize: 10, fontWeight: "700", letterSpacing: 0.5, marginBottom: 4 },
 
   // Top Badge
@@ -896,25 +976,27 @@ const styles = StyleSheet.create({
     zIndex: 3,
   },
   cardTitle: {
-    color: "#E7E9EA",
+    color: Colors.text,
     fontSize: 14,
     fontWeight: "600",
-    lineHeight: 19,
+    lineHeight: 20,
   },
   cardFooterRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 3,
+    marginTop: 5,
   },
   cardMetaText: {
-    color: "#71767B",
+    color: Colors.textSecondary,
     fontSize: 12,
     fontWeight: "500",
     flex: 1,
   },
   cardMenuIcon: {
-    padding: 3,
+    width: 40,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   // ------------------------------------
@@ -975,8 +1057,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255, 255, 255, 0.06)",
-    paddingBottom: 14,
+    borderBottomColor: "rgba(255, 255, 255, 0.09)",
+    paddingBottom: 16,
     marginBottom: 8,
     gap: 12,
   },
@@ -1023,23 +1105,28 @@ const styles = StyleSheet.create({
   actionMenuItem: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 11,
-    paddingHorizontal: 8,
+    minHeight: 58,
+    paddingVertical: 10,
+    paddingHorizontal: 4,
     borderRadius: 12,
     gap: 12,
   },
   actionIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
     alignItems: "center",
     justifyContent: "center",
   },
+  actionIconDestructive: {
+    backgroundColor: "rgba(255, 69, 58, 0.12)",
+  },
   actionMenuItemDestructive: {
     borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.06)",
-    marginTop: 4,
-    paddingTop: 12,
+    borderTopColor: "rgba(255, 255, 255, 0.09)",
+    marginTop: 8,
+    paddingTop: 14,
   },
   actionMenuItemText: {
     color: "#FFFFFF",

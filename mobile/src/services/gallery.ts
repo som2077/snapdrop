@@ -1,5 +1,6 @@
 import * as MediaLibrary from "expo-media-library/legacy";
-import { Platform, PermissionsAndroid } from "react-native";
+import { Platform } from "react-native";
+import * as FileSystem from "expo-file-system/legacy";
 
 export interface GallerySaveResult {
   gallerySaved: boolean;
@@ -10,22 +11,20 @@ export interface GallerySaveResult {
 /** Save media to the system library, placing photos and videos in SnapDrop. */
 export async function saveMediaToGallery(uri: string): Promise<GallerySaveResult> {
   try {
-    if (Platform.OS === "android") {
-      if (Number(Platform.Version) < 29) {
-        const granted = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE,
-        );
-        if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-          return { gallerySaved: false, albumSaved: false, galleryError: "Storage permission was not granted." };
-        }
-      }
-      await MediaLibrary.saveToLibraryAsync(uri);
-      return { gallerySaved: true, albumSaved: false };
+    const info = await FileSystem.getInfoAsync(uri);
+    if (!info.exists) {
+      return { gallerySaved: false, albumSaved: false, galleryError: "The downloaded file is missing from this device." };
     }
 
+    // Request add-only access; exporting a file must not request broad gallery read access.
     const permission = await MediaLibrary.requestPermissionsAsync(true);
     if (permission.status !== "granted") {
-      return { gallerySaved: false, albumSaved: false, galleryError: "Media permission was not granted." };
+      return { gallerySaved: false, albumSaved: false, galleryError: "Gallery save permission was not granted." };
+    }
+
+    if (Platform.OS === "android") {
+      await MediaLibrary.saveToLibraryAsync(uri);
+      return { gallerySaved: true, albumSaved: false };
     }
 
     let asset: MediaLibrary.Asset;

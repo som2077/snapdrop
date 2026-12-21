@@ -826,7 +826,13 @@ def extract_media_info(url: str) -> Dict[str, Any]:
             if not entry:
                 continue
             item_url = entry.get('url')
-            is_video = entry.get('vcodec') != 'none' and entry.get('vcodec') is not None
+            codec = entry.get('vcodec')
+            entry_ext = (entry.get('ext') or '').lower()
+            url_path = (item_url or '').split('?', 1)[0].lower()
+            is_video = codec != 'none' and (
+                codec is not None or entry_ext in ('mp4', 'webm', 'mov', 'mkv')
+                or url_path.endswith(('.mp4', '.webm', '.mov', '.mkv'))
+            )
             items.append({
                 "id": str(idx + 1),
                 "type": "video" if is_video else "image",

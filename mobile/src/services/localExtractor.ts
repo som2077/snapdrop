@@ -78,25 +78,49 @@ export async function extractLocally(
     const video = aweme.video;
     const link = mediaUrl(video?.play_addr?.url_list?.[0]);
     if (!link) return null;
+    const durationMs = Number(video?.duration);
+    const durationSeconds = Number.isFinite(durationMs) && durationMs > 0
+      ? Math.floor(durationMs / 1000)
+      : 0;
+    const duration = durationSeconds > 0
+      ? `${String(Math.floor(durationSeconds / 60)).padStart(2, "0")}:${String(durationSeconds % 60).padStart(2, "0")}`
+      : undefined;
+    const musicUrl = mediaUrl(aweme.music?.play_url?.url_list?.[0]);
+    const formats: NonNullable<ExtractedMedia["formats"]> = [
+      {
+        format_id: "local_tiktok",
+        label: "Original Video",
+        quality: video?.height ? `${video.height}p` : "Original",
+        ext: "mp4",
+        filesize: "",
+        type: "video",
+        url: link,
+        direct: true,
+        requires_proxy: false,
+        headers: { Referer: "https://www.tiktok.com/" },
+      },
+    ];
+    if (musicUrl) {
+      formats.push({
+        format_id: "local_tiktok_audio",
+        label: "Original Sound",
+        quality: "Audio",
+        ext: "mp3",
+        filesize: "",
+        type: "audio",
+        url: musicUrl,
+        direct: true,
+        requires_proxy: true,
+        headers: { Referer: "https://www.tiktok.com/" },
+      });
+    }
     return {
       type: "video",
       platform: "tiktok",
       title,
       thumbnail: mediaUrl(video?.cover?.url_list?.[0]),
-      formats: [
-        {
-          format_id: "local_tiktok",
-          label: "Original Video",
-          quality: video?.height ? `${video.height}p` : "Original",
-          ext: "mp4",
-          filesize: "",
-          type: "video",
-          url: link,
-          direct: true,
-          requires_proxy: false,
-          headers: { Referer: "https://www.tiktok.com/" },
-        },
-      ],
+      duration,
+      formats,
     };
   } catch {
     return null;

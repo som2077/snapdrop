@@ -36,7 +36,6 @@ import {
   evaluateClipboardLink,
   type ClipboardLinkRecord,
 } from "../utils/clipboardAutoDetect";
-import { AdService } from "../services/adService";
 import { Colors } from "../theme/colors";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFonts } from "expo-font";
@@ -46,8 +45,11 @@ import { HistoryContent } from "./history";
 import { SettingsContent } from "./settings";
 import { SearchBar } from "@/components/ui/search-bar";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Sharing from "expo-sharing";
+import { AdService, AD_UNIT_IDS } from "../services/adService";
+import { BannerAdComponent } from "../components/BannerAdComponent";
 
 type ScreenView = "home" | "search" | "sites";
 
@@ -164,11 +166,13 @@ export default function DownloaderScreen() {
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [currentDownloadTitle, setCurrentDownloadTitle] = useState("");
-  const [downloadSuccess, setDownloadSuccess] = useState<{
-    title: string;
-    message: string;
-    showAd: boolean;
-  } | null>(null);
+  const [showDownloadStarted, setShowDownloadStarted] = useState(false);
+  const [downloadCompletedPendingView, setDownloadCompletedPendingView] =
+    useState(false);
+  const [downloadRevision, setDownloadRevision] = useState(0);
+  const [bannerVisible, setBannerVisible] = useState(false);
+  const cancelRequestedRef = useRef(false);
+  const downloadInFlightRef = useRef(false);
   const [clipboardDetectedUrl, setClipboardDetectedUrl] = useState<
     string | null
   >(null);
@@ -245,7 +249,7 @@ export default function DownloaderScreen() {
   const [librarySelecting, setLibrarySelecting] = useState(false);
   const [recentDownloads, setRecentDownloads] = useState<DownloadItem[]>([]);
   const [recentLoadedAt, setRecentLoadedAt] = useState(0);
-  const [activityExpanded, setActivityExpanded] = useState(true);
+  const [activityExpanded, setActivityExpanded] = useState(false);
 
   const onRecentDownloadsLoaded = useEffectEvent((items: DownloadItem[]) => {
     setRecentDownloads(
@@ -448,6 +452,7 @@ export default function DownloaderScreen() {
     setIsCarouselSelectMode(false);
 
     console.log("[SnapDrop] handleFetch started for:", toFetch);
+    let fallbackStarted = false;
     try {
       const data = await ApiService.extractInfo(toFetch);
       console.log(
@@ -479,9 +484,9 @@ export default function DownloaderScreen() {
           toFetch.includes("pin.it") ||
           toFetch.includes("pinterest.com"))
       ) {
-        setFormatModalVisible(false);
         setFallbackUrl(toFetch);
         setShowFallbackModal(true);
+        fallbackStarted = true;
         return;
       }
 
@@ -500,12 +505,15 @@ export default function DownloaderScreen() {
       );
     } finally {
       extractionInFlight.current = false;
-      setLoading(false);
+      if (!fallbackStarted) setLoading(false);
     }
   };
 
   const handleCancelDownload = async () => {
+    cancelRequestedRef.current = true;
     const wasCancelled = await DownloadManager.cancelCurrentDownload();
+    setShowDownloadStarted(false);
+    setDownloadCompletedPendingView(false);
     setIsDownloading(false);
     setDownloadProgress(0);
     if (wasCancelled) {
@@ -516,9 +524,11 @@ export default function DownloaderScreen() {
     }
   };
 
-  const closeDownloadSuccess = (viewDownloads = false) => {
-    const shouldShowAd = downloadSuccess?.showAd && !viewDownloads;
-    setDownloadSuccess(null);
+  const closeDownloadStarted = (viewDownloads = false) => {
+    setShowDownloadStarted(false);
+    const shouldShowInterstitial =
+      viewDownloads && downloadCompletedPendingView;
+    setDownloadCompletedPendingView(false);
     if (viewDownloads) {
       if (currentView === "home") {
         handleTabPress(1);
@@ -526,34 +536,49 @@ export default function DownloaderScreen() {
         setCurrentView("home");
         requestAnimationFrame(() => handleTabPress(1));
       }
+      if (shouldShowInterstitial) {
+        // Let the requested Library navigation finish before this occasional ad.
+        requestAnimationFrame(() => {
+          setTimeout(() => AdService.showPostDownloadInterstitial(), 300);
+        });
+      }
     }
-    if (shouldShowAd) {
-      setTimeout(() => AdService.showPostDownloadInterstitial(), 300);
-    }
+  };
+
+  const beginDownload = (title: string) => {
+    if (downloadInFlightRef.current) return false;
+    downloadInFlightRef.current = true;
+    cancelRequestedRef.current = false;
+    setDownloadCompletedPendingView(false);
+    setIsDownloading(true);
+    setDownloadProgress(0);
+    setCurrentDownloadTitle(title);
+    setShowDownloadStarted(true);
+    return true;
   };
 
   const startDownload = async (format: ExtractedFormat) => {
     if (!mediaData) return;
     setFormatModalVisible(false);
-    setIsDownloading(true);
-    setDownloadProgress(0);
-    setCurrentDownloadTitle(mediaData.title);
+    if (format.type === "image" && mediaData.type === "image") {
+      await startDownloadSingleImage();
+      return;
+    }
+    if (format.type === "image" && mediaData.type === "carousel") {
+      await handleDownloadAllCarousel();
+      return;
+    }
+    if (!beginDownload(mediaData.title)) return;
 
     try {
-      if (format.type === "image" && mediaData.type === "image") {
-        await startDownloadSingleImage();
-        return;
-      }
-      if (format.type === "image" && mediaData.type === "carousel") {
-        await handleDownloadAllCarousel();
-        return;
-      }
-
       const downloadUrl = await ApiService.getDownloadUrl(
         format,
         mediaData.title,
+        false,
+        url,
       );
-      const savedDownload = await DownloadManager.downloadMedia(
+      if (cancelRequestedRef.current) return;
+      await DownloadManager.downloadMedia(
         downloadUrl,
         mediaData.title,
         format,
@@ -563,21 +588,17 @@ export default function DownloaderScreen() {
           setDownloadProgress(Math.round(progress * 100));
         },
         url,
+        mediaData.duration,
       );
 
-      setDownloadSuccess({
-        title: "Download complete",
-        message: savedDownload.gallerySaved
-          ? savedDownload.mediaType === "audio"
-            ? "Saved to your device audio library and Downloads."
-            : "Saved to Gallery and Downloads."
-          : `Saved in the app's Downloads.${savedDownload.galleryError ? ` Device library save failed: ${savedDownload.galleryError}` : " Gallery saving is disabled."}`,
-        showAd: true,
-      });
+      setDownloadRevision((revision) => revision + 1);
+      setDownloadCompletedPendingView(true);
+      if (mediaData.type === "video") setMediaData(null);
     } catch (err: any) {
       if (err.message === "DOWNLOAD_CANCELLED") {
         return;
       }
+      setShowDownloadStarted(false);
       Alert.alert(
         "Download Error",
         err.message || "An error occurred while downloading.",
@@ -585,6 +606,7 @@ export default function DownloaderScreen() {
     } finally {
       setIsDownloading(false);
       setDownloadProgress(0);
+      downloadInFlightRef.current = false;
     }
   };
 
@@ -597,33 +619,28 @@ export default function DownloaderScreen() {
       return;
     }
 
-    setIsDownloading(true);
-    setDownloadProgress(0);
-    setCurrentDownloadTitle(mediaData.title);
+    if (!beginDownload(mediaData.title)) return;
 
     try {
-      const savedImage = await DownloadManager.downloadImage(
+      await DownloadManager.downloadImage(
         imgUrl,
         mediaData.title,
         mediaData.platform,
         (prog) => setDownloadProgress(Math.round(prog * 100)),
         url,
       );
-      setDownloadSuccess({
-        title: "Download complete",
-        message: savedImage.gallerySaved
-          ? "Photo saved to Gallery and Downloads."
-          : `Photo saved in the app's Downloads.${savedImage.galleryError ? ` Gallery save failed: ${savedImage.galleryError}` : " Gallery saving is disabled."}`,
-        showAd: true,
-      });
+      setDownloadRevision((revision) => revision + 1);
+      setDownloadCompletedPendingView(true);
     } catch (err: any) {
       if (err.message === "DOWNLOAD_CANCELLED") {
         return;
       }
+      setShowDownloadStarted(false);
       Alert.alert("Download Error", err.message || "Failed to download image.");
     } finally {
       setIsDownloading(false);
       setDownloadProgress(0);
+      downloadInFlightRef.current = false;
     }
   };
 
@@ -650,6 +667,7 @@ export default function DownloaderScreen() {
 
   const handleDownloadCarouselItem = async (item: any, index: number) => {
     if (!item?.url) return;
+    if (!beginDownload(item.title || `Item ${index + 1}`)) return;
     setDownloadingItemIndex(index);
     try {
       if (item.type === "video") {
@@ -667,13 +685,14 @@ export default function DownloaderScreen() {
           dummyFormat,
           item.title || `Item ${index + 1}`,
         );
+        if (cancelRequestedRef.current) return;
         await DownloadManager.downloadMedia(
           streamUrl,
           item.title || `Item ${index + 1}`,
           dummyFormat,
           item.thumbnail || item.url,
           mediaData?.platform || "instagram",
-          undefined,
+          (progress) => setDownloadProgress(Math.round(progress * 100)),
           url,
         );
       } else {
@@ -681,23 +700,24 @@ export default function DownloaderScreen() {
           item.url,
           item.title || `Photo ${index + 1}`,
           mediaData?.platform || "instagram",
-          undefined,
+          (progress) => setDownloadProgress(Math.round(progress * 100)),
           url,
         );
       }
-      setDownloadSuccess({
-        title: "Item downloaded",
-        message: `Saved item ${index + 1} to your Gallery.`,
-        showAd: false,
-      });
+      setDownloadRevision((revision) => revision + 1);
+      setDownloadCompletedPendingView(true);
     } catch (e: any) {
       if (e.message === "DOWNLOAD_CANCELLED") return;
+      setShowDownloadStarted(false);
       Alert.alert(
         "Download Error",
         e.message || `Failed to download item ${index + 1}.`,
       );
     } finally {
       setDownloadingItemIndex(null);
+      setIsDownloading(false);
+      setDownloadProgress(0);
+      downloadInFlightRef.current = false;
     }
   };
 
@@ -708,11 +728,13 @@ export default function DownloaderScreen() {
       return handleDownloadAllCarousel();
     }
 
+    if (!beginDownload(mediaData.title || "Selected items")) return;
     setIsDownloadingAll(true);
     setDownloadAllProgress({ current: 0, total: indices.length });
 
     let successCount = 0;
     for (let step = 0; step < indices.length; step++) {
+      if (cancelRequestedRef.current) break;
       const idx = indices[step];
       const item = mediaData.items[idx];
       setDownloadAllProgress({ current: step + 1, total: indices.length });
@@ -732,6 +754,7 @@ export default function DownloaderScreen() {
             dummyFormat,
             item.title || `Item ${idx + 1}`,
           );
+          if (cancelRequestedRef.current) break;
           await DownloadManager.downloadMedia(
             streamUrl,
             item.title || `Item ${idx + 1}`,
@@ -754,24 +777,30 @@ export default function DownloaderScreen() {
       } catch (err) {
         console.warn(`Error downloading selected item ${idx + 1}:`, err);
       }
+      setDownloadProgress(Math.round(((step + 1) / indices.length) * 100));
     }
 
     setIsDownloadingAll(false);
-    setDownloadSuccess({
-      title: "Download finished",
-      message: `Successfully saved ${successCount} of ${indices.length} selected items to Gallery.`,
-      showAd: true,
-    });
+    if (successCount > 0) {
+      setDownloadRevision((revision) => revision + 1);
+      setDownloadCompletedPendingView(true);
+    }
+    if (successCount === 0) setShowDownloadStarted(false);
+    setIsDownloading(false);
+    setDownloadProgress(0);
+    downloadInFlightRef.current = false;
   };
 
   const handleDownloadAllCarousel = async () => {
     if (!mediaData?.items || mediaData.items.length === 0) return;
     const items = mediaData.items;
+    if (!beginDownload(mediaData.title || "Album")) return;
     setIsDownloadingAll(true);
     setDownloadAllProgress({ current: 0, total: items.length });
 
     let successCount = 0;
     for (let i = 0; i < items.length; i++) {
+      if (cancelRequestedRef.current) break;
       const item = items[i];
       setDownloadAllProgress({ current: i + 1, total: items.length });
       try {
@@ -790,6 +819,7 @@ export default function DownloaderScreen() {
             dummyFormat,
             item.title || `Item ${i + 1}`,
           );
+          if (cancelRequestedRef.current) break;
           await DownloadManager.downloadMedia(
             streamUrl,
             item.title || `Item ${i + 1}`,
@@ -812,14 +842,18 @@ export default function DownloaderScreen() {
       } catch (err) {
         console.warn(`Error downloading item ${i + 1}:`, err);
       }
+      setDownloadProgress(Math.round(((i + 1) / items.length) * 100));
     }
 
     setIsDownloadingAll(false);
-    setDownloadSuccess({
-      title: "Album download finished",
-      message: `Successfully saved ${successCount} of ${items.length} items to Gallery.`,
-      showAd: true,
-    });
+    if (successCount > 0) {
+      setDownloadRevision((revision) => revision + 1);
+      setDownloadCompletedPendingView(true);
+    }
+    if (successCount === 0) setShowDownloadStarted(false);
+    setIsDownloading(false);
+    setDownloadProgress(0);
+    downloadInFlightRef.current = false;
   };
 
   // Sites Add / Delete / Reset
@@ -866,6 +900,14 @@ export default function DownloaderScreen() {
   const onDeepLink = useEffectEvent(handleIncomingUrl);
   const onClipboardCheck = useEffectEvent(checkClipboard);
   const onSharedText = useEffectEvent(processSharedText);
+  const bannerPlacementActive =
+    !!AD_UNIT_IDS.BANNER &&
+    (activeTab === 0 || activeTab === 1) &&
+    !librarySelecting &&
+    !formatModalVisible &&
+    !showDownloadStarted &&
+    !browserModalVisible &&
+    !showFallbackModal;
   useEffect(() => {
     if (activeTab === 0 && currentView === "home") {
       void StorageService.getHistory().then(onRecentDownloadsLoaded);
@@ -934,37 +976,47 @@ export default function DownloaderScreen() {
     routerParams?.shareId,
   ]);
 
-  const downloadSuccessSheet = (
-    <AppBottomSheet
-      visible={downloadSuccess !== null}
-      onClose={() => closeDownloadSuccess()}
-      title={downloadSuccess?.title}
-    >
-      <View style={styles.downloadSuccessContent}>
-        <View style={styles.downloadSuccessIcon}>
-          <Ionicons name="checkmark" size={25} color="#000000" />
+  const downloadStartedDialog = (
+    <Dialog
+      open={showDownloadStarted}
+      accent={Colors.primary}
+      cancelLabel="Not now"
+      confirmLabel="View"
+      actionsLayout="row"
+      onCancel={() => closeDownloadStarted()}
+      onConfirm={() => closeDownloadStarted(true)}
+      icon={
+        <View style={styles.downloadStartedIcon}>
+          <View style={styles.downloadStartedIconTile}>
+            <Ionicons name="download-outline" size={22} color="#FF7A00" />
+          </View>
         </View>
-        <Text style={styles.downloadSuccessMessage}>
-          {downloadSuccess?.message}
-        </Text>
-        <TouchableOpacity
-          style={styles.downloadSuccessPrimary}
-          onPress={() => closeDownloadSuccess(true)}
-          accessibilityRole="button"
-          activeOpacity={0.8}
-        >
-          <Text style={styles.downloadSuccessPrimaryText}>View Downloads</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.downloadSuccessSecondary}
-          onPress={() => closeDownloadSuccess()}
-          accessibilityRole="button"
-          activeOpacity={0.8}
-        >
-          <Text style={styles.downloadSuccessSecondaryText}>Done</Text>
-        </TouchableOpacity>
-      </View>
-    </AppBottomSheet>
+      }
+    >
+      <Text accessibilityRole="header" style={styles.downloadStartedTitle}>
+        Download started!
+      </Text>
+    </Dialog>
+  );
+
+  const fallbackExtractor = (
+    <WebViewExtractorModal
+      visible={showFallbackModal}
+      targetUrl={fallbackUrl}
+      onClose={() => setShowFallbackModal(false)}
+      onExtracted={(extractedMedia) => {
+        setMediaData(extractedMedia);
+        setShowFallbackModal(false);
+        setLoading(false);
+        setFormatModalVisible(true);
+      }}
+      onError={(errMsg) => {
+        setShowFallbackModal(false);
+        setLoading(false);
+        setFormatModalVisible(false);
+        Alert.alert("Extraction Failed", errMsg);
+      }}
+    />
   );
 
   if (currentView === "sites") {
@@ -1173,7 +1225,8 @@ export default function DownloaderScreen() {
             </TouchableOpacity>
           </View>
         </AppBottomSheet>
-        {downloadSuccessSheet}
+        {downloadStartedDialog}
+        {fallbackExtractor}
       </View>
     );
   }
@@ -1348,11 +1401,14 @@ export default function DownloaderScreen() {
           media={mediaData}
           onClose={() => {
             setFormatModalVisible(false);
+            setShowFallbackModal(false);
+            setLoading(false);
           }}
           onSelectFormat={startDownload}
           isDownloading={isDownloading}
         />
-        {downloadSuccessSheet}
+        {downloadStartedDialog}
+        {fallbackExtractor}
       </View>
     );
   }
@@ -1430,9 +1486,7 @@ export default function DownloaderScreen() {
                   accessibilityLabel="Media link or search"
                   placeholder="Search to download"
                   textColor="#FFFFFF"
-                  fieldColor="#262626"
-                  fieldBorderColor="rgba(255,255,255,0.45)"
-                  fieldBorderWidth={0.5}
+                  fieldColor={Design.color.raised}
                   searchIconColor="#FFFFFF"
                   leadingIcon={
                     <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
@@ -1454,7 +1508,7 @@ export default function DownloaderScreen() {
                   trailing={
                     <Button
                       variant="accent"
-                      color="#262626"
+                      color={Design.color.raised}
                       size="icon"
                       pill
                       accessibilityLabel={
@@ -1480,42 +1534,52 @@ export default function DownloaderScreen() {
               </View>
             </View>
             <ScrollView
-              contentContainerStyle={styles.homeScrollContent}
+              contentContainerStyle={[
+                styles.homeScrollContent,
+                bannerVisible && activeTab === 0 &&
+                  styles.homeScrollContentWithBanner,
+              ]}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
               {recentDownloads.length > 0 && (
                 <View style={styles.activitySection}>
                   <View style={styles.activityHeader}>
-                    <TouchableOpacity
-                      style={styles.activityHeadingButton}
-                      onPress={() =>
-                        setActivityExpanded((expanded) => !expanded)
-                      }
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        activityExpanded
-                          ? "Collapse recent downloads"
-                          : "Expand recent downloads"
-                      }
-                      activeOpacity={0.7}
-                    >
+                    {recentDownloads.length > 1 ? (
+                      <TouchableOpacity
+                        style={styles.activityHeadingButton}
+                        onPress={() =>
+                          setActivityExpanded((expanded) => !expanded)
+                        }
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          activityExpanded
+                            ? "Collapse recent downloads"
+                            : "Expand recent downloads"
+                        }
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.activityHeading}>Activity</Text>
+                        <Ionicons
+                          name={
+                            activityExpanded ? "chevron-up" : "chevron-down"
+                          }
+                          size={18}
+                          color="#B8B8BC"
+                        />
+                      </TouchableOpacity>
+                    ) : (
                       <Text style={styles.activityHeading}>Activity</Text>
-                      <Ionicons
-                        name={activityExpanded ? "chevron-up" : "chevron-down"}
-                        size={21}
-                        color="#B8B8BC"
-                      />
-                    </TouchableOpacity>
+                    )}
                   </View>
                   <View
                     style={
-                      activityExpanded
+                      activityExpanded || recentDownloads.length === 1
                         ? styles.activityList
                         : styles.activityStack
                     }
                   >
-                    {!activityExpanded && (
+                    {!activityExpanded && recentDownloads.length > 1 && (
                       <>
                         <View
                           pointerEvents="none"
@@ -1565,7 +1629,7 @@ export default function DownloaderScreen() {
                                     ? "image"
                                     : "play"
                               }
-                              size={25}
+                              size={22}
                               color={Colors.primary}
                             />
                           </View>
@@ -1581,7 +1645,7 @@ export default function DownloaderScreen() {
                             style={styles.activityCardSubtitle}
                             numberOfLines={1}
                           >
-                            {[item.platform, item.quality, item.fileSize]
+                            {[item.platform, item.quality, item.fileSize, item.mediaType === "video" ? item.duration : undefined]
                               .filter(Boolean)
                               .join(" · ")}
                           </Text>
@@ -1589,7 +1653,7 @@ export default function DownloaderScreen() {
                         <View style={styles.activityCardEnd}>
                           <Ionicons
                             name="checkmark-circle-outline"
-                            size={21}
+                            size={18}
                             color="#FFFFFF"
                           />
                           <Text style={styles.activityCardTime}>
@@ -1648,58 +1712,6 @@ export default function DownloaderScreen() {
                 </View>
               )}
 
-              {/* Active Download Progress Banner */}
-              {isDownloading && (
-                <View style={styles.progressCard}>
-                  <View style={styles.progressHeader}>
-                    <View style={{ flex: 1, marginRight: 10 }}>
-                      <Text style={styles.progressStatusLabel}>
-                        DOWNLOADING FILE
-                      </Text>
-                      <Text style={styles.progressTitle} numberOfLines={1}>
-                        {currentDownloadTitle}
-                      </Text>
-                    </View>
-                    <View style={styles.progressRightRow}>
-                      <Text style={styles.progressPercent}>
-                        {downloadProgress}%
-                      </Text>
-                      <TouchableOpacity
-                        style={styles.cancelDownloadBtn}
-                        onPress={handleCancelDownload}
-                        activeOpacity={0.7}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      >
-                        <Ionicons
-                          name="close-circle"
-                          size={22}
-                          color="#EF4444"
-                        />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                  <View style={styles.progressBarTrack}>
-                    <View
-                      style={[
-                        styles.progressBarFill,
-                        { width: `${downloadProgress}%` },
-                      ]}
-                    />
-                  </View>
-                  <View style={styles.progressFooterRow}>
-                    <Text style={styles.progressFooterText}>
-                      Saving to DCIM / SnapDrop Gallery...
-                    </Text>
-                    <TouchableOpacity
-                      onPress={handleCancelDownload}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={styles.cancelDownloadText}>Cancel</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
-
               {/* Non-blocking background processing banner */}
               {loading && (
                 <View style={styles.backgroundLoadingCard}>
@@ -1726,7 +1738,7 @@ export default function DownloaderScreen() {
               )}
 
               {/* Media Preview Card */}
-              {mediaData && (
+              {mediaData && mediaData.type !== "video" && (
                 <View style={styles.previewCard}>
                   {mediaData.thumbnail && (
                     <View style={styles.previewThumbContainer}>
@@ -1752,24 +1764,6 @@ export default function DownloaderScreen() {
                       <Text style={styles.previewUploader}>
                         By {mediaData.uploader}
                       </Text>
-                    )}
-
-                    {mediaData.type === "video" && (
-                      <TouchableOpacity
-                        style={styles.chooseFormatBtn}
-                        onPress={() => setFormatModalVisible(true)}
-                        activeOpacity={0.85}
-                      >
-                        <Ionicons
-                          name="options-outline"
-                          size={18}
-                          color={Colors.primaryText}
-                          style={{ marginRight: 8 }}
-                        />
-                        <Text style={styles.chooseFormatBtnText}>
-                          Select Formats & Download
-                        </Text>
-                      </TouchableOpacity>
                     )}
 
                     {mediaData.type === "image" && (
@@ -1922,7 +1916,7 @@ export default function DownloaderScreen() {
                                     handleDownloadCarouselItem(item, idx)
                                   }
                                   disabled={
-                                    downloadingItemIndex === idx ||
+                                    isDownloading ||
                                     isDownloadingAll
                                   }
                                 >
@@ -1955,6 +1949,13 @@ export default function DownloaderScreen() {
             <HistoryContent
               embedded
               isActive={activeTab === 1}
+              activeDownload={isDownloading ? {
+                title: currentDownloadTitle,
+                progress: downloadProgress,
+                onCancel: handleCancelDownload,
+              } : undefined}
+              refreshKey={downloadRevision}
+              hasAdBanner={bannerVisible && activeTab === 1}
               onSelectingChange={setLibrarySelecting}
               onGoToDownload={() => handleTabPress(0)}
             />
@@ -1966,6 +1967,17 @@ export default function DownloaderScreen() {
           </View>
         </ScrollView>
       </NavbarBlurTarget>
+
+      {bannerPlacementActive && (
+        <BannerAdComponent
+          bottomOffset={
+            Design.size.nav +
+            6 +
+            Math.max(insets.bottom, Platform.OS === "ios" ? 14 : 10)
+          }
+          onVisibilityChange={setBannerVisible}
+        />
+      )}
 
       {/* Standalone Tab Bar (Bottom Navbar) */}
       {!librarySelecting && (
@@ -1985,29 +1997,17 @@ export default function DownloaderScreen() {
         media={mediaData}
         onClose={() => {
           setFormatModalVisible(false);
+          setShowFallbackModal(false);
+          setLoading(false);
         }}
         onSelectFormat={startDownload}
         isDownloading={isDownloading}
       />
 
-      {downloadSuccessSheet}
+      {downloadStartedDialog}
 
-      {/* SnapTube-Style Fallback In-App Extractor Modal */}
-      <WebViewExtractorModal
-        visible={showFallbackModal}
-        targetUrl={fallbackUrl}
-        onClose={() => setShowFallbackModal(false)}
-        onExtracted={(extractedMedia) => {
-          setMediaData(extractedMedia);
-          setShowFallbackModal(false);
-          if (extractedMedia.type === "video") {
-            setFormatModalVisible(true);
-          }
-        }}
-        onError={(errMsg) => {
-          Alert.alert("Extraction Failed", errMsg);
-        }}
-      />
+      {/* Background fallback extraction; loading stays in the format sheet. */}
+      {fallbackExtractor}
 
       {/* In-App Social Media Browser Modal */}
       <SocialBrowserModal
@@ -2030,49 +2030,27 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-  downloadSuccessContent: {
-    alignItems: "center",
-    paddingTop: Design.space.md,
-    gap: Design.space.base,
-  },
-  downloadSuccessIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  downloadStartedIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
-  downloadSuccessMessage: {
-    color: Colors.textSecondary,
-    fontSize: 15,
-    lineHeight: 22,
-    textAlign: "center",
-    marginBottom: Design.space.sm,
-  },
-  downloadSuccessPrimary: {
-    width: "100%",
-    minHeight: Design.size.button,
-    borderRadius: Design.radius.pill,
+  downloadStartedIconTile: {
+    width: 31,
+    height: 31,
+    borderRadius: 8,
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
-  downloadSuccessPrimaryText: {
-    color: "#000000",
-    fontSize: 16,
+  downloadStartedTitle: {
+    color: Colors.text,
+    fontSize: 18,
     fontWeight: "700",
-  },
-  downloadSuccessSecondary: {
-    minHeight: Design.size.touch,
-    paddingHorizontal: Design.space.xl,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  downloadSuccessSecondaryText: {
-    color: Colors.textSecondary,
-    fontSize: 15,
-    fontWeight: "600",
+    textAlign: "center",
   },
 
   // ------------------------------------
@@ -2172,16 +2150,19 @@ const styles = StyleSheet.create({
   homeScrollContent: {
     paddingBottom: 40,
   },
+  homeScrollContentWithBanner: {
+    paddingBottom: 130,
+  },
   activitySection: {
     paddingHorizontal: Design.space.base,
-    paddingTop: Design.space.md,
+    paddingTop: Design.space.sm,
     paddingBottom: Design.space.xl,
-    gap: Design.space.md,
+    gap: Design.space.sm,
   },
   activityHeader: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 48,
+    minHeight: 44,
   },
   activityHeadingButton: {
     minHeight: Design.size.touch,
@@ -2191,7 +2172,7 @@ const styles = StyleSheet.create({
   },
   activityHeading: {
     color: Colors.text,
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: "700",
   },
   activityList: {
@@ -2199,36 +2180,36 @@ const styles = StyleSheet.create({
   },
   activityStack: {
     position: "relative",
-    paddingBottom: 14,
+    paddingBottom: 12,
   },
   activityStackLayer: {
     position: "absolute",
     left: 12,
     right: 12,
-    height: 82,
-    borderRadius: 18,
-    backgroundColor: "#303030",
+    height: 64,
+    borderRadius: 16,
+    backgroundColor: Design.color.raised,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: "rgba(255,255,255,0.08)",
   },
-  activityStackLayerBack: { top: 16, left: 24, right: 24 },
-  activityStackLayerFront: { top: 8 },
+  activityStackLayerBack: { top: 12, left: 20, right: 20 },
+  activityStackLayerFront: { top: 6 },
   activityCard: {
-    minHeight: 82,
+    minHeight: 64,
     flexDirection: "row",
     alignItems: "center",
-    gap: Design.space.md,
-    paddingHorizontal: Design.space.md,
-    paddingVertical: Design.space.sm,
-    borderRadius: 18,
-    backgroundColor: "#363636",
+    gap: Design.space.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 16,
+    backgroundColor: Design.color.raised,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255,255,255,0.12)",
+    borderColor: Design.color.hairline,
   },
   activityThumbnail: {
-    width: 58,
-    height: 58,
-    borderRadius: 12,
+    width: 48,
+    height: 48,
+    borderRadius: 10,
     backgroundColor: "#1D1D1D",
   },
   activityThumbnailFallback: {
@@ -2238,25 +2219,25 @@ const styles = StyleSheet.create({
   activityTextColumn: {
     flex: 1,
     minWidth: 0,
-    gap: 4,
+    gap: 3,
   },
   activityCardTitle: {
     color: Colors.text,
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: "600",
   },
   activityCardSubtitle: {
     color: "#A5A5A8",
-    fontSize: 13,
+    fontSize: 11,
   },
   activityCardEnd: {
-    minWidth: 32,
+    minWidth: 28,
     alignItems: "center",
     gap: 8,
   },
   activityCardTime: {
     color: "#A5A5A8",
-    fontSize: 12,
+    fontSize: 11,
   },
   homeHeroSpacing: {
     height: Platform.OS === "ios" ? 150 : (StatusBar.currentHeight || 24) + 230,
@@ -2758,71 +2739,6 @@ const styles = StyleSheet.create({
     color: Colors.primaryText,
     fontSize: 13,
     fontWeight: "700",
-  },
-  progressCard: {
-    backgroundColor: Colors.backgroundCard,
-    marginHorizontal: 16,
-    marginTop: 16,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.border,
-  },
-  progressHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  progressStatusLabel: {
-    color: Colors.primary,
-    fontSize: 10.5,
-    fontWeight: "700",
-    letterSpacing: 0.8,
-  },
-  progressTitle: {
-    color: Colors.text,
-    fontSize: 14,
-    fontWeight: "600",
-    marginTop: 2,
-  },
-  progressPercent: {
-    color: Colors.primary,
-    fontSize: 17,
-    fontWeight: "700",
-  },
-  progressRightRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  cancelDownloadBtn: {
-    padding: 2,
-  },
-  progressBarTrack: {
-    height: 5,
-    backgroundColor: Colors.backgroundElevated,
-    borderRadius: 2.5,
-    marginVertical: 12,
-    overflow: "hidden",
-  },
-  progressBarFill: {
-    height: "100%",
-    backgroundColor: Colors.primary,
-    borderRadius: 2.5,
-  },
-  progressFooterRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  progressFooterText: {
-    color: Colors.textSecondary,
-    fontSize: 11.5,
-  },
-  cancelDownloadText: {
-    color: Colors.danger,
-    fontSize: 12,
-    fontWeight: "600",
   },
   previewCard: {
     backgroundColor: Colors.backgroundCard,

@@ -1,11 +1,13 @@
 import os
 import sys
 import logging
+import shutil
 from yt_dlp.version import __version__ as extractor_version
 import urllib.parse
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.background import BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 backend_dir = os.path.dirname(os.path.abspath(__file__))
@@ -16,6 +18,7 @@ from extractor import extract_media_info, METADATA_CACHE
 from music_search import search_music
 from streamer import proxy_stream, mux_and_stream, transcode_audio_to_mp3, stream_hls_to_mp4, is_ffmpeg_available
 from security import is_safe_url, sanitize_filename, InMemoryRateLimiter
+from youtube_download import download_youtube_video
 
 logging.basicConfig(
     level=logging.INFO,
@@ -116,6 +119,28 @@ def extract_url(req: ExtractRequest, request: Request):
             status_code=500,
             detail="Failed to extract media. The link may be private, invalid, or expired."
         )
+
+@app.get("/api/youtube/download")
+def youtube_video_download(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    source_url: str = Query(...),
+    format_id: str = Query(...),
+    filename: str = Query("video.mp4"),
+):
+    if not rate_limiter.is_allowed(get_client_ip(request)):
+        raise HTTPException(status_code=429, detail="Too many download requests.")
+    try:
+        directory, path = download_youtube_video(source_url, format_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except RuntimeError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error
+    background_tasks.add_task(shutil.rmtree, directory, ignore_errors=True)
+    safe_name = sanitize_filename(filename, default="video.mp4")
+    if not safe_name.lower().endswith(".mp4"):
+        safe_name += ".mp4"
+    return FileResponse(path, media_type="video/mp4", filename=safe_name, background=background_tasks)
 
 @app.get("/api/stream")
 async def stream_media(

@@ -3,7 +3,7 @@ import {
   SheetBlurBackdrop,
   SheetGlassBackground,
 } from "./SheetGlassBackground";
-import React, { useEffect, useRef, useMemo, useState } from "react";
+import React, { useEffect, useRef, useMemo, useState, type RefObject } from "react";
 import {
   View,
   Text,
@@ -38,6 +38,8 @@ export interface AppBottomSheetProps {
   enablePanDownToClose?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
   containerStyle?: StyleProp<ViewStyle>;
+  glassBackground?: boolean;
+  blurTarget?: RefObject<View | null>;
   children: React.ReactNode;
 }
 
@@ -54,6 +56,8 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
   enablePanDownToClose = true,
   contentContainerStyle,
   containerStyle,
+  glassBackground = false,
+  blurTarget,
   children,
 }) => {
   const insets = useSafeAreaInsets();
@@ -176,7 +180,7 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
             },
           ]}
         >
-          <SheetBlurBackdrop />
+          <SheetBlurBackdrop target={blurTarget} />
           <TouchableOpacity
             style={styles.backdropDismiss}
             activeOpacity={1}
@@ -200,7 +204,7 @@ export const AppBottomSheet: React.FC<AppBottomSheetProps> = ({
               { transform: [{ translateY: panY }] },
             ]}
           >
-            <SheetGlassBackground />
+            <SheetGlassBackground glass={glassBackground} target={blurTarget} />
             {/* Grab Handle Header with PanResponder for drag-to-dismiss */}
             <View {...panResponder.panHandlers} style={styles.dragHeaderArea}>
               {showHandle && (

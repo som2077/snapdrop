@@ -10,6 +10,7 @@ export interface DownloadItem {
   fileUri: string;
   mediaType: "video" | "audio" | "image";
   fileSize?: string;
+  duration?: string;
   createdAt: number;
   sourceUrl?: string;
   gallerySaved?: boolean;
@@ -23,6 +24,23 @@ const SITES_KEY = "@snapdrop_sites";
 const LEGACY_HISTORY_KEY = "@social_downloader_history";
 const LEGACY_SETTINGS_KEY = "@social_downloader_settings";
 const LEGACY_SITES_KEY = "@social_downloader_sites";
+
+function isDownloadItem(value: unknown): value is DownloadItem {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Partial<DownloadItem>;
+  return (
+    typeof item.id === "string" &&
+    typeof item.title === "string" &&
+    typeof item.platform === "string" &&
+    typeof item.quality === "string" &&
+    typeof item.fileUri === "string" &&
+    (item.mediaType === "video" ||
+      item.mediaType === "audio" ||
+      item.mediaType === "image") &&
+    typeof item.createdAt === "number" &&
+    Number.isFinite(item.createdAt)
+  );
+}
 
 export interface SiteItem {
   id: string;
@@ -82,12 +100,14 @@ export interface AppSettings {
   backendUrl: string;
   autoDetectClipboard: boolean;
   saveToGallery: boolean;
+  notificationsEnabled: boolean;
 }
 
 export const defaultSettings: AppSettings = {
   backendUrl: "https://snapdrop-api-production.up.railway.app",
   autoDetectClipboard: true,
   saveToGallery: true,
+  notificationsEnabled: true,
 };
 
 export const StorageService = {
@@ -165,7 +185,8 @@ export const StorageService = {
         (await AsyncStorage.getItem(HISTORY_KEY)) ||
         (await AsyncStorage.getItem(LEGACY_HISTORY_KEY));
       if (data) {
-        return JSON.parse(data);
+        const parsed: unknown = JSON.parse(data);
+        return Array.isArray(parsed) ? parsed.filter(isDownloadItem) : [];
       }
     } catch (e) {
       console.warn("Error reading history", e);
@@ -190,6 +211,18 @@ export const StorageService = {
       await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
     } catch (e) {
       console.warn("Error removing history item", e);
+    }
+  },
+
+  async removeHistoryItems(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    try {
+      const removedIds = new Set(ids);
+      const list = await this.getHistory();
+      const updated = list.filter((item) => !removedIds.has(item.id));
+      await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
+    } catch (e) {
+      console.warn("Error removing history items", e);
     }
   },
 

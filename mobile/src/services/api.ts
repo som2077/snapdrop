@@ -169,6 +169,9 @@ export const ApiService = {
 
           cachedActiveBackend = baseUrl;
           lastHealthCheck = Date.now();
+          if (data.duration === "00:00" || data.duration === "0:00") {
+            delete data.duration;
+          }
           return data as ExtractedMedia;
         } catch (err: any) {
           lastError = err;
@@ -201,7 +204,20 @@ export const ApiService = {
     format: ExtractedFormat,
     title: string,
     forceProxy = false,
+    sourceUrl?: string,
   ): Promise<string> {
+    // Device-compatible progressive files can be fetched without contacting our backend.
+    if (!forceProxy && format.requires_proxy === false && format.url &&
+        (format.type === "video" || format.type === "image" ||
+          (format.type === "audio" && new RegExp(`\\.${SecurityValidator.sanitizeExtension(format.ext, "audio")}(?:[?#]|$)`, "i").test(format.url)))) {
+      return format.url;
+    }
+    if (sourceUrl && format.type !== "audio" && format.type !== "image" &&
+        /(^|\.)(youtube\.com|youtu\.be)$/i.test(new URL(sourceUrl).hostname)) {
+      const baseUrl = await this.getBackendUrl();
+      const filename = `${SecurityValidator.sanitizeFileName(title, "video")}.mp4`;
+      return `${baseUrl}/api/youtube/download?source_url=${encodeURIComponent(sourceUrl)}&format_id=${encodeURIComponent(format.format_id)}&filename=${encodeURIComponent(filename)}`;
+    }
     // Direct Fast-Path (SnapTube style CDN download without routing through Render bandwidth)
     if (
       !forceProxy &&

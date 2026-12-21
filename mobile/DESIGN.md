@@ -6,25 +6,25 @@ This document defines the intended shared style. The main Home, Downloads, Music
 
 ## Colors
 
-| Role                | Value                    | Use                                    |
-| ------------------- | ------------------------ | -------------------------------------- |
-| Main canvas         | `#000000`                | Screen background and navigation base  |
-| Home content canvas | `#000000`                | Home's content area                    |
-| Card                | `#0A0A0A`                | Grouped content                        |
-| Raised surface      | `#111111`                | Menus and controls                     |
-| Input               | `#191919`                | Home search field                      |
-| Sheet surface       | `#080808`                | Bottom sheet and its footer            |
-| Primary text        | `#FFFFFF`                | Titles and main actions                |
-| Secondary text      | `#8E8E93`                | Metadata and hints                     |
-| Muted text          | `#636366`                | Disabled or low-priority text          |
-| Brand accent        | `#FFC107`                | Selected state, focus, and key icons   |
-| Brand text          | `#000000`                | Text placed on yellow                  |
-| Danger              | `#FF453A`                | Destructive actions                    |
-| Hairline            | `rgba(255,255,255,0.10)` | Dividers                               |
-| Glass overlay       | `rgba(0,0,0,0.72)`       | Blur tint on the navigation and header |
-| Modal dim           | `rgba(0,0,0,0.62)`       | Area behind a bottom sheet             |
+| Role                | Value                    | Use                                                          |
+| ------------------- | ------------------------ | ------------------------------------------------------------ |
+| Main canvas         | `#000000`                | Screen background and navigation base                        |
+| Home content canvas | `#000000`                | Home's content area                                          |
+| Card                | `#0A0A0A`                | Grouped content                                              |
+| Raised surface      | `#111111`                | Menus, Downloads cards, Home Activity cards, and Home search |
+| Input               | `#191919`                | Other input surfaces                                         |
+| Sheet surface       | `#111111`                | Bottom sheets and format picker footer; matches Home search  |
+| Primary text        | `#FFFFFF`                | Titles and main actions                                      |
+| Secondary text      | `#8E8E93`                | Metadata and hints                                           |
+| Muted text          | `#636366`                | Disabled or low-priority text                                |
+| Brand accent        | `#FFC107`                | Selected state, focus, and key icons                         |
+| Brand text          | `#000000`                | Text placed on yellow                                        |
+| Danger              | `#FF453A`                | Destructive actions                                          |
+| Hairline            | `rgba(255,255,255,0.10)` | Dividers                                                     |
+| Glass overlay       | `rgba(0,0,0,0.88)`       | Black blur tint on navigation and headers                    |
+| Modal dim           | `rgba(0,0,0,0.62)`       | Area behind a bottom sheet                                   |
 
-Use `src/theme/colors.ts` for brand and semantic colors and `src/theme/design.ts` for shared layout, type, shape, and surface values. The format sheet's main Download button is white with black text. Its footer is black.
+Use `src/theme/colors.ts` for brand and semantic colors and `src/theme/design.ts` for shared layout, type, shape, and surface values. The format sheet's main Download button is white with black text. Its footer uses the shared sheet surface.
 
 ## Spacing and layout
 
@@ -65,23 +65,26 @@ Use at most two lines for media titles and one line for compact metadata. Preser
 
 Use pill corners for search fields and main actions. The format sheet has 24-point top corners and no visible outer border. Use 10–14-point corners on menus, thumbnails, and regular cards. Avoid stacking two outlines around a single input. Dividers use a hairline and the shared hairline color.
 
-The bottom sheet surface is `#080808`. Its contents stay sharp. `SheetBlurBackdrop` blurs and dims the app behind the sheet. The header and navbar use `NavbarGlass` with a dark blur tint. Android native blur requires a build containing `expo-blur`. The components provide a dark fallback when native blur is unavailable.
+The bottom sheet surface is `#111111`, matching the Home search field. Its contents stay sharp. The Downloads file actions sheet uses a translucent `rgba(17, 17, 17, 0.78)` glass surface with monochrome action icons; its Delete action stays red. `SheetBlurBackdrop` blurs and dims the app behind the sheet. The header and navbar use `NavbarGlass` with a dark blur tint. Android native blur requires a build containing `expo-blur`. The components provide a dark fallback when native blur is unavailable.
 
 ## Components and interactions
 
 - Use ExpoKit `Button`, `Card`, and `SearchBar` where they fit the layout. Wrap screens in the existing `KitProvider`.
 - Keep primary Download actions easy to find. The format sheet's white Download button is the primary action on that sheet.
+- Keep link analysis and fallback extraction loading inside the format sheet; do not open a second loading popup.
+- Use the ExpoKit `Spinner` loading card in the format sheet while analyzing a link.
 - Use yellow for selected radio controls and active focus states.
 - Make icon-only buttons at least 44 × 44 with an accessibility label.
 - Keep filter menus anchored to their trigger. Dismiss them on selection or an outside tap.
 - Confirm permanent deletion. Show a clear disabled state when no items are selected.
 - Show loading, empty, success, and error states within the same dark color system.
-- Show download completion in the shared black bottom sheet with a short message and clear actions. Avoid the platform default success alert, which does not match the app's theme.
+- Show a centered dark Download started dialog as soon as a download begins. Not now dismisses it; View opens Downloads.
+- Show active downloads only in Downloads, in a raised card with a two-line title, visible progress bar and percentage, concise status, and one Cancel action. Refresh the saved-file list when a download finishes.
 - Keep the first-run permission dialog on a black card with charcoal permission rows, yellow icons and Continue action, and a muted secondary action.
 - Do not use sample media as a substitute for an empty state.
 
 ## Screen patterns
 
-Home uses the dark hero, yellow SnapTube title, one rounded search field with the yellow action inside it, and the persistent bottom navbar. Do not wrap the field in a second outlined pill or add a second search icon. Below the hero, Activity shows up to three real recent downloads in rounded charcoal cards with a thumbnail, title, metadata, and relative time. The heading toggles between an expanded list and a stacked single card; the plus button and cards open Downloads. Show an empty card when no files have been saved. Downloads uses a fixed glass header with title, filter and delete controls, plus a visible search field. Its media list scrolls behind the header and navbar. The format picker uses the black sheet, a clear format selection, and the white Download button. Settings should use the same canvas, text roles, insets, row heights, and glass navigation treatment.
+Home uses a dark hero, one rounded search field, and the persistent bottom navbar. Below the hero, Activity appears only when real downloads exist. It shows the most recent download first; tapping the heading expands up to three recent downloads. Use a single card when there is only one download and a compact stack when there are more. Tapping a card opens Downloads. Downloads uses a fixed glass header with title, filter and delete controls, plus a visible search field. Its media list scrolls behind the header and navbar. The format picker uses the black sheet, a clear format selection, and the white Download button. Settings should use the same canvas, text roles, insets, row heights, and glass navigation treatment.
 
 For each new screen, check a narrow phone, a larger phone, Android and iOS safe areas, keyboard open and closed, empty and populated content, long titles, and a bottom sheet over scrolling content. Run `npx tsc --noEmit` and `npx expo lint` before considering the screen complete.

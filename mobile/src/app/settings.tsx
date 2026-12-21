@@ -13,7 +13,11 @@ import {
   Dimensions,
   TextInput,
   ActivityIndicator,
+  AppState,
+  Linking,
+  Platform,
 } from "react-native";
+import * as Notifications from "expo-notifications";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, FontAwesome6 } from "@expo/vector-icons";
 import { Switch } from "../components/ui/switch";
@@ -26,6 +30,8 @@ import { Colors } from "../theme/colors";
 import { AppBottomSheet } from "../components/AppBottomSheet";
 import { NavbarBlurTarget, NavbarGlass } from "../components/NavbarGlass";
 import { SearchBar } from "../components/ui/search-bar";
+import { AdService } from "../services/adService";
+import { NotificationService } from "../services/notificationService";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -102,6 +108,8 @@ export function SettingsContent() {
   const [testingServer, setTestingServer] = useState(false);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [settingsSearch, setSettingsSearch] = useState("");
+  const [notificationPermissionGranted, setNotificationPermissionGranted] =
+    useState(false);
 
   // Hidden Easter Egg developer tap counter (5 taps on version)
   const devTapCountRef = useRef(0);
@@ -116,6 +124,31 @@ export function SettingsContent() {
     });
     return () => {
       active = false;
+      if (devTapTimerRef.current) clearTimeout(devTapTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const refreshNotificationPermission = async () => {
+      try {
+        await NotificationService.init();
+        const allowed =
+          await NotificationService.areSystemNotificationsAllowed();
+        if (active) setNotificationPermissionGranted(allowed);
+      } catch {
+        if (active) setNotificationPermissionGranted(false);
+      }
+    };
+
+    void refreshNotificationPermission();
+    const appStateSubscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refreshNotificationPermission();
+    });
+
+    return () => {
+      active = false;
+      appStateSubscription.remove();
     };
   }, []);
 
@@ -127,6 +160,53 @@ export function SettingsContent() {
   const toggleGallery = async (val: boolean) => {
     setSettings((prev) => ({ ...prev, saveToGallery: val }));
     await StorageService.saveSettings({ saveToGallery: val });
+  };
+
+  const toggleNotifications = async (enabled: boolean) => {
+    setSettings((prev) => ({ ...prev, notificationsEnabled: enabled }));
+    await StorageService.saveSettings({ notificationsEnabled: enabled });
+    if (!enabled) return;
+
+    try {
+      let permission = await Notifications.getPermissionsAsync();
+      const hasPermission = () =>
+        permission.granted ||
+        (Platform.OS === "ios" &&
+          permission.ios?.status ===
+            Notifications.IosAuthorizationStatus.PROVISIONAL);
+
+      if (!hasPermission() && permission.canAskAgain) {
+        permission = await Notifications.requestPermissionsAsync();
+      }
+
+      const allowed =
+        hasPermission() &&
+        (await NotificationService.areSystemNotificationsAllowed());
+      setNotificationPermissionGranted(allowed);
+      if (!allowed) {
+        Alert.alert(
+          "Notifications are off",
+          "Allow SnapDrop notifications in system settings to receive download updates.",
+          [
+            { text: "Not now", style: "cancel" },
+            {
+              text: "Open settings",
+              onPress: () => {
+                Linking.openSettings().catch(() => {
+                  Alert.alert("Open system settings", "Open your device settings and allow notifications for SnapDrop.");
+                });
+              },
+            },
+          ],
+        );
+      }
+    } catch {
+      setNotificationPermissionGranted(false);
+      Alert.alert(
+        "Notifications unavailable",
+        "SnapDrop could not check notification permission on this device.",
+      );
+    }
   };
 
   const handleResetSettings = () => {
@@ -239,7 +319,12 @@ export function SettingsContent() {
           {/* SECTION 1: General */}
           {/* ======================================================== */}
           {(!settingsSearch ||
-            ["General", "Save to Gallery", "Auto-detect copied links"].some(
+            [
+              "General",
+              "Save to Gallery",
+              "Auto-detect copied links",
+              "Download notifications",
+            ].some(
               matchesSettingsSearch,
             )) && <Text style={styles.sectionHeader}>General</Text>}
 
@@ -293,6 +378,34 @@ export function SettingsContent() {
             </View>
           )}
 
+          {/* Download completion notifications */}
+          {matchesSettingsSearch("Download notifications") && (
+            <View style={styles.flatRow}>
+              <View style={styles.flatRowLeft}>
+                <Ionicons
+                  name="notifications-outline"
+                  size={20}
+                  color="#FFFFFF"
+                  style={styles.rowIcon}
+                />
+                <Text style={styles.rowTitle}>Download notifications</Text>
+              </View>
+              <Switch
+                value={
+                  settings.notificationsEnabled &&
+                  notificationPermissionGranted
+                }
+                onValueChange={toggleNotifications}
+                variant="material"
+                showGlyph={false}
+                thumbColor="#000000"
+                size="md"
+                accent="#FFFFFF"
+                accessibilityLabel="Download notifications"
+              />
+            </View>
+          )}
+
           {/* ======================================================== */}
           {/* SECTION 2: About */}
           {/* ======================================================== */}
@@ -301,6 +414,7 @@ export function SettingsContent() {
               "About",
               "Supported platforms",
               "Fair-Use & Privacy",
+              "Ad privacy choices",
               "Reset to defaults",
             ].some(matchesSettingsSearch)) && (
             <Text style={styles.sectionHeader}>About</Text>
@@ -361,7 +475,42 @@ export function SettingsContent() {
             </TouchableOpacity>
           )}
 
-          {/* 3. Reset to defaults */}
+          {/* Ad privacy choices */}
+          {matchesSettingsSearch("Ad privacy choices") && (
+            <TouchableOpacity
+              style={styles.flatRow}
+              activeOpacity={0.7}
+              onPress={async () => {
+                const shown = await AdService.showPrivacyOptionsForm();
+                if (!shown) {
+                  Alert.alert(
+                    "Ad privacy choices",
+                    "Additional ad privacy controls are not required on this device.",
+                  );
+                }
+              }}
+            >
+              <View style={styles.flatRowLeft}>
+                <Ionicons
+                  name="options-outline"
+                  size={20}
+                  color="#FFFFFF"
+                  style={styles.rowIcon}
+                />
+                <Text style={styles.rowTitle}>Ad privacy choices</Text>
+              </View>
+              <View style={styles.flatRowRight}>
+                <Ionicons
+                  name="chevron-forward"
+                  size={14}
+                  color="#636366"
+                  style={styles.chevron}
+                />
+              </View>
+            </TouchableOpacity>
+          )}
+
+          {/* 4. Reset to defaults */}
           {matchesSettingsSearch("Reset to defaults") && (
             <TouchableOpacity
               style={styles.flatRow}

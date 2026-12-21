@@ -23,6 +23,14 @@ class FormatRegressionTests(unittest.TestCase):
         self.assertEqual(self.extract({'url':'https://media.example/v.mp4','ext':'mp4','vcodec':'h264','acodec':'aac'})['type'],'video')
         self.assertEqual(self.extract({'url':'https://media.example/a.jpg','ext':'jpg'})['type'],'image')
 
+    def test_instagram_carousel_video_without_codec_metadata(self):
+        result = self.extract({'entries': [
+            {'url': 'https://media.example/clip?token=1', 'ext': 'mp4'},
+            {'url': 'https://media.example/photo.jpg', 'ext': 'jpg'},
+            {'url': 'https://media.example/silent.mp4', 'ext': 'mp4', 'vcodec': 'none'},
+        ]}, 'instagram.com')
+        self.assertEqual([item['type'] for item in result['items']], ['video', 'image', 'image'])
+
     def test_twitch_missing_codec_metadata(self):
         result=self.extract({'formats':[{'url':'https://media.example/v.mp4','ext':'mp4','height':1080}]},'clips.twitch.tv')
         self.assertEqual(result['platform'],'twitch')
@@ -49,5 +57,66 @@ class FormatRegressionTests(unittest.TestCase):
                 self.assertEqual(response.headers['content-type'],mime)
                 self.assertEqual(transcode.call_args.kwargs['output_format'],ext)
                 self.assertNotIn('accept-ranges',response.headers)
+
+    def test_youtube_download_waits_for_completed_file(self):
+        import tempfile
+        from pathlib import Path
+
+        client = TestClient(main.app)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'video.mp4'
+            payload = b'\0\0\0\x18ftypisom' + b'0' * 600
+            path.write_bytes(payload)
+            with patch.object(main, 'download_youtube_video', return_value=(directory, str(path))):
+                response = client.get('/api/youtube/download', params={
+                    'source_url': 'https://www.youtube.com/shorts/test',
+                    'format_id': '18',
+                })
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.content, payload)
+        with patch.object(main, 'download_youtube_video', side_effect=RuntimeError('source unavailable')):
+            response = client.get('/api/youtube/download', params={
+                'source_url': 'https://www.youtube.com/watch?v=test',
+                'format_id': '18',
+            })
+            self.assertEqual(response.status_code, 502)
+
+    def test_youtube_download_rejects_non_youtube_source(self):
+        from youtube_download import download_youtube_video
+        with self.assertRaises(ValueError):
+            download_youtube_video('https://youtube.com.evil.example/watch?v=1', '18')
+        with self.assertRaises(ValueError):
+            download_youtube_video('https://www.youtube.com/watch?v=1', '../18')
+
+    def test_youtube_download_rejects_oversized_completed_file(self):
+        from pathlib import Path
+        import youtube_download
+
+        output_paths = []
+
+        class FakeYoutubeDL:
+            def __init__(self, options):
+                self.options = options
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def download(self, _urls):
+                path = self.options['outtmpl'].replace('%(ext)s', 'mp4')
+                output_paths.append(path)
+                Path(path).write_bytes(b'x' * 32)
+
+        with patch.object(youtube_download, 'is_safe_url', return_value=True), \
+             patch.object(youtube_download, 'get_ydl_opts', return_value={}), \
+             patch.object(youtube_download.yt_dlp, 'YoutubeDL', FakeYoutubeDL), \
+             patch.object(youtube_download, 'MAX_DOWNLOAD_BYTES', 16):
+            with self.assertRaisesRegex(RuntimeError, 'did not provide a downloadable video'):
+                youtube_download.download_youtube_video('https://www.youtube.com/watch?v=test', '18')
+
+        self.assertEqual(len(output_paths), 3)
+        self.assertTrue(all(not Path(path).exists() for path in output_paths))
 
 if __name__=='__main__':unittest.main()

@@ -182,6 +182,7 @@ export default function WhatsAppStatusScreen() {
         await NotificationService.notifyDownloadComplete(
           item.filename,
           item.uri,
+          true,
         );
         Alert.alert(
           "Saved! 🎉",

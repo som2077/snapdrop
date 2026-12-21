@@ -67,6 +67,9 @@ export const LocalMedia = {
       await FileSystem.deleteAsync(destination, { idempotent: true });
       await FileSystem.moveAsync({ from: partial, to: destination });
       return { uri: destination, status: 200 };
+    } catch (error) {
+      await this.removePartial(url);
+      throw error;
     } finally {
       subscription.remove();
     }

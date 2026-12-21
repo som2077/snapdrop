@@ -1,7 +1,7 @@
 export const AD_UNIT_IDS = {
-  BANNER_HISTORY: "ca-app-pub-3940256099942544/6300978111",
-  INTERSTITIAL: "ca-app-pub-3940256099942544/1033173712",
-  REWARDED_4K: "ca-app-pub-3940256099942544/5224354917",
+  BANNER: null,
+  INTERSTITIAL: null,
+  REWARDED_4K: null,
 };
 
 class AdServiceWeb {
@@ -12,8 +12,8 @@ class AdServiceWeb {
     return true;
   }
   public async grant4KUnlock(): Promise<void> {}
-  public showRewardedAd(onEarned: () => void, _onDismissedOrFailed?: () => void): void {
-    onEarned();
+  public showRewardedAd(_onEarned: () => void, _onDismissedOrFailed?: () => void): void {
+    // Web has no ad request; 4K is already available without this gate there.
   }
   public showPostDownloadInterstitial(): boolean {
     return false;

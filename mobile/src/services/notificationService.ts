@@ -1,5 +1,6 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
+import { StorageService } from "./storage";
 
 // Configure how notifications appear when app is in foreground
 Notifications.setNotificationHandler({
@@ -14,7 +15,49 @@ Notifications.setNotificationHandler({
 
 let isChannelInitialized = false;
 
+async function systemNotificationsAllowed(): Promise<boolean> {
+  try {
+    const permission = await Notifications.getPermissionsAsync();
+    const permissionGranted =
+      permission.granted ||
+      (Platform.OS === "ios" &&
+        permission.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL);
+    if (!permissionGranted) return false;
+
+    if (Platform.OS === "android") {
+      const channel = await Notifications.getNotificationChannelAsync(
+        "snapdrop_downloads",
+      );
+      if (
+        channel &&
+        channel.importance === Notifications.AndroidImportance.NONE
+      ) {
+        return false;
+      }
+    }
+    return true;
+  } catch (error) {
+    console.warn("Could not check system notification settings:", error);
+    return false;
+  }
+}
+
+async function notificationsAllowed(): Promise<boolean> {
+  try {
+    const settings = await StorageService.getSettings();
+    if (!settings.notificationsEnabled) return false;
+    return await systemNotificationsAllowed();
+  } catch (error) {
+    console.warn("Could not check notification permission:", error);
+    return false;
+  }
+}
+
 export const NotificationService = {
+  async areSystemNotificationsAllowed(): Promise<boolean> {
+    return systemNotificationsAllowed();
+  },
+
   /**
    * Initialize notification channels on Android.
    */
@@ -38,17 +81,25 @@ export const NotificationService = {
   /**
    * Shows a download finished notification in notification tray.
    */
-  async notifyDownloadComplete(title: string, fileUri?: string): Promise<void> {
+  async notifyDownloadComplete(
+    title: string,
+    fileUri?: string,
+    gallerySaved = false,
+  ): Promise<void> {
     try {
+      if (!(await notificationsAllowed())) return;
       await this.init();
       const safeTitle = (title || "Media file").trim();
       const displayTitle =
         safeTitle.length > 40 ? `${safeTitle.substring(0, 37)}...` : safeTitle;
+      const destination = gallerySaved
+        ? "saved to Gallery and SnapDrop Downloads."
+        : "saved to SnapDrop Downloads.";
 
       await Notifications.scheduleNotificationAsync({
         content: {
           title: "Download Complete! 🎉",
-          body: `"${displayTitle}" saved to Gallery.`,
+          body: `"${displayTitle}" ${destination}`,
           data: { fileUri },
           sound: true,
           ...(Platform.OS === "android"
@@ -68,6 +119,7 @@ export const NotificationService = {
    */
   async notifyDownloadFailed(title: string, reason?: string): Promise<void> {
     try {
+      if (!(await notificationsAllowed())) return;
       await this.init();
       const safeTitle = (title || "Media file").trim();
       const displayTitle =

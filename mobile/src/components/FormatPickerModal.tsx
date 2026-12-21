@@ -3,6 +3,7 @@ import {
   SheetBlurBackdrop,
   SheetGlassBackground,
 } from "./SheetGlassBackground";
+import { Spinner } from "./ui/spinner";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   View,
@@ -20,7 +21,6 @@ import {
   Easing,
   LayoutAnimation,
   UIManager,
-  ActivityIndicator,
   type View as NativeView,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -322,8 +322,8 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
                   },
                   () => {
                     Alert.alert(
-                      "Reward Incomplete",
-                      "Please complete the video ad to unlock 4K downloads.",
+                      "Reward not granted",
+                      "The ad was closed or is unavailable. Watch it fully when a rewarded ad is available to unlock 4K downloads.",
                     );
                   },
                 );
@@ -420,9 +420,15 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
               {/* Loading State when resolving media link */}
               {loading && !media ? (
                 <View style={styles.loadingContainer}>
-                  <ActivityIndicator size="large" color="#FFC107" />
+                  <Spinner
+                    size="xl"
+                    track
+                    color="#FFFFFF"
+                    label="Analyzing link & formats"
+                    labelPosition="bottom"
+                  />
                   <Text style={styles.loadingText}>
-                    Analyzing link & formats...
+                    Checking available download options
                   </Text>
                 </View>
               ) : null}
@@ -430,11 +436,18 @@ export const FormatPickerModal: React.FC<FormatPickerModalProps> = ({
               {media && (
                 <View style={styles.mediaPreview}>
                   {media.thumbnail ? (
-                    <Image
-                      source={{ uri: media.thumbnail }}
-                      style={styles.mediaThumbnail}
-                      resizeMode="cover"
-                    />
+                    <View style={styles.mediaThumbnailWrap}>
+                      <Image
+                        source={{ uri: media.thumbnail }}
+                        style={styles.mediaThumbnail}
+                        resizeMode="cover"
+                      />
+                      {media.duration && media.duration !== "00:00" && (
+                        <View style={styles.mediaDurationBadge}>
+                          <Text style={styles.mediaDurationText}>{media.duration}</Text>
+                        </View>
+                      )}
+                    </View>
                   ) : (
                     <View style={styles.mediaThumbnailPlaceholder}>
                       <Ionicons name="play" size={22} color="#FFFFFF" />
@@ -976,15 +989,20 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   loadingContainer: {
-    paddingVertical: 32,
+    marginHorizontal: Design.space.lg,
+    marginBottom: Design.space.base,
+    paddingVertical: 28,
+    paddingHorizontal: Design.space.base,
+    borderRadius: Design.radius.card,
+    backgroundColor: Design.color.card,
     alignItems: "center",
     justifyContent: "center",
   },
   loadingText: {
     color: "#9CA3AF",
-    fontSize: 14,
-    marginTop: 12,
-    fontWeight: "500",
+    fontSize: 12,
+    marginTop: 6,
+    textAlign: "center",
   },
   mediaPreview: {
     flexDirection: "row",
@@ -998,6 +1016,24 @@ const styles = StyleSheet.create({
     height: 54,
     borderRadius: 8,
     backgroundColor: "#303033",
+  },
+  mediaThumbnailWrap: {
+    width: 96,
+    height: 54,
+  },
+  mediaDurationBadge: {
+    position: "absolute",
+    right: 4,
+    bottom: 4,
+    backgroundColor: "rgba(0, 0, 0, 0.8)",
+    borderRadius: 4,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+  },
+  mediaDurationText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "600",
   },
   mediaThumbnailPlaceholder: {
     width: 96,

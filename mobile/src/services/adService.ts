@@ -1,8 +1,25 @@
-import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants from "expo-constants";
+import { Platform } from "react-native";
 
-// Lazy / safe import of react-native-google-mobile-ads
+type AdmobRuntimeConfig = {
+  useTestAds?: boolean;
+  androidBannerId?: string | null;
+  iosBannerId?: string | null;
+  androidInterstitialId?: string | null;
+  iosInterstitialId?: string | null;
+  androidRewardedId?: string | null;
+  iosRewardedId?: string | null;
+};
+
+const runtimeAdmobConfig = Constants.expoConfig?.extra?.admob as
+  | AdmobRuntimeConfig
+  | undefined;
+
+// The native package is optional in Expo Go and absent on web. Load it lazily
+// so those runtimes continue to render the rest of the app normally.
 let MobileAdsModule: any = null;
+let AdsConsent: any = null;
 let InterstitialAd: any = null;
 let RewardedAd: any = null;
 let AdEventType: any = null;
@@ -10,38 +27,64 @@ let RewardedAdEventType: any = null;
 let TestIds: any = null;
 
 try {
-  // Expo Go cannot load this optional native module.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const gma = require("react-native-google-mobile-ads");
   MobileAdsModule = gma.default || gma.MobileAds;
+  AdsConsent = gma.AdsConsent;
   InterstitialAd = gma.InterstitialAd;
   RewardedAd = gma.RewardedAd;
   AdEventType = gma.AdEventType;
   RewardedAdEventType = gma.RewardedAdEventType;
   TestIds = gma.TestIds;
-} catch (e) {
-  console.log("[AdService] Native Google Mobile Ads module not linked in current runtime:", e);
+} catch {
+  // Expo Go and web builds do not have the native AdMob module linked.
 }
 
-// Storage keys
+const GOOGLE_TEST_AD_UNITS = {
+  banner: "ca-app-pub-3940256099942544/6300978111",
+  interstitial: "ca-app-pub-3940256099942544/1033173712",
+  rewarded: "ca-app-pub-3940256099942544/5224354917",
+};
+
+const android = Platform.OS === "android";
+const ios = Platform.OS === "ios";
+const useTestAds = __DEV__ || runtimeAdmobConfig?.useTestAds === true;
+
+export const AD_UNIT_IDS = {
+  BANNER: useTestAds
+    ? TestIds?.BANNER ?? GOOGLE_TEST_AD_UNITS.banner
+    : android
+      ? runtimeAdmobConfig?.androidBannerId ?? null
+      : ios
+        ? runtimeAdmobConfig?.iosBannerId ?? null
+        : null,
+  INTERSTITIAL: useTestAds
+    ? TestIds?.INTERSTITIAL ?? GOOGLE_TEST_AD_UNITS.interstitial
+    : android
+      ? runtimeAdmobConfig?.androidInterstitialId ?? null
+      : ios
+        ? runtimeAdmobConfig?.iosInterstitialId ?? null
+        : null,
+  REWARDED_4K: useTestAds
+    ? TestIds?.REWARDED ?? GOOGLE_TEST_AD_UNITS.rewarded
+    : android
+      ? runtimeAdmobConfig?.androidRewardedId ?? null
+      : ios
+        ? runtimeAdmobConfig?.iosRewardedId ?? null
+        : null,
+};
+
 const STORAGE_KEYS = {
   LAST_INTERSTITIAL: "@snapdrop_last_interstitial_time",
   UNLOCKED_4K_EXPIRE: "@snapdrop_unlocked_4k_expiry",
 };
 
-// Cooldown settings
-const INTERSTITIAL_COOLDOWN_MS = 4 * 60 * 1000; // 4 minutes
-const UNLOCKED_4K_DURATION_MS = 2 * 60 * 60 * 1000; // 2 hours unlock on watching rewarded ad
-
-// Ad Unit IDs (Use official Google Test IDs during development & fallback)
-export const AD_UNIT_IDS = {
-  BANNER_HISTORY: __DEV__ || !TestIds ? TestIds?.BANNER ?? "ca-app-pub-3940256099942544/6300978111" : "ca-app-pub-3940256099942544/6300978111",
-  INTERSTITIAL: __DEV__ || !TestIds ? TestIds?.INTERSTITIAL ?? "ca-app-pub-3940256099942544/1033173712" : "ca-app-pub-3940256099942544/1033173712",
-  REWARDED_4K: __DEV__ || !TestIds ? TestIds?.REWARDED ?? "ca-app-pub-3940256099942544/5224354917" : "ca-app-pub-3940256099942544/5224354917",
-};
+const INTERSTITIAL_COOLDOWN_MS = 4 * 60 * 1000;
+const UNLOCKED_4K_DURATION_MS = 2 * 60 * 60 * 1000;
 
 class AdServiceClass {
   private isInitialized = false;
+  private initializationPromise: Promise<boolean> | null = null;
   private interstitial: any = null;
   private rewarded: any = null;
   private isInterstitialLoaded = false;
@@ -49,206 +92,266 @@ class AdServiceClass {
   private lastInterstitialTimestamp = 0;
 
   constructor() {
-    this.loadLastInterstitialTime();
+    void this.loadLastInterstitialTime();
   }
 
   private async loadLastInterstitialTime() {
     try {
       const stored = await AsyncStorage.getItem(STORAGE_KEYS.LAST_INTERSTITIAL);
-      if (stored) {
-        this.lastInterstitialTimestamp = parseInt(stored, 10) || 0;
-      }
+      if (stored) this.lastInterstitialTimestamp = parseInt(stored, 10) || 0;
     } catch {
-      // ignore
+      // A storage failure should not prevent ads from loading.
     }
   }
 
-  /**
-   * Initialize Google Mobile Ads SDK
-   */
-  public async initialize(): Promise<void> {
-    if (this.isInitialized) return;
+  /** Request UMP consent before initializing or requesting any ads. */
+  public initialize(): Promise<boolean> {
+    if (this.isInitialized) return Promise.resolve(true);
+    if (
+      Platform.OS === "web" ||
+      !MobileAdsModule ||
+      !AdsConsent ||
+      (!AD_UNIT_IDS.BANNER &&
+        !AD_UNIT_IDS.INTERSTITIAL &&
+        !AD_UNIT_IDS.REWARDED_4K)
+    ) {
+      return Promise.resolve(false);
+    }
+    if (this.initializationPromise) return this.initializationPromise;
 
-    if (Platform.OS === "web" || !MobileAdsModule) {
-      console.log("[AdService] Skipping ad init on web/unsupported runtime");
+    this.initializationPromise = (async () => {
+      try {
+        let consentInfo;
+        try {
+          consentInfo = await AdsConsent.gatherConsent();
+        } catch (consentError) {
+          console.warn(
+            "[AdService] Could not refresh consent; checking the saved UMP decision:",
+            consentError,
+          );
+          consentInfo = await AdsConsent.getConsentInfo();
+        }
+        if (!consentInfo?.canRequestAds) {
+          console.info("[AdService] Ads are waiting for user consent.");
+          return false;
+        }
+
+        await MobileAdsModule().initialize();
+        this.isInitialized = true;
+        await this.loadLastInterstitialTime();
+        this.preloadInterstitial();
+        this.preloadRewarded();
+        console.info("[AdService] Google Mobile Ads SDK initialized.");
+        return true;
+      } catch (error) {
+        // Fail closed if consent cannot be resolved or the SDK cannot start.
+        console.warn("[AdService] Ads could not be initialized:", error);
+        return false;
+      }
+    })().finally(() => {
+      this.initializationPromise = null;
+    });
+
+    return this.initializationPromise;
+  }
+
+  public preloadInterstitial(): void {
+    if (
+      !this.isInitialized ||
+      !InterstitialAd ||
+      !AD_UNIT_IDS.INTERSTITIAL ||
+      Platform.OS === "web"
+    ) {
       return;
     }
 
     try {
-      await MobileAdsModule().initialize();
-      this.isInitialized = true;
-      console.log("[AdService] Google Mobile Ads SDK initialized successfully");
+      const ad = InterstitialAd.createForAdRequest(AD_UNIT_IDS.INTERSTITIAL);
+      this.interstitial = ad;
+      this.isInterstitialLoaded = false;
 
-      // Preload ads immediately for zero-lag display
-      this.preloadInterstitial();
-      this.preloadRewarded();
+      ad.addAdEventListener(AdEventType.LOADED, () => {
+        if (this.interstitial === ad) this.isInterstitialLoaded = true;
+      });
+      ad.addAdEventListener(AdEventType.CLOSED, () => {
+        if (this.interstitial === ad) {
+          this.isInterstitialLoaded = false;
+          setTimeout(() => this.preloadInterstitial(), 15000);
+        }
+      });
+      ad.addAdEventListener(AdEventType.ERROR, (error: unknown) => {
+        if (this.interstitial === ad) {
+          this.isInterstitialLoaded = false;
+          console.warn("[AdService] Interstitial ad failed:", error);
+          setTimeout(() => this.preloadInterstitial(), 30000);
+        }
+      });
+      ad.load();
     } catch (error) {
-      console.log("[AdService] Init error:", error);
+      console.warn("[AdService] Could not prepare interstitial ad:", error);
     }
   }
 
-  /**
-   * Preload an Interstitial Ad in background
-   */
-  public preloadInterstitial(): void {
-    if (!InterstitialAd || Platform.OS === "web") return;
-
-    try {
-      this.interstitial = InterstitialAd.createForAdRequest(AD_UNIT_IDS.INTERSTITIAL, {
-        requestNonPersonalizedAdsOnly: true,
-      });
-
-      this.interstitial.addAdEventListener(AdEventType.LOADED, () => {
-        this.isInterstitialLoaded = true;
-        console.log("[AdService] Interstitial ad preloaded and ready");
-      });
-
-      this.interstitial.addAdEventListener(AdEventType.CLOSED, () => {
-        this.isInterstitialLoaded = false;
-        this.lastInterstitialTimestamp = Date.now();
-        AsyncStorage.setItem(STORAGE_KEYS.LAST_INTERSTITIAL, this.lastInterstitialTimestamp.toString()).catch(() => {});
-        // Preload next one
-        setTimeout(() => this.preloadInterstitial(), 15000);
-      });
-
-      this.interstitial.addAdEventListener(AdEventType.ERROR, (err: any) => {
-        this.isInterstitialLoaded = false;
-        console.log("[AdService] Interstitial load error:", err);
-        // Retry preload after 30s
-        setTimeout(() => this.preloadInterstitial(), 30000);
-      });
-
-      this.interstitial.load();
-    } catch (err) {
-      console.log("[AdService] Failed to create interstitial:", err);
-    }
-  }
-
-  /**
-   * Preload a Rewarded Ad in background
-   */
   public preloadRewarded(): void {
-    if (!RewardedAd || Platform.OS === "web") return;
+    if (
+      !this.isInitialized ||
+      !RewardedAd ||
+      !AD_UNIT_IDS.REWARDED_4K ||
+      Platform.OS === "web"
+    ) {
+      return;
+    }
 
     try {
-      this.rewarded = RewardedAd.createForAdRequest(AD_UNIT_IDS.REWARDED_4K, {
-        requestNonPersonalizedAdsOnly: true,
-      });
+      const ad = RewardedAd.createForAdRequest(AD_UNIT_IDS.REWARDED_4K);
+      this.rewarded = ad;
+      this.isRewardedLoaded = false;
 
-      this.rewarded.addAdEventListener(RewardedAdEventType.LOADED, () => {
-        this.isRewardedLoaded = true;
-        console.log("[AdService] Rewarded 4K ad preloaded and ready");
+      ad.addAdEventListener(RewardedAdEventType.LOADED, () => {
+        if (this.rewarded === ad) this.isRewardedLoaded = true;
       });
-
-      this.rewarded.addAdEventListener(AdEventType.CLOSED, () => {
-        this.isRewardedLoaded = false;
-        // Preload next one
-        setTimeout(() => this.preloadRewarded(), 5000);
+      ad.addAdEventListener(AdEventType.CLOSED, () => {
+        if (this.rewarded === ad) {
+          this.isRewardedLoaded = false;
+          setTimeout(() => this.preloadRewarded(), 5000);
+        }
       });
-
-      this.rewarded.addAdEventListener(AdEventType.ERROR, (err: any) => {
-        this.isRewardedLoaded = false;
-        console.log("[AdService] Rewarded load error:", err);
-        setTimeout(() => this.preloadRewarded(), 30000);
+      ad.addAdEventListener(AdEventType.ERROR, (error: unknown) => {
+        if (this.rewarded === ad) {
+          this.isRewardedLoaded = false;
+          console.warn("[AdService] Rewarded ad failed:", error);
+          setTimeout(() => this.preloadRewarded(), 30000);
+        }
       });
-
-      this.rewarded.load();
-    } catch (err) {
-      console.log("[AdService] Failed to create rewarded ad:", err);
+      ad.load();
+    } catch (error) {
+      console.warn("[AdService] Could not prepare rewarded ad:", error);
     }
   }
 
-  /**
-   * Check if 4K / 2K is currently unlocked via temporary session reward
-   */
   public async is4KUnlocked(): Promise<boolean> {
     try {
       const expiry = await AsyncStorage.getItem(STORAGE_KEYS.UNLOCKED_4K_EXPIRE);
-      if (expiry) {
-        const expiryTime = parseInt(expiry, 10);
-        if (Date.now() < expiryTime) {
-          return true;
-        }
-      }
+      return !!expiry && Date.now() < (parseInt(expiry, 10) || 0);
     } catch {
-      // ignore
+      return false;
     }
-    return false;
   }
 
-  /**
-   * Grant 4K unlock reward
-   */
   public async grant4KUnlock(): Promise<void> {
     const expireTime = Date.now() + UNLOCKED_4K_DURATION_MS;
-    await AsyncStorage.setItem(STORAGE_KEYS.UNLOCKED_4K_EXPIRE, expireTime.toString()).catch(() => {});
+    await AsyncStorage.setItem(
+      STORAGE_KEYS.UNLOCKED_4K_EXPIRE,
+      expireTime.toString(),
+    ).catch(() => {});
   }
 
-  /**
-   * Show Rewarded Ad to unlock 4K / 2K format
-   * Returns true if reward was earned, false otherwise
-   */
-  public showRewardedAd(onEarned: () => void, onDismissedOrFailed?: () => void): void {
-    if (!this.rewarded || !this.isRewardedLoaded) {
-      console.log("[AdService] Rewarded ad not ready, granting pass-through or retrying");
-      // If ad failed to load, don't block user from downloading!
-      this.grant4KUnlock().then(() => onEarned());
-      this.preloadRewarded();
+  /** Open the UMP privacy controls when Google marks them as required. */
+  public async showPrivacyOptionsForm(): Promise<boolean> {
+    if (!AdsConsent || Platform.OS === "web") return false;
+
+    try {
+      const consentInfo = await AdsConsent.getConsentInfo();
+      if (consentInfo?.privacyOptionsRequirementStatus !== "REQUIRED") {
+        return false;
+      }
+      const updatedConsentInfo = await AdsConsent.showPrivacyOptionsForm();
+      if (updatedConsentInfo?.canRequestAds && !this.isInitialized) {
+        await this.initialize();
+      }
+      return true;
+    } catch (error) {
+      console.warn("[AdService] Could not open ad privacy options:", error);
+      return false;
+    }
+  }
+
+  /** Grant the 4K unlock only after Google reports EARNED_REWARD. */
+  public showRewardedAd(
+    onEarned: () => void,
+    onDismissedOrFailed?: () => void,
+  ): void {
+    const ad = this.rewarded;
+    if (!ad || !this.isRewardedLoaded) {
+      console.info("[AdService] Rewarded ad is not ready; no reward was granted.");
+      onDismissedOrFailed?.();
+      if (this.isInitialized) this.preloadRewarded();
       return;
     }
 
     let rewardEarned = false;
-
-    const rewardListener = this.rewarded.addAdEventListener(
-      RewardedAdEventType.EARNED_REWARD,
-      () => {
-        rewardEarned = true;
-        this.grant4KUnlock();
-        onEarned();
-      }
-    );
-
-    const closeListener = this.rewarded.addAdEventListener(AdEventType.CLOSED, () => {
+    let settled = false;
+    let rewardListener = () => {};
+    let closeListener = () => {};
+    const cleanup = () => {
       rewardListener();
       closeListener();
-      if (!rewardEarned && onDismissedOrFailed) {
-        onDismissedOrFailed();
-      }
+    };
+    const failed = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      this.isRewardedLoaded = false;
+      onDismissedOrFailed?.();
+      if (this.isInitialized) this.preloadRewarded();
+    };
+
+    rewardListener = ad.addAdEventListener(
+      RewardedAdEventType.EARNED_REWARD,
+      () => {
+        if (rewardEarned) return;
+        rewardEarned = true;
+        void this.grant4KUnlock().finally(() => onEarned());
+      },
+    );
+    closeListener = ad.addAdEventListener(AdEventType.CLOSED, () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      this.isRewardedLoaded = false;
+      if (!rewardEarned) onDismissedOrFailed?.();
     });
 
+    this.isRewardedLoaded = false;
     try {
-      this.rewarded.show();
-    } catch (e) {
-      console.log("[AdService] Error showing rewarded ad:", e);
-      this.grant4KUnlock().then(() => onEarned());
+      ad.show().catch((error: unknown) => {
+        console.warn("[AdService] Could not show rewarded ad:", error);
+        failed();
+      });
+    } catch (error) {
+      console.warn("[AdService] Could not show rewarded ad:", error);
+      failed();
     }
   }
 
-  /**
-   * Show post-download interstitial ad with strict cooldown check (Max 1 per 4 minutes)
-   */
+  /** Only called after the user finishes a download and chooses to view it. */
   public showPostDownloadInterstitial(): boolean {
-    const now = Date.now();
-    const elapsed = now - this.lastInterstitialTimestamp;
+    if (!this.isInitialized || !AD_UNIT_IDS.INTERSTITIAL) return false;
 
-    if (elapsed < INTERSTITIAL_COOLDOWN_MS) {
-      console.log(`[AdService] Interstitial on cooldown (${Math.round((INTERSTITIAL_COOLDOWN_MS - elapsed) / 1000)}s left)`);
+    const now = Date.now();
+    if (now - this.lastInterstitialTimestamp < INTERSTITIAL_COOLDOWN_MS) {
       return false;
     }
-
     if (!this.interstitial || !this.isInterstitialLoaded) {
-      console.log("[AdService] Interstitial ad not ready");
       this.preloadInterstitial();
       return false;
     }
 
     try {
-      this.interstitial.show();
+      const showPromise = this.interstitial.show();
       this.lastInterstitialTimestamp = now;
-      AsyncStorage.setItem(STORAGE_KEYS.LAST_INTERSTITIAL, now.toString()).catch(() => {});
+      void AsyncStorage.setItem(
+        STORAGE_KEYS.LAST_INTERSTITIAL,
+        now.toString(),
+      ).catch(() => {});
+      showPromise.catch((error: unknown) => {
+        this.isInterstitialLoaded = false;
+        console.warn("[AdService] Could not show interstitial ad:", error);
+        setTimeout(() => this.preloadInterstitial(), 30000);
+      });
       return true;
-    } catch (e) {
-      console.log("[AdService] Error showing interstitial:", e);
+    } catch (error) {
+      console.warn("[AdService] Could not show interstitial ad:", error);
       return false;
     }
   }
