@@ -8,7 +8,7 @@
     "scheme": "snapdrop",
     "userInterfaceStyle": "dark",
     "android": {
-      "package": "com.socialdownloader.app",
+      "package": "com.social_downloader.app",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/Glossy Orange Download Button.png"

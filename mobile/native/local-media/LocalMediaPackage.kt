@@ -1,4 +1,4 @@
-package com.socialdownloader.app
+package com.social_downloader.app
 
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.NativeModule

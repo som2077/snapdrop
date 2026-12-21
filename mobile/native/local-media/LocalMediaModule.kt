@@ -1,4 +1,4 @@
-package com.socialdownloader.app
+package com.social_downloader.app
 
 import android.content.ClipboardManager
 import android.content.Context

@@ -24,7 +24,7 @@ module.exports = function withLocalMedia(config) {
     return mod;
   });
   config = withMainApplication(config, (mod) => {
-    const packageName = mod.android?.package || "com.socialdownloader.app";
+    const packageName = mod.android?.package || "com.social_downloader.app";
     let source = mod.modResults.contents;
     if (!source.includes("add(LocalMediaPackage())")) {
       if (!source.includes("PackageList(this).packages.apply {")) {
@@ -44,7 +44,7 @@ module.exports = function withLocalMedia(config) {
   return withDangerousMod(config, [
     "android",
     async (mod) => {
-      const packageName = mod.android?.package || "com.socialdownloader.app";
+      const packageName = mod.android?.package || "com.social_downloader.app";
       const root = mod.modRequest.projectRoot;
       const dest = path.join(
         mod.modRequest.platformProjectRoot,
@@ -56,7 +56,7 @@ module.exports = function withLocalMedia(config) {
         const source = fs
           .readFileSync(path.join(root, "native/local-media", name), "utf8")
           .replace(
-            "package com.socialdownloader.app",
+            "package com.social_downloader.app",
             "package " + packageName,
           );
         fs.writeFileSync(path.join(dest, name), source);
