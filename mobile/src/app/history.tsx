@@ -345,16 +345,16 @@ export function HistoryContent({
           <View style={styles.emptyContainer}>
             <View style={styles.emptyIconCircle}>
               <Ionicons
-                name="albums-outline"
-                size={44}
-                color={Colors.primary}
+                name="images-outline"
+                size={40}
+                color="#FFFFFF"
               />
             </View>
-            <Text style={styles.emptyTitle}>No Downloads Yet</Text>
+            <Text style={styles.emptyTitle}>{filterType === "all" ? "No downloads yet" : "Nothing here yet"}</Text>
             <Text style={styles.emptySubtitle}>
               {filterType !== "all"
                 ? `No ${CATEGORY_TABS.find((t) => t.id === filterType)?.label.toLowerCase()} found in your library.`
-                : "Videos, songs, and photos you download will appear here in your offline library."}
+                : "Your saved videos and photos will appear here."}
             </Text>
             <TouchableOpacity
               style={styles.emptyCtaButton}
@@ -368,11 +368,11 @@ export function HistoryContent({
               activeOpacity={0.8}
             >
               <Ionicons
-                name="arrow-down-circle"
+                name="add"
                 size={18}
-                color={Colors.primaryText}
+                color="#FFFFFF"
               />
-              <Text style={styles.emptyCtaText}>Start Downloading</Text>
+              <Text style={styles.emptyCtaText}>Explore</Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -928,43 +928,42 @@ const styles = StyleSheet.create({
     width: SCREEN_WIDTH - HORIZONTAL_PADDING * 2,
   },
   emptyIconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: Colors.primaryMuted,
+    width: 86,
+    height: 86,
+    borderRadius: 43,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 20,
-    borderWidth: 1,
-    borderColor: Colors.primaryGlow,
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
   },
   emptyTitle: {
     color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "600",
+    fontSize: 22,
+    fontWeight: "700",
     marginBottom: 8,
     textAlign: "center",
-    letterSpacing: -0.1,
   },
   emptySubtitle: {
-    color: "#8E8E93",
-    fontSize: 13,
+    color: "#A8A8A8",
+    fontSize: 14,
     textAlign: "center",
     marginBottom: 24,
-    lineHeight: 19,
+    lineHeight: 20,
   },
   emptyCtaButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 22,
-    paddingVertical: 12,
-    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: "#555555",
+    paddingHorizontal: 24,
+    paddingVertical: 11,
+    borderRadius: 8,
   },
   emptyCtaText: {
-    color: "#000000",
+    color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "700",
   },

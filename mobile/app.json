@@ -34,9 +34,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0f172a",
+          "backgroundColor": "#000000",
           "image": "./assets/Glossy Orange Download Button.png",
-          "imageWidth": 76
+          "imageWidth": 152
         }
       ],
       [

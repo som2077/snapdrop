@@ -5,11 +5,9 @@ import {
   View,
   Text,
   TouchableOpacity,
-  Switch,
   StyleSheet,
   Alert,
   ScrollView,
-  Platform,
   StatusBar,
   Image,
   Dimensions,
@@ -18,6 +16,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { Switch } from "../components/ui/switch";
 import {
   StorageService,
   AppSettings,
@@ -238,12 +237,12 @@ export function SettingsContent() {
           <Switch
             value={settings.saveToGallery}
             onValueChange={toggleGallery}
-            thumbColor={Platform.OS === "android" ? (settings.saveToGallery ? "#000000" : "#8E8E93") : "#FFFFFF"}
-            trackColor={{
-              false: "#3A3A3C",
-              true: Colors.primary,
-            }}
-            ios_backgroundColor="#3A3A3C"
+            variant="material"
+            showGlyph={false}
+            thumbColor="#000000"
+            size="md"
+            accent="#FFFFFF"
+            accessibilityLabel="Save to Gallery"
           />
         </View>}
 
@@ -256,12 +255,12 @@ export function SettingsContent() {
           <Switch
             value={settings.autoDetectClipboard}
             onValueChange={toggleClipboard}
-            thumbColor={Platform.OS === "android" ? (settings.autoDetectClipboard ? "#000000" : "#8E8E93") : "#FFFFFF"}
-            trackColor={{
-              false: "#3A3A3C",
-              true: Colors.primary,
-            }}
-            ios_backgroundColor="#3A3A3C"
+            variant="material"
+            showGlyph={false}
+            thumbColor="#000000"
+            size="md"
+            accent="#FFFFFF"
+            accessibilityLabel="Auto-detect copied links"
           />
         </View>}
 
