@@ -9,12 +9,14 @@
     "userInterfaceStyle": "dark",
     "android": {
       "package": "com.social_downloader.app",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/Glossy Orange Download Button.png"
       },
       "permissions": [
         "android.permission.INTERNET",
+        "com.google.android.gms.permission.AD_ID",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
