@@ -4,7 +4,9 @@ The app uses Expo SDK 57 and generated native projects. Do not edit `android/app
 
 ## Signing
 
-Use the existing upload/release keystore. Store credentials outside this repository in `~/.config/snapdrop/signing.properties`, or point `SNAPDROP_SIGNING_PROPERTIES` to a private properties file containing:
+EAS cloud builds (`eas build`) use the Android keystore managed by EAS credentials; `withReleaseSigning.js` skips the local signing block on EAS workers (`EAS_BUILD=true`) so it does not conflict with `android/app/eas-build.gradle`.
+
+For local release builds, use the existing upload/release keystore. Store credentials outside this repository in `~/.config/snapdrop/signing.properties`, or point `SNAPDROP_SIGNING_PROPERTIES` to a private properties file containing:
 
 ```properties
 storeFile=/absolute/path/to/existing-upload-key.jks

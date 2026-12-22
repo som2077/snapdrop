@@ -2,6 +2,15 @@ const { withAppBuildGradle } = require("@expo/config-plugins");
 
 // Keep credentials outside the repository and generated android/ directory.
 module.exports = function withReleaseSigning(config) {
+  // EAS Build restores its own managed keystore and injects signing config into
+  // android/app/eas-build.gradle after prebuild. The local signing properties
+  // are intentionally unavailable on EAS workers, so do not add a conflicting
+  // signingConfig or preReleaseBuild check there.
+  const isEasBuild =
+    process.env.EAS_BUILD === "true" ||
+    Boolean(process.env.EAS_BUILD_RUNNER);
+  if (isEasBuild) return config;
+
   return withAppBuildGradle(config, (mod) => {
     const marker = "// SnapDrop release signing";
     if (mod.modResults.contents.includes(marker)) return mod;
